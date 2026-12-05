@@ -83,7 +83,8 @@ export const IntakeViewSchema = z.object({
 });
 /** Items of `error.blockers` on the 409 of the intake close route. */
 export const IntakeBlockerSchema = z.object({
-  kind: z.enum(["open_review", "incomplete_batch", "awaiting_attendance"]),
+  /** ref: sheet id for open_review, unread_sheet (stored, not yet read) and awaiting_attendance; batch id for incomplete_batch */
+  kind: z.enum(["open_review", "incomplete_batch", "awaiting_attendance", "unread_sheet"]),
   ref: z.string(),
 });
 export type IntakeBlocker = z.infer<typeof IntakeBlockerSchema>;

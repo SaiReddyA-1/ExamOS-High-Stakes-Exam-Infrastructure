@@ -50,9 +50,9 @@ async function blockersOf(tx: Tx, shiftId: string): Promise<Blocker[]> {
   for (const r of reviews.rows) out.push({ kind: "open_review", ref: r.id });
   const batches = await tx.execute<{ id: string }>(sql`select batch_id as id from batches where shift_id = ${shiftId} and status = 'open'`);
   for (const b of batches.rows) out.push({ kind: "incomplete_batch", ref: b.id });
-  // Sheets stored but not yet read cannot be counted either; the contract has no kind for them, so they share this one.
+  // Sheets stored but not yet read cannot be counted either.
   const unread = await tx.execute<{ id: string }>(sql`select sheet_id as id from sheets where shift_id = ${shiftId} and status = 'stored'`);
-  for (const u of unread.rows) out.push({ kind: "incomplete_batch", ref: `unread:${u.id}` });
+  for (const u of unread.rows) out.push({ kind: "unread_sheet", ref: u.id });
   const waiting = await tx.execute<{ id: string }>(sql`select sheet_id as id from sheets where shift_id = ${shiftId} and status = 'awaiting_attendance'`);
   for (const w of waiting.rows) out.push({ kind: "awaiting_attendance", ref: w.id });
   return out;

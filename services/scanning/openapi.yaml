@@ -54,7 +54,7 @@ paths:
       summary: Close intake once. Emits intake.closed { shiftId, scoreableSheets, sheetSetHash }.
       responses:
         "200": { description: closed (also when already closed, nothing emitted again) }
-        "409": { description: "INTAKE_BLOCKED with blockers: open_review, incomplete_batch (also unread sheets), awaiting_attendance" }
+        "409": { description: "INTAKE_BLOCKED with blockers: open_review, incomplete_batch, unread_sheet, awaiting_attendance" }
   /admin/sheets:
     get: { summary: "Export sorted by sheetId, query shiftId, cursor, limit", responses: { "200": { description: ok } } }
   /admin/manifest:
