@@ -70,6 +70,8 @@ export const cardJobs = pgTable(
     check("ck_card_jobs_reason", sql`${t.reason} in ('bulk', 'photo_updated', 'reallocated')`),
     index("ix_card_jobs_pending").on(t.enqueuedAt).where(sql`${t.status} = 'pending'`),
     index("ix_card_jobs_run").on(t.runId),
+    // "did any job finish lately": the sweeper's progress check
+    index("ix_card_jobs_done_at").on(t.doneAt).where(sql`${t.doneAt} is not null`),
   ],
 );
 

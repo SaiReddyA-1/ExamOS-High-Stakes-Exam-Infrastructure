@@ -1,5 +1,5 @@
 {
-  "id": "80ae5f32-8b07-4d7b-b931-ad86ed6871b6",
+  "id": "405addd8-89f9-4397-9c5f-2ee98b7374ec",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -292,6 +292,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ix_card_jobs_done_at": {
+          "name": "ix_card_jobs_done_at",
+          "columns": [
+            {
+              "expression": "done_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"card_jobs\".\"done_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

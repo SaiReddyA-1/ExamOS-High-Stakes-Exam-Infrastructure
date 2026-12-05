@@ -92,6 +92,7 @@ CREATE UNIQUE INDEX "uq_admit_cards_qr_token" ON "admit_cards" USING btree ("qr_
 CREATE UNIQUE INDEX "uq_admit_cards_one_valid" ON "admit_cards" USING btree ("candidate_id") WHERE "admit_cards"."status" = 'valid';--> statement-breakpoint
 CREATE INDEX "ix_card_jobs_pending" ON "card_jobs" USING btree ("enqueued_at") WHERE "card_jobs"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "ix_card_jobs_run" ON "card_jobs" USING btree ("run_id");--> statement-breakpoint
+CREATE INDEX "ix_card_jobs_done_at" ON "card_jobs" USING btree ("done_at") WHERE "card_jobs"."done_at" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_card_runs_one_running" ON "card_runs" USING btree ("status") WHERE "card_runs"."status" = 'running';--> statement-breakpoint
 CREATE INDEX "ix_outbox_unpublished" ON "outbox" USING btree ("seq") WHERE published_at is null;--> statement-breakpoint
 CREATE INDEX "ix_outbox_trace_id" ON "outbox" USING btree ("trace_id");

@@ -62,15 +62,26 @@ export interface SweepFacts {
 
 export const MAX_SWEEP_ATTEMPTS = 10;
 
+export interface SweepContext {
+  depth: QueueDepth;
+  /** the outbox still holds job rows the relay has not published */
+  outboxJobsUnpublished: boolean;
+  /** some job of this service finished within the stale window */
+  recentProgress: boolean;
+  staleSeconds: number;
+}
+
 /**
- * A pending job is lost, and worth sending again, only when nothing suggests it is still on its way:
- * either a worker started it and then went silent for the whole stale window, or the queue holds nothing
- * at all while the job has waited that long. A busy queue with a slow drain is not loss.
+ * A pending job is lost, and worth sending again, only when nothing suggests it is still on its way. Either a
+ * worker started it and then went silent for the whole stale window, or it was never started and three independent
+ * signs agree that nothing is moving: the queue reports no messages, the relay has nothing left to publish, and
+ * no job has finished for the whole window. Queue depths come from the management API, which can be well behind
+ * on a busy broker, so on its own it never decides. A busy queue with a slow drain is not loss.
  */
-export function isLostJob(facts: SweepFacts, depth: QueueDepth, outboxJobsUnpublished: boolean, staleSeconds: number): boolean {
+export function isLostJob(facts: SweepFacts, ctx: SweepContext): boolean {
   if (facts.attempts >= MAX_SWEEP_ATTEMPTS) return false;
-  if (facts.secondsSinceEnqueued < staleSeconds) return false;
-  if (facts.secondsSinceStarted !== null && facts.secondsSinceStarted >= staleSeconds) return true;
-  const queueEmpty = depth.ready === 0 && depth.unacked === 0;
-  return queueEmpty && !outboxJobsUnpublished && facts.secondsSinceStarted === null;
+  if (facts.secondsSinceEnqueued < ctx.staleSeconds) return false;
+  if (facts.secondsSinceStarted !== null) return facts.secondsSinceStarted >= ctx.staleSeconds;
+  const queueEmpty = ctx.depth.ready === 0 && ctx.depth.unacked === 0;
+  return queueEmpty && !ctx.outboxJobsUnpublished && !ctx.recentProgress;
 }

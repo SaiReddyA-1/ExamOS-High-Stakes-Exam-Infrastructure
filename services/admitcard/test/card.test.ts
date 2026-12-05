@@ -43,18 +43,19 @@ describe("jobAction", () => {
 });
 
 describe("isLostJob", () => {
-  const stale = 120;
-  const empty = { ready: 0, unacked: 0 };
+  const base = { depth: { ready: 0, unacked: 0 }, outboxJobsUnpublished: false, recentProgress: false, staleSeconds: 120 };
   const busy = { ready: 500, unacked: 4 };
+  const never = { secondsSinceEnqueued: 600, secondsSinceStarted: null, attempts: 0 };
   it.each([
-    ["young job is never lost", { secondsSinceEnqueued: 30, secondsSinceStarted: null, attempts: 0 }, empty, false, false],
-    ["old job, queue busy, never started: only slow", { secondsSinceEnqueued: 600, secondsSinceStarted: null, attempts: 0 }, busy, false, false],
-    ["old job, queue empty, never started: lost", { secondsSinceEnqueued: 600, secondsSinceStarted: null, attempts: 0 }, empty, false, true],
-    ["old job, queue empty but the outbox still holds jobs: relay is behind", { secondsSinceEnqueued: 600, secondsSinceStarted: null, attempts: 0 }, empty, true, false],
-    ["worker started it long ago and went silent: lost even with a busy queue", { secondsSinceEnqueued: 600, secondsSinceStarted: 200, attempts: 1 }, busy, false, true],
-    ["worker started it a moment ago: in progress", { secondsSinceEnqueued: 600, secondsSinceStarted: 5, attempts: 1 }, empty, false, false],
-    ["too many attempts: left visible, not resent", { secondsSinceEnqueued: 600, secondsSinceStarted: null, attempts: MAX_SWEEP_ATTEMPTS }, empty, false, false],
-  ] as const)("%s", (_name, facts, depth, outbox, expected) => {
-    expect(isLostJob({ ...facts }, depth, outbox, stale)).toBe(expected);
+    ["young job is never lost", { ...never, secondsSinceEnqueued: 30 }, base, false],
+    ["old, never started, queue busy: only slow", never, { ...base, depth: busy }, false],
+    ["old, never started, queue empty, nothing moving: lost", never, base, true],
+    ["queue reports empty but jobs are still finishing: the report is behind", never, { ...base, recentProgress: true }, false],
+    ["queue empty but the outbox still holds jobs: the relay is behind", never, { ...base, outboxJobsUnpublished: true }, false],
+    ["a worker started it long ago and went silent: lost even with a busy queue", { ...never, secondsSinceStarted: 200, attempts: 1 }, { ...base, depth: busy, recentProgress: true }, true],
+    ["a worker started it a moment ago: in progress", { ...never, secondsSinceStarted: 5, attempts: 1 }, base, false],
+    ["too many attempts: left visible, not resent", { ...never, attempts: MAX_SWEEP_ATTEMPTS }, base, false],
+  ] as const)("%s", (_name, facts, ctx, expected) => {
+    expect(isLostJob({ ...facts }, ctx)).toBe(expected);
   });
 });

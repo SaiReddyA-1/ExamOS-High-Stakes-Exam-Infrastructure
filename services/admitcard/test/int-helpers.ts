@@ -55,7 +55,29 @@ export const candidateId = (n: number): string => `C${String(n).padStart(7, "0")
 
 // ---- processes, started and killed through the stack script (the same commands a person types) ----
 
+// ADMITCARD_DOCKER=1 runs the same processes as containers of the image built with stack.mjs (acceptance step 2).
+const DOCKER = process.env.ADMITCARD_DOCKER === "1";
+const containerName = (entry: string, instance: number): string => `p1d-admitcard-${entry}-${instance}`;
+const CONTAINER_ENV = [
+  "DATABASE_URL", "RABBITMQ_URL", "RABBITMQ_MGMT_URL", "REDIS_URL", "S3_ENDPOINT", "S3_REGION", "S3_FORCE_PATH_STYLE",
+  "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_BUCKET_PREFIX", "DB_POOL_MAX", "CLOCK_MODE", "CONTROL_API", "JWT_SECRET", "LOG_LEVEL",
+];
+
+function startContainer(entry: "api" | "worker", instance: number, extraEnv: Record<string, string>): void {
+  const env: Record<string, string> = { ...extraEnv, SERVICE_NAME: entry === "api" ? "admitcard" : "admitcard-worker" };
+  for (const key of CONTAINER_ENV) env[key] = (process.env[key] ?? "").replaceAll("localhost", "host.docker.internal");
+  if (entry === "api") env.PORT = "4004";
+  const args = ["run", "-d", "--name", containerName(entry, instance)];
+  if (entry === "api") args.push("-p", `${new URL(process.env.ADMITCARD_URL ?? "http://localhost:7004").port}:4004`);
+  for (const [k, v] of Object.entries(env)) args.push("-e", `${k}=${v}`);
+  args.push("parikshahub-app:dev", "tsx", `services/admitcard/src/${entry}.ts`);
+  spawnSync("docker", ["rm", "-f", containerName(entry, instance)], { stdio: "ignore" });
+  const out = spawnSync("docker", args, { encoding: "utf8" });
+  if (out.status !== 0) throw new Error(`docker run failed: ${out.stderr}`);
+}
+
 export function startProc(entry: "api" | "worker", instance: number, extraEnv: Record<string, string> = {}): void {
+  if (DOCKER) return startContainer(entry, instance, extraEnv);
   const child = spawn(process.execPath, [STACK, "--slot", SLOT, "--instance", String(instance), "run", "admitcard", entry], {
     cwd: ROOT,
     env: { ...process.env, ...extraEnv },
@@ -66,7 +88,13 @@ export function startProc(entry: "api" | "worker", instance: number, extraEnv: R
   child.unref();
 }
 
+/** Kills exactly one copy: taskkill of the process tree on the host, `docker kill -s KILL` of one container in Docker mode. */
 export function killProc(entry: "api" | "worker", instance: number): void {
+  if (DOCKER) {
+    spawnSync("docker", ["kill", "-s", "KILL", containerName(entry, instance)], { stdio: "ignore" });
+    spawnSync("docker", ["rm", "-f", containerName(entry, instance)], { stdio: "ignore" });
+    return;
+  }
   spawnSync(process.execPath, [STACK, "--slot", SLOT, "--instance", String(instance), "kill", "admitcard", entry], { cwd: ROOT, stdio: "ignore" });
 }
 
