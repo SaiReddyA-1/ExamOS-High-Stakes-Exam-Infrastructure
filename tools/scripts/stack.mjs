@@ -15,7 +15,15 @@ import {
 } from "@aws-sdk/client-s3";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const TMP = resolve(ROOT, "..", ".tmp");
+// Shared scratch (build locks, slot pid files) must be the SAME folder for the
+// main checkout and every worktree, or the two-build cap is not shared. Resolve
+// it from git's common directory (the main repo's .git), not from this file.
+function mainRepoRoot() {
+  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: ROOT, encoding: "utf8" });
+  const common = r.status === 0 ? r.stdout.trim() : "";
+  return common ? dirname(common) : ROOT;
+}
+const TMP = process.env.PH_TMP ?? resolve(mainRepoRoot(), "..", ".tmp");
 const INFRA_FILE = join(ROOT, "infra", "docker-compose.infra.yml");
 
 const SERVICES = {
