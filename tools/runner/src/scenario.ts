@@ -7,6 +7,7 @@ import type { ServiceClients } from "./clients/services.js";
 import type { SimulatorClients } from "./clients/simulators.js";
 import { UnreachableError } from "./clients/http.js";
 import type { RunnerClock } from "./clock.js";
+import type { RunnerConfig } from "./config.js";
 import type { InvariantId, InvariantResult } from "./contract-shapes.js";
 import type { RunnerEnv, Tokens } from "./env.js";
 import { createExpect } from "./expect.js";
@@ -38,6 +39,7 @@ export interface Ctx {
   quiesce(): Promise<void>;
   expect: Expect;
   world: World;
+  config: RunnerConfig;
 }
 
 export interface Scenario {
@@ -86,7 +88,7 @@ export function missingOutcome(id: ScenarioId, seed: number, scale: Scale): Scen
   };
 }
 
-function buildCtx(env: RunnerEnv, chaos: Chaos, seed: number, scale: Scale, scenarioId: ScenarioId): Ctx {
+export function buildCtx(env: RunnerEnv, chaos: Chaos, seed: number, scale: Scale, scenarioId: ScenarioId): Ctx {
   return {
     seed, scale, chaos,
     rng: mulberry32(seedFrom(seed, "scenario", scenarioId)),
@@ -95,6 +97,7 @@ function buildCtx(env: RunnerEnv, chaos: Chaos, seed: number, scale: Scale, scen
     quiesce: async () => { await env.quiesce(); },
     expect: createExpect(),
     world: newWorld(),
+    config: env.config,
   };
 }
 

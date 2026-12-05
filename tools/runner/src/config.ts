@@ -34,6 +34,10 @@ const schema = z.object({
   QUIESCE_TIMEOUT_MS: z.coerce.number().int().positive().default(180000),
   // RabbitMQ management statistics refresh about every 5 s, so "empty" must hold that long.
   QUIESCE_STABLE_MS: z.coerce.number().int().nonnegative().default(5500),
+  // Centres post attendance with an X-Api-Key (seeded in compose); demo value by default.
+  CENTRE_API_KEY: z.string().default("dev-only-centre-key"),
+  // Staff demo logins (same JSON as registration's STAFF_USERS), printed by the demo seed.
+  STAFF_USERS: z.string().optional(),
 });
 
 export interface RunnerConfig {
@@ -49,6 +53,8 @@ export interface RunnerConfig {
   httpTimeoutMs: number;
   quiesceTimeoutMs: number;
   quiesceStableMs: number;
+  centreApiKey: string;
+  staffUsers: string | undefined;
 }
 
 export function loadRunnerConfig(env: Record<string, string | undefined> = process.env): RunnerConfig {
@@ -67,5 +73,7 @@ export function loadRunnerConfig(env: Record<string, string | undefined> = proce
     httpTimeoutMs: e.RUNNER_HTTP_TIMEOUT_MS,
     quiesceTimeoutMs: e.QUIESCE_TIMEOUT_MS,
     quiesceStableMs: e.QUIESCE_STABLE_MS,
+    centreApiKey: e.CENTRE_API_KEY,
+    staffUsers: e.STAFF_USERS,
   };
 }

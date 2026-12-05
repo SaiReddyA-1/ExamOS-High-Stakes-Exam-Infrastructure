@@ -1,8 +1,13 @@
 // Scenario registry. Scenario modules (sNN.ts) are written by P1-G, P2-F and later
 // packages; each one is added to SCENARIOS. Selectors map to brief levels.
 import type { Scenario, ScenarioId } from "../scenario.js";
+import { s01 } from "./s01.js";
+import { s02 } from "./s02.js";
+import { s04 } from "./s04.js";
+import { s07 } from "./s07.js";
+import { s10 } from "./s10.js";
 
-export const SCENARIOS: Scenario[] = [];
+export const SCENARIOS: Scenario[] = [s01, s02, s04, s07, s10];
 
 export const SELECTORS: Record<string, ScenarioId[]> = {
   minimum: [1, 2, 4, 7, 10],

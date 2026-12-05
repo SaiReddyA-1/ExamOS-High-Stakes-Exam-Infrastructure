@@ -1,9 +1,11 @@
 // INV3: each confirmed candidate holds exactly one active seat or one unplaced row (never
 // both, never neither), and the result hash recomputed by the runner from the export equals
-// the stored hash, and is equal across runs on the same input.
+// the stored hash, and is equal across runs on the same input. The seat must also be the
+// right kind: a candidate the runner registered with an accessibility need holds a seat of
+// a type that meets it (brief scenario 2, audit X1).
 import { assignmentHash } from "@ph/testkit";
 import type { AssignmentItem, Evidence, UnplacedItem } from "../contract-shapes.js";
-import type { AllocationRunRecord } from "../world.js";
+import type { AllocationRunRecord, ApplicantRecord } from "../world.js";
 import { errorText, evidence } from "./types.js";
 import type { CheckEnv, CheckOutput } from "./types.js";
 
@@ -22,6 +24,26 @@ export function evaluateCoverage(candidateIds: readonly string[], active: readon
   }
   for (const id of new Set([...seats.keys(), ...unplacedSet])) if (!known.has(id)) bad.push({ candidateId: id, problem: "not a candidate the runner created" });
   return evidence("runner-oracle", "one active seat or one unplaced row per confirmed candidate", candidateIds.length, bad);
+}
+
+// Scribe need: a scribe seat. Ground-floor need: a ground or scribe seat (scribe rooms are on
+// the ground floor). Candidates with a need and no seat are reported by the scenario, not here.
+export function seatMeetsNeeds(needs: ApplicantRecord["needs"], seatType: AssignmentItem["seatType"]): boolean {
+  if (needs.scribe) return seatType === "scribe";
+  if (needs.groundFloor) return seatType === "ground" || seatType === "scribe";
+  return true;
+}
+
+export function evaluateAccessibility(applicants: Readonly<Record<string, ApplicantRecord>>, active: readonly AssignmentItem[]): Evidence {
+  const bad: unknown[] = [];
+  let checked = 0;
+  for (const r of active) {
+    const a = applicants[r.candidateId];
+    if (!a || (!a.needs.scribe && !a.needs.groundFloor)) continue;
+    checked++;
+    if (!seatMeetsNeeds(a.needs, r.seatType)) bad.push({ candidateId: r.candidateId, needs: a.needs, seatType: r.seatType, centreId: r.centreId, shiftId: r.shiftId });
+  }
+  return evidence("runner-oracle", "accessibility needs the runner registered are met by the seat type", checked, bad);
 }
 
 function sameInputGroups(runs: readonly AllocationRunRecord[]): AllocationRunRecord[][] {
@@ -55,7 +77,12 @@ export async function checkInv3(env: CheckEnv): Promise<CheckOutput> {
     return { evidence: [], blockers: [`allocation export: ${errorText(err)}`] };
   }
   const out: CheckOutput = {
-    evidence: [evaluateCoverage(env.world.candidateIds, active, unplaced), evaluateHashes(env.world.allocationRuns, assignmentHash(active))],
+    evidence: [
+      // Without seeded candidates every exported row would look like a stranger (the invariants command).
+      ...(env.world.candidateIds.length > 0 ? [evaluateCoverage(env.world.candidateIds, active, unplaced)] : []),
+      evaluateHashes(env.world.allocationRuns, assignmentHash(active)),
+      evaluateAccessibility(env.world.applicants, active),
+    ],
     blockers: [],
   };
   if (env.world.candidateIds.length === 0 && env.world.allocationRuns.length === 0) out.empty = "no seeded candidates or recorded allocation runs in ctx.world";

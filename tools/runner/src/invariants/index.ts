@@ -1,10 +1,15 @@
-// Runs every invariant module and applies the PASS / FAIL / NA rule. Wave 0 has outside
-// checks for INV2, INV3 and INV10; the others are typed stubs that report NA (and FAIL if a
-// self-check finds a violation) until P1-G and P2-F write their outside checks.
+// Runs every invariant module and applies the PASS / FAIL / NA rule. Outside checks exist
+// for INV1 to INV5, INV7, INV8 and INV10; INV6 and INV9 are typed stubs that report NA (and
+// FAIL if a self-check finds a violation) until P2-F writes them.
 import type { InvariantId, InvariantResult } from "../contract-shapes.js";
 import { INVARIANTS } from "./catalog.js";
+import { checkInv1 } from "./inv01.js";
 import { checkInv2 } from "./inv02.js";
 import { checkInv3 } from "./inv03.js";
+import { checkInv4 } from "./inv04.js";
+import { checkInv5 } from "./inv05.js";
+import { checkInv7 } from "./inv07.js";
+import { checkInv8 } from "./inv08.js";
 import { checkInv10 } from "./inv10.js";
 import { decide, errorText } from "./types.js";
 import type { CheckEnv, CheckOutput, InvariantDef } from "./types.js";
@@ -14,14 +19,14 @@ type Check = (env: CheckEnv) => Promise<CheckOutput>;
 const pending = (owner: string): Check => async () => ({ evidence: [], blockers: [], pending: `outside check not written yet (${owner})` });
 
 export const CHECKS: Record<InvariantId, Check> = {
-  INV1: pending("P1-G"),
+  INV1: checkInv1,
   INV2: checkInv2,
   INV3: checkInv3,
-  INV4: pending("P1-G"),
-  INV5: pending("P1-G"),
+  INV4: checkInv4,
+  INV5: checkInv5,
   INV6: pending("P2-F"),
-  INV7: pending("P2-F"),
-  INV8: pending("P2-F"),
+  INV7: checkInv7,
+  INV8: checkInv8,
   INV9: pending("P2-F"),
   INV10: checkInv10,
 };
@@ -44,8 +49,13 @@ export async function checkInvariant(def: InvariantDef, env: CheckEnv, check: Ch
   return decide(def, withSelfChecks(def, env, out));
 }
 
+// INV10 runs alone, after the others: its probes send a candidate token to /control/reset,
+// and if a role check were broken that reset must not wipe data another check is reading.
 export async function checkAllInvariants(env: CheckEnv): Promise<InvariantResult[]> {
-  return Promise.all(INVARIANTS.map((def) => checkInvariant(def, env)));
+  const first = await Promise.all(INVARIANTS.filter((d) => d.id !== "INV10").map((def) => checkInvariant(def, env)));
+  const last = await Promise.all(INVARIANTS.filter((d) => d.id === "INV10").map((def) => checkInvariant(def, env)));
+  const all = [...first, ...last];
+  return INVARIANTS.map((d) => all.find((r) => r.id === d.id) as InvariantResult);
 }
 
 export { INVARIANTS } from "./catalog.js";

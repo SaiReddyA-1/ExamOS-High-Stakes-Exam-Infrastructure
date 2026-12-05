@@ -8,6 +8,7 @@ import type { RunnerConfig } from "./config.js";
 export interface ReadOnlyS3 {
   exists(bucket: string, key: string): Promise<boolean>;
   sha256(bucket: string, key: string): Promise<string | null>;
+  get(bucket: string, key: string): Promise<Buffer | null>;
   anonymousStatus(bucket: string, key: string): Promise<number>;
   close(): void;
 }
@@ -31,6 +32,18 @@ export function createReadOnlyS3(cfg: RunnerConfig["s3"]): ReadOnlyS3 {
     return e.name === "NotFound" || e.name === "NoSuchKey" || e.$metadata?.httpStatusCode === 404;
   };
 
+  async function getBytes(bucket: string, key: string): Promise<Buffer | null> {
+    const { s3, sdk } = await get();
+    try {
+      const res = await s3.send(new sdk.GetObjectCommand({ Bucket: bucketName(bucket), Key: key }));
+      const bytes = await res.Body?.transformToByteArray();
+      return bytes ? Buffer.from(bytes) : null;
+    } catch (err) {
+      if (isMissing(err)) return null;
+      throw err;
+    }
+  }
+
   return {
     async exists(bucket, key) {
       const { s3, sdk } = await get();
@@ -43,16 +56,10 @@ export function createReadOnlyS3(cfg: RunnerConfig["s3"]): ReadOnlyS3 {
       }
     },
     async sha256(bucket, key) {
-      const { s3, sdk } = await get();
-      try {
-        const res = await s3.send(new sdk.GetObjectCommand({ Bucket: bucketName(bucket), Key: key }));
-        const bytes = await res.Body?.transformToByteArray();
-        return bytes ? createHash("sha256").update(bytes).digest("hex") : null;
-      } catch (err) {
-        if (isMissing(err)) return null;
-        throw err;
-      }
+      const bytes = await getBytes(bucket, key);
+      return bytes ? createHash("sha256").update(bytes).digest("hex") : null;
     },
+    get: getBytes,
     // Path-style URL without credentials: must not return 200 (INV10, storage is never public).
     async anonymousStatus(bucket, key) {
       const res = await fetch(`${cfg.endpoint.replace(/\/$/, "")}/${bucketName(bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`, {
