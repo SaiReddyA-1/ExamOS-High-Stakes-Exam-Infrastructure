@@ -92,6 +92,8 @@ function slotEnv(slot, service, entry, instance = 1) {
     } else {
       env.SERVICE_NAME = service;
       env.DATABASE_URL = `postgres://ph_dev:dev-only-postgres@localhost:25432/${service}_s${slot}`;
+      // Same as compose: the projector has no HTTP to keep a pooled connection free for.
+      if (entry === "projector") env.EVENTS_PREFETCH = "20";
     }
     const base = service === "simulators" ? SIMULATORS[entry] : SERVICES[service];
     // Copies after the first get no PORT (they are workers without an HTTP listener).
@@ -226,6 +228,8 @@ async function reset(slot) {
   try {
     await redis.connect();
     await redis.flushdb(); // this slot's DB only, never FLUSHALL
+    // A missing offset key makes a running process restore its own offset (clock.ts), so write 0 explicitly.
+    await redis.set("ph:clock:offset_ms", "0");
     console.log(`redis db ${slot}: flushed`);
   } finally { redis.disconnect(); }
   const s3 = s3Client(slot);

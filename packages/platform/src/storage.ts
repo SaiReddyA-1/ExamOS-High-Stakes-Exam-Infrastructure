@@ -10,6 +10,8 @@ let prefix = "";
 
 export interface StorageOptions {
   endpoint: string; region: string; forcePathStyle: boolean; accessKey: string; secretKey: string; bucketPrefix: string;
+  /** TCP connect limit and socket idle limit in ms (defaults 3 s and 30 s). */
+  connectTimeoutMs?: number; requestTimeoutMs?: number;
 }
 
 export function initStorage(options: StorageOptions): void {
@@ -19,6 +21,9 @@ export function initStorage(options: StorageOptions): void {
     region: options.region,
     forcePathStyle: options.forcePathStyle,
     credentials: { accessKeyId: options.accessKey, secretAccessKey: options.secretKey },
+    // Without these a stalled object store holds a request (and the handler's prefetch slot) indefinitely.
+    // requestTimeout is a socket idle limit, so a long streaming upload that keeps moving is not cut off.
+    requestHandler: { connectionTimeout: options.connectTimeoutMs ?? 3_000, requestTimeout: options.requestTimeoutMs ?? 30_000 },
   });
 }
 

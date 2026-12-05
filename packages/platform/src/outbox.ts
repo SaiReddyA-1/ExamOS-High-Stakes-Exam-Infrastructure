@@ -4,6 +4,7 @@ import { bigserial, check, index, integer, jsonb, pgTable, text, timestamp, uuid
 import {
   EVENTS_EXCHANGE,
   JOBS_EXCHANGE,
+  JOB_SCHEMAS,
   QUEUE_MAX_PRIORITY,
   getSchema,
   jobTypeFor,
@@ -35,8 +36,9 @@ export const outboxTable = pgTable(
   },
   (t) => [
     check("ck_outbox_kind", sql`${t.kind} in ('event', 'job')`),
-    // The relay's query: unpublished rows in seq order. Partial, so it stays small however long the history grows.
-    index("ix_outbox_unpublished").on(t.seq).where(sql`published_at is null`),
+    // The relay's query: unpublished rows, highest relay priority first, then seq (see RELAY_ORDER in relay.ts).
+    // Partial, so it stays small however long the history grows.
+    index("ix_outbox_relay_order").on(sql`coalesce(priority, 5) desc`, t.seq).where(sql`published_at is null`),
     index("ix_outbox_trace_id").on(t.traceId),
   ],
 );
@@ -112,13 +114,18 @@ export async function emit(
   await insertRow(tx, { kind: "event", exchange: EVENTS_EXCHANGE, routingKey: routingKeyFor(type, version), priority: null, env });
 }
 
-/** Records a job in the outbox inside the caller's transaction, so the state and the job commit together. */
+/**
+ * Records a job in the outbox inside the caller's transaction, so the state and the job commit together. The
+ * payload is checked against JOB_SCHEMAS[queue] here (the producer) as well as in consumeJobs (the consumer).
+ */
 export async function enqueue(
   tx: SqlExecutor,
   queue: QueueName,
   payload: unknown,
   opts?: { priority?: number },
 ): Promise<void> {
+  const checked = JOB_SCHEMAS[queue].safeParse(payload);
+  if (!checked.success) throw new PermanentError(`invalid payload for job ${queue}: ${checked.error.message}`);
   const priority = opts?.priority ?? null;
   const maxPriority = QUEUE_MAX_PRIORITY[queue];
   if (priority !== null && (maxPriority === undefined || !Number.isInteger(priority) || priority < 0 || priority > maxPriority)) {

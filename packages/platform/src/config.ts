@@ -23,6 +23,16 @@ const EnvSchema = z.object({
   CONTROL_API: boolFlag(false),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   JSON_BODY_LIMIT: z.string().min(1).default("1mb"),
+  // Events delivered to one process at a time. Default 4 keeps one of the 5 pooled connections free for HTTP,
+  // the relay and ticks; lookup-projector (no HTTP) runs with 20.
+  EVENTS_PREFETCH: z.coerce.number().int().min(1).max(500).default(4),
+  // PostgreSQL limits so a hung database fails fast instead of holding the pool forever.
+  DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(30_000),
+  DB_IDLE_TX_TIMEOUT_MS: z.coerce.number().int().min(0).default(60_000),
+  // Object storage: connect and socket idle limits.
+  S3_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).default(3_000),
+  S3_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).default(30_000),
   // Tests only: every bus retry waits 1 s instead of 5, 30, 120 s.
   RETRY_TEST_TIER: z.enum(["0", "1", "true", "false", "on", "off"]).default("0").transform((v) => v === "1" || v === "true" || v === "on"),
 });

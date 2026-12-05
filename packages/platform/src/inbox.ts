@@ -1,6 +1,7 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { Envelope } from "@ph/contracts";
+import { noteInboxResult } from "./bus/message-context.js";
 
 /** One row per (consumer, fact) ever applied. The primary key is what makes a redelivery harmless. */
 export const inboxTable = pgTable(
@@ -31,7 +32,7 @@ export async function handleOnce(
   env: Envelope,
   fn: (tx: Tx) => Promise<void>,
 ): Promise<"applied" | "duplicate"> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx): Promise<"applied" | "duplicate"> => {
     const inserted = await tx
       .insert(inboxTable)
       .values({ consumer, eventId: env.id, type: env.type, traceId: env.traceId })
@@ -41,4 +42,7 @@ export async function handleOnce(
     await fn(tx);
     return "applied";
   });
+  // After the commit, for the consume wrapper's per-message log line (outcome applied or duplicate).
+  noteInboxResult(result);
+  return result;
 }

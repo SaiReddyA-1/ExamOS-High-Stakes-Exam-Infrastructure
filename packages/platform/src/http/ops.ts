@@ -41,6 +41,21 @@ function envelopeFields(envelope: unknown): { type: string; version: number; sub
   };
 }
 
+/** Unpublished outbox rows and the age of the oldest in ms, by the database's clock (technical time). */
+export async function outboxBacklog(pool: pg.Pool): Promise<{ unpublished: number; oldestAgeMs: number | null }> {
+  const rows = await selectIfTable(
+    pool,
+    `SELECT count(*)::int AS unpublished,
+            floor(extract(epoch FROM (now() - min(created_at))) * 1000)::bigint AS oldest_age_ms
+       FROM outbox WHERE published_at IS NULL`,
+    [],
+  );
+  const row = rows[0];
+  const unpublished = Number(row?.unpublished ?? 0);
+  const age = row?.oldest_age_ms;
+  return { unpublished, oldestAgeMs: unpublished === 0 || age === null || age === undefined ? null : Math.max(0, Number(age)) };
+}
+
 export function opsRouter(deps: OpsDeps): Router {
   const router = Router();
   router.use(requireRole("controller"));
@@ -79,11 +94,16 @@ export function opsRouter(deps: OpsDeps): Router {
     });
   });
 
-  // Depths come from the management API, which refreshes its statistics about every 5 seconds.
+  // Depths come from the management API, which refreshes its statistics about every 5 seconds. The outbox
+  // backlog comes from this service's database: committed facts the relay has not yet had confirmed, which a
+  // queue depth cannot show (the runner's quiesce waits for both).
   router.get("/queues", async (_req, res) => {
     const names = deps.queues.flatMap((q) => [q, dlqOf(q)]);
-    const queues = await Promise.all(names.map(async (name) => ({ name, ...(await deps.mgmt.depth(name)) })));
-    res.json({ queues });
+    const [queues, outbox] = await Promise.all([
+      Promise.all(names.map(async (name) => ({ name, ...(await deps.mgmt.depth(name)) }))),
+      outboxBacklog(deps.pool),
+    ]);
+    res.json({ queues, outbox });
   });
 
   router.post("/dlq/:queue/requeue", async (req, res) => {

@@ -9,12 +9,22 @@ let mode: "system" | "controllable" = "system";
 let source: (() => Redis | undefined) | undefined;
 let timer: NodeJS.Timeout | undefined;
 
+/**
+ * Reads the shared offset. /control/clock and /control/reset always write the key (a reset writes "0"), so a
+ * missing key means Redis lost its data (a restart without persistence), not that time went back to real
+ * time. In that case this process keeps the offset it holds and writes it back with NX, so the first process
+ * to notice restores it for every other process and a second writer cannot overwrite the first.
+ */
 async function poll(): Promise<void> {
   const redis = source?.();
   if (!redis) return;
   try {
     const raw = await redis.get(OFFSET_KEY);
-    const n = raw === null ? 0 : Number(raw);
+    if (raw === null) {
+      if (offsetMs !== 0) await redis.set(OFFSET_KEY, String(offsetMs), "NX");
+      return;
+    }
+    const n = Number(raw);
     if (Number.isFinite(n)) offsetMs = n;
   } catch {
     // Redis is down: keep the last offset.
