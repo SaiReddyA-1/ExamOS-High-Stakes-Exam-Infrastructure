@@ -57,13 +57,45 @@ describe("clock", () => {
     expect(((await reset.json()) as { offsetMs: number }).offsetMs).toBe(0);
   });
 
+  it("keeps the offset when the Redis key disappears (Redis restarted without persistence) and writes it back", async () => {
+    const { out } = startChild();
+    // A child can take seconds to boot on a busy machine: wait until it reports before moving the clock.
+    await waitFor(async () => out.lines.length > 2);
+    const hour = 3_600_000;
+    await postJson(`${app.base}/control/clock`, { advanceMs: hour });
+    await waitFor(async () => lastOf(out)?.offset === hour, 3000, 20);
+
+    const probe = new Redis(app.config.REDIS_URL, { lazyConnect: true });
+    await probe.connect();
+    try {
+      await probe.del("ph:clock:offset_ms");
+      // Several poll rounds later: every process still has the offset, and one of them restored the key.
+      await new Promise((r) => setTimeout(r, 800));
+      expect(clock.offset()).toBe(hour);
+      expect(lastOf(out)?.offset).toBe(hour);
+      expect(Number(await probe.get("ph:clock:offset_ms"))).toBe(hour);
+
+      // Only /control/clock and /control/reset move it back to 0, and 0 is then kept.
+      await postJson(`${app.base}/control/clock`, { reset: true });
+      await waitFor(async () => lastOf(out)?.offset === 0, 3000, 20);
+      expect(await probe.get("ph:clock:offset_ms")).toBe("0");
+      await probe.del("ph:clock:offset_ms");
+      await new Promise((r) => setTimeout(r, 600));
+      expect(clock.offset()).toBe(0);
+      expect(await probe.get("ph:clock:offset_ms")).toBeNull();
+    } finally {
+      probe.disconnect();
+    }
+  });
+
   it("rejects a malformed clock request", async () => {
     expect((await postJson(`${app.base}/control/clock`, { advanceMs: "soon" })).status).toBe(400);
     expect((await postJson(`${app.base}/control/clock`, {})).status).toBe(400);
   });
 
-  it("keeps two slots apart: a process on slot 2 does not see slot 3's offset", async () => {
-    const slot2Redis = app.config.REDIS_URL.replace(/\/\d+$/, "/2");
+  it("keeps two slots apart: a process on another Redis DB does not see this slot's offset", async () => {
+    // DB 15 belongs to no slot (slots are 1 to 9, the full stack is 0); slot 2 is another agent's live slot.
+    const slot2Redis = app.config.REDIS_URL.replace(/\/\d+$/, "/15");
     const { out } = startChild({ REDIS_URL: slot2Redis });
     await postJson(`${app.base}/control/clock`, { advanceMs: 7_200_000 });
     await waitFor(async () => out.lines.length > 4);

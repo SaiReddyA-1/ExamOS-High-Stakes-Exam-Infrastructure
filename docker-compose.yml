@@ -21,6 +21,12 @@ x-node-env: &node-env
   LOG_LEVEL: info
   JSON_BODY_LIMIT: 1mb
   RETRY_TEST_TIER: "0"
+  EVENTS_PREFETCH: "4"
+  DB_CONNECT_TIMEOUT_MS: "5000"
+  DB_STATEMENT_TIMEOUT_MS: "30000"
+  DB_IDLE_TX_TIMEOUT_MS: "60000"
+  S3_CONNECT_TIMEOUT_MS: "3000"
+  S3_REQUEST_TIMEOUT_MS: "30000"
   REGISTRATION_URL: http://registration:4001
   PAYMENTS_URL: http://payments:4002
   ALLOCATION_URL: http://allocation:4003
@@ -167,7 +173,10 @@ services:
       SERVICE_NAME: allocation-worker
       DATABASE_URL: postgres://allocation:dev-only-allocation@postgres:5432/allocation
     depends_on: *infra-ready
-    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+    # on-failure: a copy that crashes (a poison message, a crash point) comes back, so the poison message is
+    # counted to its dead-letter queue and the queue never stops. `docker kill` is a manual stop: that copy
+    # stays dead, so a demo still shows the other copy finish the work.
+    restart: on-failure
 
   admitcard:
     <<: *node
@@ -193,7 +202,10 @@ services:
     depends_on: *infra-ready
     deploy:
       replicas: 2
-    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+    # on-failure: a copy that crashes (a poison message, a crash point) comes back, so the poison message is
+    # counted to its dead-letter queue and the queue never stops. `docker kill` is a manual stop: that copy
+    # stays dead, so a demo still shows the other copy finish the work.
+    restart: on-failure
 
   scanning:
     <<: *node
@@ -217,7 +229,10 @@ services:
       SERVICE_NAME: ingest-worker
       DATABASE_URL: postgres://scanning:dev-only-scanning@postgres:5432/scanning
     depends_on: *infra-ready
-    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+    # on-failure: a copy that crashes (a poison message, a crash point) comes back, so the poison message is
+    # counted to its dead-letter queue and the queue never stops. `docker kill` is a manual stop: that copy
+    # stays dead, so a demo still shows the other copy finish the work.
+    restart: on-failure
 
   scoring:
     <<: *node
@@ -243,7 +258,10 @@ services:
     depends_on: *infra-ready
     deploy:
       replicas: 2
-    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+    # on-failure: a copy that crashes (a poison message, a crash point) comes back, so the poison message is
+    # counted to its dead-letter queue and the queue never stops. `docker kill` is a manual stop: that copy
+    # stays dead, so a demo still shows the other copy finish the work.
+    restart: on-failure
 
   lookup:
     <<: *node
@@ -266,6 +284,8 @@ services:
       <<: *node-env
       SERVICE_NAME: lookup-projector
       DATABASE_URL: postgres://lookup:dev-only-lookup@postgres:5432/lookup
+      # No HTTP in this process, so all of the pool can serve events (lookup.events and lookup.critical).
+      EVENTS_PREFETCH: "20"
     depends_on: *infra-ready
     restart: unless-stopped
 
@@ -381,6 +401,10 @@ services:
       context: .
       target: web
     image: parikshahub-web:dev
+    environment:
+      # Per client IP on public result lookup and login (nginx limit_req). A load test from one IP can raise it.
+      PUBLIC_RATE_LIMIT: 10r/s
+      PUBLIC_RATE_BURST: "20"
     ports:
       - "8080:80"
     restart: unless-stopped

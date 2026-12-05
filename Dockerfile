@@ -31,5 +31,9 @@ COPY . .
 RUN npm run build -w @ph/web
 
 FROM nginx:1.27-alpine AS web
-COPY infra/nginx/default.conf /etc/nginx/conf.d/default.conf
+# The official image renders /etc/nginx/templates/*.template into conf.d at start, substituting only
+# environment variables that are set (nginx's own $variables are left alone). Defaults for the two limits:
+ENV PUBLIC_RATE_LIMIT=10r/s PUBLIC_RATE_BURST=20
+RUN rm -f /etc/nginx/conf.d/default.conf
+COPY infra/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=webbuild /app/web/dist /usr/share/nginx/html

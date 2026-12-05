@@ -56,6 +56,11 @@ export const SheetFlaggedSchema = z.object({
 });
 export type SheetFlagged = z.infer<typeof SheetFlaggedSchema>;
 
+/**
+ * Intake of one shift is closed (P1-E, decided after the architecture audit): `scoreableSheets` sheets, and
+ * `sheetSetHash` = sha256 hex of the sorted scoreable sheet ids joined by newlines. Scoring normalises only
+ * when its active responses for the shift match both. Field names are the frozen contract.
+ */
 export const IntakeClosedSchema = z.object({
   shiftId: ShiftIdSchema,
   scoreableSheets: z.number().int().nonnegative(),

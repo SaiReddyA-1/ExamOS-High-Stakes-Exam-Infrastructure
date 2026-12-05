@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { asc, inArray, isNull, sql } from "drizzle-orm";
+import { asc, desc, inArray, isNull, sql } from "drizzle-orm";
 import type { Options } from "amqplib";
 import { isBusConnected, onBusClose, publishConfirmed } from "./bus/connection.js";
 import type { BusDeps } from "./bus/deps.js";
@@ -10,16 +10,28 @@ const IDLE_POLL_MS = 100;
 const BROKER_DOWN_POLL_MS = 500;
 const ERROR_BACKOFF_MS = 1_000;
 
+/**
+ * Relay order (audit G1): a broker priority queue can only reorder what has reached it, so an urgent job
+ * written after a large bulk run would otherwise wait for every bulk row to be relayed first. Rows go out by
+ * priority, highest first, then in seq order. A row without a priority (every event, and jobs on queues
+ * without priorities) counts as 5: ahead of bulk jobs (priority 1) so facts are never stuck behind a bulk
+ * backlog, behind urgent jobs (priority 9). Matches the partial index ix_outbox_relay_order.
+ */
+// A literal, not a parameter, so the planner can match the index expression.
+const relayPriority = sql`coalesce(priority, 5)`;
+
 type OutboxRow = Pick<
   typeof outboxTable.$inferSelect,
   "outboxId" | "eventId" | "exchange" | "routingKey" | "priority" | "envelope" | "traceId"
 >;
 
-function publishRow(deps: BusDeps, row: OutboxRow): Promise<void> {
+function publishRow(deps: BusDeps, row: OutboxRow, publishedAtSec: number): Promise<void> {
   const options: Options.Publish = {
     contentType: "application/json",
     messageId: row.eventId,
     type: row.envelope.type,
+    // AMQP timestamp in seconds of technical time: lets an operator read how long a message has waited.
+    timestamp: publishedAtSec,
     headers: { "x-trace-id": row.traceId },
   };
   if (row.priority !== null) options.priority = row.priority;
@@ -46,11 +58,12 @@ async function relayBatch(deps: BusDeps): Promise<{ locked: number; confirmed: n
       })
       .from(outboxTable)
       .where(isNull(outboxTable.publishedAt))
-      .orderBy(asc(outboxTable.seq))
+      .orderBy(desc(relayPriority), asc(outboxTable.seq))
       .limit(BATCH_SIZE)
       .for("update", { skipLocked: true });
     if (rows.length === 0) return { locked: 0, confirmed: 0 };
-    const results = await Promise.allSettled(rows.map((row) => publishRow(deps, row)));
+    const publishedAtSec = Math.floor(deps.realNow() / 1000);
+    const results = await Promise.allSettled(rows.map((row) => publishRow(deps, row, publishedAtSec)));
     const confirmedIds = rows.filter((_, i) => results[i]?.status === "fulfilled").map((row) => row.outboxId);
     await deps.crashPoint?.("relay.after-publish");
     if (confirmedIds.length > 0) {

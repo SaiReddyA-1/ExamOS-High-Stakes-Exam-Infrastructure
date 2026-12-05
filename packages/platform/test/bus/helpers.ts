@@ -4,23 +4,27 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import amqplib, { type Channel, type ChannelModel } from "amqplib";
+import { Redis } from "ioredis";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import pino from "pino";
 import { z } from "zod";
 import type { BusDeps } from "../../src/bus/deps.js";
+import { createRedisInflight } from "../../src/bus/inflight.js";
 
 // Tests cannot use loadConfig (P0-B2 owns it); the same zod-at-the-edge rule applies here.
 const testEnv = z
   .object({
     DATABASE_URL: z.string().min(1),
     RABBITMQ_URL: z.string().min(1),
+    REDIS_URL: z.string().min(1),
     LOG_LEVEL: z.string().default("warn"),
   })
   .parse(process.env);
 
 export const DATABASE_URL = testEnv.DATABASE_URL;
 export const RABBITMQ_URL = testEnv.RABBITMQ_URL;
+export const REDIS_URL = testEnv.REDIS_URL;
 export const PLATFORM_DIR = fileURLToPath(new URL("../..", import.meta.url));
 const CHILD_ENTRY = fileURLToPath(new URL("./fixtures/child.ts", import.meta.url));
 
@@ -37,6 +41,24 @@ export interface TestDepsOptions {
   retryTestTier?: boolean;
   crashPoint?: (name: string) => Promise<void>;
   logger?: pino.Logger;
+  eventsPrefetch?: number;
+  /** In-flight marks in the slot's Redis, as a service gets them from buildBusDeps. */
+  inflight?: boolean;
+}
+
+let inflightRedis: Redis | undefined;
+
+/** Closes the Redis client the in-flight marks use, if one was opened. */
+export function closeInflightRedis(): void {
+  inflightRedis?.disconnect();
+  inflightRedis = undefined;
+}
+
+/** A logger that keeps every line it writes, for asserting on the per-message log lines. */
+export function capturingLogger(level = "info"): { logger: pino.Logger; lines: Record<string, unknown>[] } {
+  const lines: Record<string, unknown>[] = [];
+  const logger = pino({ level, base: undefined }, { write: (line: string) => void lines.push(JSON.parse(line) as Record<string, unknown>) });
+  return { logger, lines };
 }
 
 /** Each test file gets its own PostgreSQL schema (through search_path), so relays of different files never share an outbox. */
@@ -56,6 +78,13 @@ export function createTestDeps(opts: TestDepsOptions): BusDeps {
   };
   if (opts.retryTestTier !== undefined) deps.retryTestTier = opts.retryTestTier;
   if (opts.crashPoint) deps.crashPoint = opts.crashPoint;
+  if (opts.eventsPrefetch !== undefined) deps.eventsPrefetch = opts.eventsPrefetch;
+  if (opts.inflight) {
+    inflightRedis ??= new Redis(REDIS_URL, { maxRetriesPerRequest: 1 });
+    inflightRedis.on("error", () => undefined);
+    const client = inflightRedis;
+    deps.inflight = createRedisInflight(() => client);
+  }
   return deps;
 }
 
@@ -81,7 +110,7 @@ export async function resetSchema(schema: string): Promise<void> {
         published_at timestamptz,
         created_at timestamptz not null default now()
       );
-      create index ix_outbox_unpublished on outbox (seq) where published_at is null;
+      create index ix_outbox_relay_order on outbox ((coalesce(priority, 5)) desc, seq) where published_at is null;
       create index ix_outbox_trace_id on outbox (trace_id);
       create table inbox (
         consumer text not null,
@@ -195,6 +224,28 @@ export function spawnChild(env: Record<string, string>): Child {
     proc.on("exit", (code, signal) => resolve({ code, signal }));
   });
   return { proc, output, exited };
+}
+
+/**
+ * Polls `check` while `child` runs. Returns "done" when the check passes, or the child's exit (signal or
+ * "code N") when it exits first; polling stops either way, so nothing keeps running into the next round
+ * and rejects there. Throws with the end of the child's output when neither happens in time.
+ */
+export async function waitWhileChildRuns(child: Child, what: string, check: () => Promise<boolean>, timeoutMs: number, everyMs = 100): Promise<string> {
+  let exit: string | undefined;
+  void child.exited.then((e) => {
+    exit = e.signal ?? `code ${String(e.code)}`;
+  });
+  const deadline = realNow() + timeoutMs;
+  for (;;) {
+    if (exit !== undefined) return exit;
+    if (await check()) return "done";
+    if (exit !== undefined) return exit;
+    if (realNow() > deadline) {
+      throw new Error(`timed out after ${timeoutMs} ms waiting for: ${what}\nchild output:\n${child.output.join("").slice(-3000)}`);
+    }
+    await Promise.race([sleep(everyMs), child.exited]);
+  }
 }
 
 export async function stopChild(child: Child): Promise<void> {

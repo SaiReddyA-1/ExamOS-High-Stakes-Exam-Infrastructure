@@ -1,3 +1,4 @@
+import { createHash, createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -40,6 +41,16 @@ beforeAll(async () => {
         res.json({ ok: true });
       });
       a.get("/keyed", requireApiKey("hub-key-1", "hub-key-2"), (_req, res) => {
+        res.json({ ok: true });
+      });
+      a.post("/signed", (req, res) => {
+        const expected = createHmac("sha256", "dev-only-test-secret").update(req.rawBody).digest("hex");
+        res.json({ rawSha: createHash("sha256").update(req.rawBody).digest("hex"), valid: req.header("x-signature") === expected, parsed: req.body as unknown });
+      });
+      a.get("/raw-empty", (req, res) => {
+        res.json({ isBuffer: Buffer.isBuffer(req.rawBody), length: req.rawBody.length });
+      });
+      a.get("/orders/:orderId", (_req, res) => {
         res.json({ ok: true });
       });
     },
@@ -183,5 +194,68 @@ describe("ops and control access", () => {
   it("gives the clock its own helpers without touching real time", () => {
     const before = clock.realNow();
     expect(clock.realNow() - before).toBeLessThan(1000);
+  });
+});
+
+describe("raw body for signatures", () => {
+  it("keeps the exact bytes of a JSON body, so an HMAC over them verifies where re-serialising would not", async () => {
+    // Odd spacing and key order: JSON.stringify(req.body) would give different bytes.
+    const body = '{ "orderRef":"o-1",  "amountPaise": 50000, "attemptRef" : "a-1" }';
+    const signature = createHmac("sha256", "dev-only-test-secret").update(body).digest("hex");
+    const res = await fetch(`${app.base}/signed`, { method: "POST", headers: { "content-type": "application/json", "x-signature": signature }, body });
+    const out = (await res.json()) as { rawSha: string; valid: boolean; parsed: unknown };
+    expect(out.rawSha).toBe(createHash("sha256").update(body).digest("hex"));
+    expect(out.valid).toBe(true);
+    expect(out.parsed).toEqual({ orderRef: "o-1", amountPaise: 50000, attemptRef: "a-1" });
+    const reserialised = createHmac("sha256", "dev-only-test-secret").update(JSON.stringify(out.parsed)).digest("hex");
+    expect(reserialised).not.toBe(signature);
+  });
+
+  it("gives an empty buffer when there is no JSON body", async () => {
+    expect(await (await get("/raw-empty")).json()).toEqual({ isBuffer: true, length: 0 });
+  });
+});
+
+describe("request log", () => {
+  async function linesDuring(fn: () => Promise<void>): Promise<Record<string, unknown>[]> {
+    const lines: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      lines.push(String(chunk));
+      return true;
+    });
+    try {
+      await fn();
+      // The line is written on the response's finish event, which can come after the client has the body.
+      await new Promise((r) => setTimeout(r, 150));
+    } finally {
+      spy.mockRestore();
+    }
+    return lines.flatMap((l) => { try { return [JSON.parse(l) as Record<string, unknown>]; } catch { return []; } }).filter((o) => o.msg === "request");
+  }
+
+  it("writes one line per request with method, route pattern, status and duration, and no path or body", async () => {
+    const lines = await linesDuring(async () => {
+      await get("/orders/C0000042-secret-token", { "x-trace-id": "trace-request-log-1" });
+      await fetch(`${app.base}/signed`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"dob":"2000-05-17"}' });
+    });
+    const order = lines.find((l) => l.route === "/orders/:orderId");
+    expect(order).toMatchObject({ method: "GET", route: "/orders/:orderId", status: 200, traceId: "trace-request-log-1" });
+    expect(typeof order?.durationMs).toBe("number");
+    const signed = lines.find((l) => l.route === "/signed");
+    expect(signed).toMatchObject({ method: "POST", status: 200 });
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain("secret-token");
+    expect(text).not.toContain("2000-05-17");
+  });
+
+  it("logs errors and unmatched routes with their status, and keeps /health out of the info level", async () => {
+    const lines = await linesDuring(async () => {
+      await get("/missing");
+      await get("/no-such-route");
+      await get("/health");
+    });
+    expect(lines.find((l) => l.status === 404 && l.route === "unmatched")).toBeDefined();
+    expect(lines.some((l) => l.route === "/missing" && l.status === 404)).toBe(true);
+    expect(lines.some((l) => l.route === "/health")).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
-// Wait until the system is quiet: every work queue has 0 ready and 0 unacked messages
-// on two polls in a row. Sources: GET /ops/queues of every reachable service and, when
+// Wait until the system is quiet: every work queue has 0 ready and 0 unacked messages,
+// and every service's outbox has 0 unpublished rows, on two polls in a row. Queues with no
+// consumer are skipped (nothing can drain them). Sources: GET /ops/queues of every reachable service and, when
 // configured, the RabbitMQ management API for the shared wait-tier queues (`ph.wait.*`)
 // that no single service owns. Other queues come only from their own service: every
 // process declares every queue at boot, so a queue of a service that is not running can
@@ -12,15 +13,20 @@ import { HttpStatusError, UnreachableError } from "./clients/http.js";
 import type { Log } from "./log.js";
 import { realNow, sleep } from "./time.js";
 
-export interface QueueDepth { name: string; ready: number; unacked: number }
+export interface QueueDepth { name: string; ready: number; unacked: number; consumers?: number }
 
 export class QuiesceError extends Error {
   override name = "QuiesceError";
 }
 
-// GET /ops/queues, exactly { queues: [{ name, exists, ready, unacked, consumers }] }.
-export function parseQueues(body: QueuesResponse | unknown): QueueDepth[] {
-  return QueuesResponseSchema.parse(body).queues.map(({ name, ready, unacked }) => ({ name, ready, unacked }));
+// GET /ops/queues, exactly { queues: [{ name, exists, ready, unacked, consumers }], outbox?: { unpublished, oldestAgeMs } }.
+// Unpublished outbox rows are committed facts not yet on the broker: they count as a busy pseudo queue
+// named `<service>.outbox`, so a check never runs while a fact still waits in an outbox.
+export function parseQueues(body: QueuesResponse | unknown, service = "service"): QueueDepth[] {
+  const parsed = QueuesResponseSchema.parse(body);
+  const depths: QueueDepth[] = parsed.queues.map(({ name, ready, unacked, consumers }) => ({ name, ready, unacked, consumers }));
+  if (parsed.outbox) depths.push({ name: `${service}.outbox`, ready: parsed.outbox.unpublished, unacked: 0 });
+  return depths;
 }
 
 // The management API's own shape for GET /api/queues/<vhost>?columns=name,messages_ready,messages_unacknowledged.
@@ -41,8 +47,11 @@ export function parseMgmtWaitQueues(body: unknown): QueueDepth[] {
 
 export const isDeadLetter = (name: string) => name.endsWith(".dlq");
 
+// A queue that reports `consumers: 0` is not counted (TASKS.md integration decision 8): nothing can drain
+// it, so waiting would only end in "not quiet". Lost work there is caught by the invariant checks and the
+// backlog check. Sources without a consumer count (outbox, wait tiers) are always counted.
 export function busyQueues(depths: readonly QueueDepth[]): QueueDepth[] {
-  return depths.filter((q) => !isDeadLetter(q.name) && (q.ready > 0 || q.unacked > 0));
+  return depths.filter((q) => !isDeadLetter(q.name) && q.consumers !== 0 && (q.ready > 0 || q.unacked > 0));
 }
 
 export interface MgmtSource { read(): Promise<QueueDepth[]> }
@@ -75,7 +84,7 @@ interface QuiesceDeps {
 }
 
 async function readAll(deps: QuiesceDeps): Promise<{ answered: number; busy: QueueDepth[] }> {
-  const sources: Promise<QueueDepth[]>[] = Object.values(deps.services).map(async (svc) => parseQueues(await svc.queues()));
+  const sources: Promise<QueueDepth[]>[] = Object.entries(deps.services).map(async ([name, svc]) => parseQueues(await svc.queues(), name));
   if (deps.mgmt) sources.push(deps.mgmt.read());
   const settled = await Promise.allSettled(sources);
   // A stopped service is a valid scenario state; a service that answers with the wrong shape is a bug.

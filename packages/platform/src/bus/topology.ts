@@ -23,6 +23,9 @@ export async function assertDeclaredTopology(channel: Channel): Promise<void> {
   for (const binding of cached.bindings) {
     await channel.bindQueue(binding.queue, binding.exchange, binding.routingKey);
   }
+  for (const binding of cached.retiredBindings) {
+    await channel.unbindQueue(binding.queue, binding.exchange, binding.routingKey);
+  }
 }
 
 /**

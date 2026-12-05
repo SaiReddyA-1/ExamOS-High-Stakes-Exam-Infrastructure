@@ -97,8 +97,21 @@ export const QueueDepthSchema = z.object({
   unacked: z.number().int().nonnegative(),
   consumers: z.number().int().nonnegative(),
 });
-/** GET /ops/queues: each consumed queue then its `.dlq`, depths from the management API (up to 5 s stale). */
-export const QueuesResponseSchema = z.object({ queues: z.array(QueueDepthSchema) });
+/**
+ * Outbox rows of the service not yet confirmed by the broker, and the age of the oldest one in ms
+ * (null when there are none). Read from the service's own database, so never stale.
+ */
+export const OutboxBacklogSchema = z.object({
+  unpublished: z.number().int().nonnegative(),
+  oldestAgeMs: z.number().int().nonnegative().nullable(),
+});
+export type OutboxBacklog = z.infer<typeof OutboxBacklogSchema>;
+/**
+ * GET /ops/queues: each consumed queue then its `.dlq`, depths from the management API (up to 5 s stale),
+ * plus the outbox backlog. Every platform service sends `outbox`; it is optional here only so an older
+ * service build still parses.
+ */
+export const QueuesResponseSchema = z.object({ queues: z.array(QueueDepthSchema), outbox: OutboxBacklogSchema.optional() });
 export type QueuesResponse = z.infer<typeof QueuesResponseSchema>;
 export const RequeueRequestSchema = z.object({ count: z.number().int().min(1).max(10000).optional() });
 export const RequeueResponseSchema = z.object({ requeued: z.number().int().nonnegative() });

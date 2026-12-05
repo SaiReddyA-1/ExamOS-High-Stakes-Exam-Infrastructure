@@ -97,6 +97,25 @@ describe("/ops", () => {
     expect(seen.queues.every((q) => q.exists)).toBe(true);
   }, 25_000);
 
+  it("reports the outbox backlog: unpublished rows and the age of the oldest", async () => {
+    await app.pool.query("DELETE FROM outbox");
+    const empty = QueuesResponseSchema.parse(await (await get("/ops/queues")).json());
+    expect(empty.outbox).toEqual({ unpublished: 0, oldestAgeMs: null });
+
+    await addOutbox("fee.paid", "t-backlog-1", false);
+    await addOutbox("fee.paid", "t-backlog-2", false);
+    await addOutbox("fee.paid", "t-backlog-3", true);
+    await app.pool.query("UPDATE outbox SET created_at = now() - interval '5 seconds' WHERE trace_id = 't-backlog-1'");
+    const busy = QueuesResponseSchema.parse(await (await get("/ops/queues")).json());
+    expect(busy.outbox?.unpublished).toBe(2);
+    expect(busy.outbox?.oldestAgeMs).toBeGreaterThanOrEqual(5_000);
+    expect(busy.outbox?.oldestAgeMs).toBeLessThan(60_000);
+
+    await app.pool.query("UPDATE outbox SET published_at = now()");
+    expect(QueuesResponseSchema.parse(await (await get("/ops/queues")).json()).outbox).toEqual({ unpublished: 0, oldestAgeMs: null });
+    await app.pool.query("DELETE FROM outbox");
+  });
+
   it("requeues dead letters to their queue with the attempt counter reset", async () => {
     await ch.purgeQueue(Q);
     await ch.purgeQueue(DLQ);
