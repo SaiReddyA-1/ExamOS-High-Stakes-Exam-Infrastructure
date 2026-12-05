@@ -7,9 +7,10 @@
   "types": "src/index.ts",
   "scripts": {
     "test:unit": "vitest run --passWithNoTests --exclude \"**/node_modules/**\" --exclude \"**/*.int.test.ts\"",
-    "test:int": "vitest run --passWithNoTests --exclude \"**/node_modules/**\" .int.test.ts",
+    "test:int": "vitest run --passWithNoTests --exclude \"**/node_modules/**\" --exclude \"**/*.scale.int.test.ts\" .int.test.ts",
     "typecheck": "tsc --noEmit",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "test:scale": "vitest run --exclude \"**/node_modules/**\" .scale.int.test.ts"
   },
   "dependencies": {
     "@ph/platform": "*",
@@ -22,6 +23,10 @@
   "devDependencies": {
     "drizzle-kit": "0.31.11",
     "@types/express": "5.0.6",
-    "@types/pg": "8.23.1"
+    "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
+    "@ph/testkit": "*",
+    "amqplib": "2.4.3",
+    "@types/amqplib": "2.2.1"
   }
 }
