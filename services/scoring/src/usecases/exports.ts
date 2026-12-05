@@ -84,7 +84,7 @@ const entryColumns = sql`e.candidate_id as "candidateId", e.shift_id as "shiftId
 export async function candidateMarks(db: NodePgDatabase, candidateId: string): Promise<Record<string, unknown>> {
   const entry = await one<Record<string, unknown>>(db, sql`
     select ${entryColumns}, e.revision_no as "revisionNo" from result_entries e
-    join result_revisions v on v.revision_no = e.revision_no and v.status <> 'building'
+    join result_revisions v on v.revision_no = e.revision_no and v.status in ('draft', 'approved')
     where e.candidate_id = ${candidateId} order by e.revision_no desc limit 1`);
   if (entry) return entry;
   const score = await one<Record<string, unknown>>(db, sql`

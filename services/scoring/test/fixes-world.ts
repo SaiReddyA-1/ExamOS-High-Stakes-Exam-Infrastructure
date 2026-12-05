@@ -1,8 +1,8 @@
 import { expect } from "vitest";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { ShiftId } from "@ph/contracts";
 import { SNAPSHOT_BUCKET, parseSnapshotLine, type SnapshotEntry } from "@ph/contracts";
-import { storage } from "@ph/platform";
+import { clock, configureOutbox, storage } from "@ph/platform";
 import { sheetSetHash } from "../src/domain/sheet-set.js";
 import { api, applicationConfirmed, candidateId, connectBroker, createPool, initTestPlatform, resetScoring, shiftOf, waitFor } from "./helpers.js";
 
@@ -23,6 +23,8 @@ export function sheetRead(n: number, readVersion = 1, answers = answersOf(n)) {
 
 export const world = () => {
   initTestPlatform();
+  // Tests that call job handlers in this process emit events (ops.alert) through the outbox.
+  configureOutbox({ serviceName: "scoring", now: () => clock.now(), currentTraceId: () => randomUUID() });
   return { pool: createPool() };
 };
 

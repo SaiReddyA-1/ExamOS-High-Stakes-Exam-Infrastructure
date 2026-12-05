@@ -27,6 +27,10 @@ async function recordStepFailure(db: NodePgDatabase, runId: string, step: string
     if (!permanent && row.attempts < DEFAULT_MAX_ATTEMPTS) return;
     await tx.execute(sql`update pipeline_steps set status = 'failed' where run_id = ${runId} and step = ${step}`);
     await tx.execute(sql`update pipeline_runs set status = 'failed' where id = ${runId}`);
+    // A failed build gives up its revision row for good (audit F2): it never blocks the next revision. A retry reopens it.
+    if (step === "build_revision") {
+      await tx.execute(sql`update result_revisions set status = 'failed' where pipeline_run_id = ${runId} and status = 'building'`);
+    }
     await emit(tx, "ops.alert", 1, runId, {
       code: "PIPELINE_STEP_FAILED", severity: "critical", message: "a scoring pipeline step failed",
       context: { pipelineRunId: runId, step, attempts: row.attempts, error },

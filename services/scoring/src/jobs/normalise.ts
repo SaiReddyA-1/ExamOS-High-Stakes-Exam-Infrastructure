@@ -24,6 +24,9 @@ export async function lockStep(tx: Tx, runId: string, step: string): Promise<Ste
 
 export async function failRun(tx: Tx, runId: string, step: string, error: string): Promise<void> {
   await tx.execute(sql`update pipeline_steps set status = 'failed', error = ${error} where run_id = ${runId} and step = ${step}`);
+  if (step === "build_revision") {
+    await tx.execute(sql`update result_revisions set status = 'failed' where pipeline_run_id = ${runId} and status = 'building'`);
+  }
   await tx.execute(sql`update pipeline_runs set status = 'failed' where id = ${runId}`);
   logger.warn({ pipelineRunId: runId, step, error }, "pipeline step failed");
 }

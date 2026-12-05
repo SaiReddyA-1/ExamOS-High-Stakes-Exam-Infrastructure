@@ -40,6 +40,10 @@ async function reserve(db: NodePgDatabase, runId: string): Promise<BuildPlan | n
     const approved = await one<{ n: number | null }>(tx, sql`select max(revision_no)::int as n from result_revisions where status = 'approved'`);
     const baseRevision = approved?.n ?? null;
     let revisionNo = existing?.revisionNo;
+    // A retry of a failed build takes its own number back.
+    if (existing?.status === "failed") {
+      await tx.execute(sql`update result_revisions set status = 'building' where revision_no = ${existing.revisionNo}`);
+    }
     if (revisionNo === undefined) {
       const next = await one<{ n: number }>(tx, sql`select coalesce(max(revision_no), 0)::int + 1 as n from result_revisions`);
       revisionNo = next?.n ?? 1;
