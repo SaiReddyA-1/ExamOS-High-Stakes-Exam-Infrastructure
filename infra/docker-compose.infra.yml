@@ -1,0 +1,78 @@
+# Shared development infrastructure. Demo values only (dev-only-...).
+# Started with: node tools/scripts/stack.mjs infra up
+name: phinfra
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: postgres -c max_connections=300 -c shared_buffers=256MB
+    environment:
+      POSTGRES_USER: ph_dev
+      POSTGRES_PASSWORD: dev-only-postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "25432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ph_dev -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru", "--save", "", "--appendonly", "no"]
+    ports:
+      - "26379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ph
+      RABBITMQ_DEFAULT_PASS: dev-only-rabbit
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+sbwt none +sbwtdcpu none +sbwtdio none"
+    ports:
+      - "25672:5672"
+      - "25673:15672"
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/90-ph.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  seaweedfs:
+    image: chrislusf/seaweedfs@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    # Small volumes so a laptop disk is enough: 40 volumes of at most 256 MB.
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=256 -volume.max=40
+    ports:
+      - "28333:8333"
+    volumes:
+      - seaweeddata:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      # SeaweedFS binds to the container address, not localhost. S3 answers 403 to
+      # anonymous calls, which still proves it is listening.
+      test: ["CMD-SHELL", "ip=$$(hostname -i | cut -d' ' -f1); wget -q -O /dev/null http://$$ip:9333/cluster/status && wget -S -O /dev/null http://$$ip:8333/ 2>&1 | grep -q HTTP/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  rabbitdata:
+  seaweeddata:

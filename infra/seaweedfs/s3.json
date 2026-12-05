@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "ph",
+      "credentials": [
+        { "accessKey": "dev-only-s3-key", "secretKey": "dev-only-s3-secret" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List"]
+    }
+  ]
+}
