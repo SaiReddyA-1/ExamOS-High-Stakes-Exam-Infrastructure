@@ -76,8 +76,10 @@ describe("declared topology at boot", () => {
 
     const consumer = spawnChild({ B1_MODE: "consumer", B1_SCHEMA: SCHEMA, B1_SERVICE: CONSUMER, B1_TYPE: TYPE });
     children.push(consumer);
-    await waitFor("event applied by the late consumer", async () => (await countRows(producer.pool, "select count(*) as n from b1_effects where event_id = $1", [id])) === 1, 20_000);
+    // The child writes its result row after the handler's transaction commits, so wait for that row.
+    await waitFor("event applied by the late consumer", async () => (await countRows(producer.pool, "select count(*) as n from b1_results where event_id = $1", [id])) >= 1, 20_000);
     expect(await countRows(producer.pool, "select count(*) as n from b1_results where event_id = $1 and result = 'applied'", [id])).toBe(1);
+    expect(await countRows(producer.pool, "select count(*) as n from b1_effects where event_id = $1", [id])).toBe(1);
   }, 60_000);
 
   it("refuses a binding the declared table does not give a listed service", () => {
