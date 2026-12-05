@@ -41,12 +41,12 @@ export function adminRouter(db: NodePgDatabase): Router {
       select envelope->'payload'->>'candidateId' as candidate_id, count(*)::int as n
       from outbox where envelope->>'type' = 'fee.paid'
       group by 1 having count(*) > 1 order by 1 limit 100`);
-    const body: Summary & { duplicateFeePaid: { candidateId: string; count: number }[] } = {
+    const body: Summary & { feePaidOverOne: string[] } = {
       orders: { created: orders["created"] ?? 0, pending: orders["pending"] ?? 0, paid: orders["paid"] ?? 0, waived: orders["waived"] ?? 0 },
       attempts: { pending: attempts["pending"] ?? 0, succeeded: attempts["succeeded"] ?? 0, failed: attempts["failed"] ?? 0, surplus: attempts["surplus"] ?? 0 },
       charges: await ledgerTotals(db, "charge"),
       refunds: await ledgerTotals(db, "refund"),
-      duplicateFeePaid: (dup.rows as { candidate_id: string; n: number }[]).map((r) => ({ candidateId: r.candidate_id, count: r.n })),
+      feePaidOverOne: (dup.rows as { candidate_id: string }[]).map((r) => r.candidate_id),
     };
     res.json(body);
   });

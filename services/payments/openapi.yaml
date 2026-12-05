@@ -113,7 +113,7 @@ paths:
   /admin/summary:
     get:
       summary: Counts and sums for the invariant check (controller)
-      description: charges counts every charge ledger entry including surplus ones; refunds counts refund entries; duplicateFeePaid lists candidates with more than one fee.paid event (should be empty).
+      description: charges counts every charge ledger entry including surplus ones; refunds counts refund entries; feePaidOverOne lists candidate ids with more than one fee.paid event (should be empty).
       security: [{ bearer: [] }]
       responses:
         "200":
@@ -127,7 +127,7 @@ paths:
                   attempts: { type: object }
                   charges: { type: object, properties: { count: { type: integer }, amountPaise: { type: integer } } }
                   refunds: { type: object, properties: { count: { type: integer }, amountPaise: { type: integer } } }
-                  duplicateFeePaid: { type: array, items: { type: object } }
+                  feePaidOverOne: { type: array, items: { type: string } }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }

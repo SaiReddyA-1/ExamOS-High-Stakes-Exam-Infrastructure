@@ -30,7 +30,7 @@ describe("scenario 1: pay once despite gateway faults", () => {
     expect(s.orders.paid).toBe(1);
     expect(s.attempts.succeeded).toBe(1);
     expect(s.charges.count).toBe(1);
-    expect(s.duplicateFeePaid).toEqual([]);
+    expect(s.feePaidOverOne).toEqual([]);
     const ledger = await gatewayLedger();
     expect(ledger.filter((i) => i.kind === "charge")).toHaveLength(1);
     expect(settledCharges(ledger)).toHaveLength(1);
@@ -88,7 +88,7 @@ describe("payment rules", () => {
     expect(replies.every((r) => r.body.status === "paid")).toBe(true);
     expect((await getOrder(token, orderId)).body.attempts).toHaveLength(1);
     expect(await gatewayLedger()).toHaveLength(1);
-    expect((await summary()).duplicateFeePaid).toEqual([]);
+    expect((await summary()).feePaidOverOne).toEqual([]);
   });
 
   it("declined, retried, paid gives two attempts and one settled charge", async () => {

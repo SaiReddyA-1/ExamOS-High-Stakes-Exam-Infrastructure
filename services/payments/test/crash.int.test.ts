@@ -31,7 +31,7 @@ describe("crash points around the gateway call", () => {
     expect(settledCharges(await gatewayLedger())).toHaveLength(1);
     const s = await summary();
     expect(s.charges.count).toBe(1);
-    expect(s.duplicateFeePaid).toEqual([]);
+    expect(s.feePaidOverOne).toEqual([]);
   });
 
   it("dies after the gateway call: the charge exists once, and after the restart the order is paid once with one fee.paid", async () => {
@@ -47,7 +47,7 @@ describe("crash points around the gateway call", () => {
     const s = await summary();
     expect(s.attempts.succeeded).toBe(1);
     expect(s.charges.count).toBe(1);
-    expect(s.duplicateFeePaid).toEqual([]);
+    expect(s.feePaidOverOne).toEqual([]);
     expect((await pay(token, orderId)).body.status).toBe("paid");
     expect(await gatewayLedger()).toHaveLength(1);
   });

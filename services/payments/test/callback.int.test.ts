@@ -58,7 +58,7 @@ describe("gateway callback", () => {
     expect((await getOrder(token, orderId)).body.status).toBe("paid");
     const s = await summary();
     expect(s.attempts.succeeded).toBe(1);
-    expect(s.duplicateFeePaid).toEqual([]);
+    expect(s.feePaidOverOne).toEqual([]);
   });
 
   it("a failure callback does not fail the attempt; the status query decides", async () => {
@@ -94,7 +94,7 @@ describe("a lost attempt and a late success", () => {
     expect(ledger.filter((i) => i.kind === "refund")).toHaveLength(1);
     expect(settledCharges(ledger)).toHaveLength(1);
     const s = await summary();
-    expect(s.duplicateFeePaid).toEqual([]);
+    expect(s.feePaidOverOne).toEqual([]);
     expect(s.orders.paid).toBe(1);
     const d = await http("GET", `${urls.payments}/admin/discrepancies`, { token: controllerToken() });
     expect(d.body.items.length).toBeGreaterThanOrEqual(1);
