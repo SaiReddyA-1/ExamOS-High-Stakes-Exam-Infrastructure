@@ -19,6 +19,8 @@ x-node-env: &node-env
   CLOCK_MODE: controllable
   CONTROL_API: "on"
   LOG_LEVEL: info
+  JSON_BODY_LIMIT: 1mb
+  RETRY_TEST_TIER: "0"
   REGISTRATION_URL: http://registration:4001
   PAYMENTS_URL: http://payments:4002
   ALLOCATION_URL: http://allocation:4003

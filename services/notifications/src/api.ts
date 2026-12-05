@@ -1,14 +1,18 @@
-// Stub until P0-B merges: the main session switches this to createApp.
-import express from "express";
+import type { BusDeps } from "@ph/platform";
+import { assertTopology, closeBus, createApp, createDb, initPlatform, loadConfig, logger } from "@ph/platform";
 
-const app = express();
-const service = process.env["SERVICE_NAME"] ?? "stub";
-const port = Number(process.env["PORT"] ?? 3000);
+// No features yet: only the platform routes (/health, /ops, /control). Wave 1 adds migrations, routes, consumers and the relay.
+const config = loadConfig();
+initPlatform(config);
+if (config.DATABASE_URL === undefined || config.PORT === undefined) throw new Error("DATABASE_URL and PORT are required");
+const { pool, db } = createDb(config.DATABASE_URL);
+const app = createApp({ config, pool, db });
+// The whole broker topology exists before this process emits or consumes anything.
+await assertTopology(app.locals.busDeps as BusDeps);
+const port = config.PORT;
+const server = app.listen(port, () => logger.info({ port }, "listening"));
 
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok", service });
-});
-
-app.listen(port, () => {
-  process.stdout.write(`${service} stub listening on ${port}\n`);
+process.once("SIGTERM", () => {
+  server.close();
+  void closeBus().finally(() => void pool.end().finally(() => process.exit(0)));
 });
