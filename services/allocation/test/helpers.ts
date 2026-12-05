@@ -50,8 +50,10 @@ export async function waitFor<T>(what: string, fn: () => Promise<T | undefined>,
 }
 
 export async function count(query: string, params: unknown[] = []): Promise<number> {
-  const r = await pool.query<{ n: number }>(query, params);
-  return Number(r.rows[0]?.n ?? 0);
+  const r = await pool.query<Record<string, unknown>>(query, params);
+  const row = r.rows[0];
+  // The first column, whatever the query calls it (count(*) is named "count").
+  return row === undefined ? 0 : Number(Object.values(row)[0] ?? 0);
 }
 
 export interface RunReply {

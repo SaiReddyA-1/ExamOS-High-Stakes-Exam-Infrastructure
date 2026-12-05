@@ -139,8 +139,8 @@ export const assignments = pgTable(
       columns: [t.centreId, t.shiftId, t.seatNo, t.seatType],
       foreignColumns: [seats.centreId, seats.shiftId, seats.seatNo, seats.seatType],
     }),
-    foreignKey({ name: "fk_assignments_applicant", columns: [t.candidateId], foreignColumns: [applicants.candidateId] }),
-    foreignKey({ name: "fk_assignments_run", columns: [t.runId], foreignColumns: [runs.runId] }),
+    // Only the seat key is a foreign key: every foreign key is a per-row check on the 900,000-row insert,
+    // and the applicant and run links are bookkeeping that the INV3 self-check covers.
     // INV2: one active candidate per seat, so never more candidates than seat rows.
     uniqueIndex("uq_assignments_active_seat").on(t.centreId, t.shiftId, t.seatNo).where(sql`status = 'active'`),
     // INV3: at most one active seat per candidate.

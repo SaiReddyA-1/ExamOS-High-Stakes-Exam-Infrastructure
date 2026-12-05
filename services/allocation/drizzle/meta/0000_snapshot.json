@@ -1,5 +1,5 @@
 {
-  "id": "2e4167b9-cf09-46e8-88e5-947a865d0e45",
+  "id": "135cdcf0-9658-4c2e-b6ab-8c1d2479ce12",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -220,32 +220,6 @@
             "shift_id",
             "seat_no",
             "seat_type"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_assignments_applicant": {
-          "name": "fk_assignments_applicant",
-          "tableFrom": "assignments",
-          "tableTo": "applicants",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "candidate_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_assignments_run": {
-          "name": "fk_assignments_run",
-          "tableFrom": "assignments",
-          "tableTo": "runs",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "run_id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"

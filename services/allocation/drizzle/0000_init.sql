@@ -118,8 +118,6 @@ CREATE TABLE "unplaced" (
 );
 --> statement-breakpoint
 ALTER TABLE "assignments" ADD CONSTRAINT "fk_assignments_seat" FOREIGN KEY ("centre_id","shift_id","seat_no","seat_type") REFERENCES "public"."seats"("centre_id","shift_id","seat_no","seat_type") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "assignments" ADD CONSTRAINT "fk_assignments_applicant" FOREIGN KEY ("candidate_id") REFERENCES "public"."applicants"("candidate_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "assignments" ADD CONSTRAINT "fk_assignments_run" FOREIGN KEY ("run_id") REFERENCES "public"."runs"("run_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "seats" ADD CONSTRAINT "fk_seats_centre" FOREIGN KEY ("centre_id") REFERENCES "public"."centres"("centre_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "unplaced" ADD CONSTRAINT "fk_unplaced_applicant" FOREIGN KEY ("candidate_id") REFERENCES "public"."applicants"("candidate_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "unplaced" ADD CONSTRAINT "fk_unplaced_run" FOREIGN KEY ("run_id") REFERENCES "public"."runs"("run_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

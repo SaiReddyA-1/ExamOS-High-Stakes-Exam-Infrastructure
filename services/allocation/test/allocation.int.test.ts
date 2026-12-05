@@ -8,9 +8,10 @@ import {
 
 const N = 20_000;
 const SEED = 42;
-// 30 centres x 3 shifts x 226 seats = 20,340 seats: 18,900 general for about 18,800 general
-// candidates, 1,080 ground for about 1,000, 360 scribe for about 200. Tight on purpose.
-const CAP = { general: 210, ground: 12, scribe: 4 };
+// 30 centres x 3 shifts x 223 seats = 20,070 seats: 18,630 general for about 18,800 general
+// candidates, 1,080 ground for about 1,000, 360 scribe for about 200. Too tight on purpose, so
+// some general candidates are unplaced and the unplaced path is exercised.
+const CAP = { general: 207, ground: 12, scribe: 4 };
 const centres = centresPerDistrict(CAP);
 
 let seeded: Seeded[] = [];
@@ -23,7 +24,7 @@ beforeAll(async () => {
   seeded = await publishApplicants(N, SEED);
   await waitFor("applicants projected", async () => ((await count("select count(*) from applicants")) === N ? true : undefined), 600_000, 1000);
   console.info(`projected ${N} applicants from events in ${Math.round(performance.now() - t0)} ms`);
-});
+}, 900_000);
 
 afterAll(async () => {
   await pool.end();
@@ -34,7 +35,7 @@ describe("scenario 2 at 20,000", () => {
     const r = await call<{ centres: unknown[] }>("PUT", "/admin/centres", { centres });
     expect(r.status).toBe(200);
     expect(r.body.centres).toHaveLength(30);
-    expect(await count("select count(*) from seats")).toBe(30 * 3 * 226);
+    expect(await count("select count(*) from seats")).toBe(30 * 3 * 223);
   });
 
   it("runs once, places or lists every applicant, and stores matching hashes", async () => {
@@ -45,6 +46,7 @@ describe("scenario 2 at 20,000", () => {
     console.info(`full run of ${N}: ${first.durationMs} ms in the worker, ${Math.round(performance.now() - t0)} ms end to end`);
     expect(first.status).toBe("completed");
     expect(first.assigned + first.unplaced).toBe(N);
+    expect(first.unplaced).toBeGreaterThan(0);
     expect(first.written).toBe(first.assigned);
     firstExport = (await exportAll<ExportItem>("/admin/allocation/assignments")).items;
     expect(hashOf(firstExport)).toBe(first.resultHash);
@@ -148,8 +150,9 @@ describe("database refuses what the invariants forbid", () => {
 
   it("a second active assignment on an occupied seat fails with uq_assignments_active_seat", async () => {
     const taken = firstExport[0] as ExportItem;
+    // An unplaced candidate if there is one, otherwise the last placed one (the next tests use the first ones).
     const other = (await pool.query<{ candidate_id: string }>("select candidate_id from unplaced limit 1")).rows[0]?.candidate_id
-      ?? (await pool.query<{ candidate_id: string }>("select candidate_id from applicants where candidate_id <> $1 limit 1", [taken.candidateId])).rows[0]?.candidate_id;
+      ?? (firstExport[firstExport.length - 1] as ExportItem).candidateId;
     // Free the other candidate's own seat first so only the seat rule can refuse the row.
     await pool.query("update assignments set status = 'superseded' where candidate_id = $1 and status = 'active'", [other]);
     const name = await constraintOfInsert(insert, [other, 99, taken.centreId, taken.shiftId, taken.seatNo, taken.seatType, taken.runId]);

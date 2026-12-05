@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     fileParallelism: false,
     testTimeout: 600_000,
-    hookTimeout: 120_000,
+    hookTimeout: 900_000,
   },
 });
