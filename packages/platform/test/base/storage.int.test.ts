@@ -15,6 +15,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await storage.remove(LOGICAL, "dir/a.txt");
   await storage.remove(LOGICAL, "stream.bin");
+  await storage.remove(LOGICAL, "copies/b.txt");
   await app.close();
 });
 
@@ -45,6 +46,15 @@ describe("storage on SeaweedFS", () => {
     await storage.put(LOGICAL, "stream.bin", Readable.from([bytes.subarray(0, 100_000), bytes.subarray(100_000)]), "application/octet-stream");
     const back = await storage.getBuffer(LOGICAL, "stream.bin");
     expect(back.equals(bytes)).toBe(true);
+  });
+
+  it("copies an object inside the bucket on the server and refuses a missing source", async () => {
+    await storage.put(LOGICAL, "dir/a.txt", Buffer.from("hello world"), "text/plain");
+    await storage.copy(LOGICAL, "dir/a.txt", "copies/b.txt");
+    expect((await storage.getBuffer(LOGICAL, "copies/b.txt")).toString("utf8")).toBe("hello world");
+    expect(await storage.exists(LOGICAL, "dir/a.txt")).toBe(true);
+    await expect(storage.copy(LOGICAL, "nope.txt", "copies/c.txt")).rejects.toBeDefined();
+    expect(await storage.exists(LOGICAL, "copies/c.txt")).toBe(false);
   });
 
   it("ensureBucket is safe to call twice", async () => {

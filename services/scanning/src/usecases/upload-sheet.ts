@@ -103,8 +103,7 @@ async function promote(deps: ScanDeps, entry: EntryRow, tempKey: string): Promis
   const finalKey = sheetKey(entry.sha256);
   // Never overwrite: bytes already stored under this hash were verified when they arrived.
   if (known.rows.length === 0 && !(await storage.exists(BUCKET, finalKey))) {
-    const bytes = await storage.getBuffer(BUCKET, tempKey);
-    await storage.put(BUCKET, finalKey, bytes, "application/octet-stream");
+    await storage.copy(BUCKET, tempKey, finalKey);
   }
 }
 

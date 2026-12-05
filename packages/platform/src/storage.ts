@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import {
-  CreateBucketCommand, DeleteObjectCommand, PutObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, S3Client,
+  CopyObjectCommand, CreateBucketCommand, DeleteObjectCommand, PutObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, S3Client,
   type S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
@@ -87,6 +87,12 @@ export const storage = {
       if (isMissing(err)) return false;
       throw err;
     }
+  },
+
+  /** Server side copy inside one bucket; the bytes never pass through this process. Throws NoSuchKey when `from` is missing. */
+  async copy(bucket: string, from: string, to: string): Promise<void> {
+    const source = `${bucketName(bucket)}/${from.split("/").map(encodeURIComponent).join("/")}`;
+    await s3().send(new CopyObjectCommand({ Bucket: bucketName(bucket), Key: to, CopySource: source }));
   },
 
   async remove(bucket: string, key: string): Promise<void> {
