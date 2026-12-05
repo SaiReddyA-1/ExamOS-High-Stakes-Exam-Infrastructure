@@ -11,6 +11,9 @@ import { defOf } from "../src/invariants/catalog.js";
 import { evaluateReleasedPerCandidate, evaluateScores } from "../src/invariants/inv04.js";
 import type { ScoreRow, SheetRow } from "../src/invariants/inv04.js";
 import { decide } from "../src/invariants/types.js";
+import type { SnapshotEntry } from "@ph/contracts";
+import { evaluateFinalRevision, evaluateNormalised, evaluateRanks } from "../src/invariants/inv05.js";
+import type { KeyRecord } from "../src/world.js";
 import { evaluatePdfSizes } from "../src/invariants/inv08.js";
 import type { CardRow } from "../src/invariants/inv08.js";
 import { isMissingRoute } from "../src/invariants/inv10.js";
@@ -126,5 +129,28 @@ describe("G4: card PDFs from an earlier run do not count", () => {
   it("a bucket that cannot be cleared fails the reset", async () => {
     const out = await resetAll({} as never, {} as never, 1, null, { clearBucket: async () => { throw new Error("denied"); } });
     expect(out.failed.length).toBe(3);
+  });
+});
+
+describe("G3: a final revision must be normalised, ranked and on the latest final key", () => {
+  const key = (keyVersion: number, final: boolean): KeyRecord => ({ shiftId: "S1", keyVersion, items: [], marking: { correct: 1, wrong: 0 } as never, final });
+  const e = (id: string, over: Partial<SnapshotEntry> = {}): SnapshotEntry => ({
+    candidateId: id, shiftId: "S1", sheetId: `sh-${id}`, imageSha256: "x", keyVersion: 2, normalisationVersion: 1, raw: "10.00", normalised: "50.00",
+    correct: 10, wrong: 0, blank: 0, dropped: 0, rank: 1, selectedPost: null, departmentId: null, changed: false, explanation: null, ...over,
+  }) as SnapshotEntry;
+  const keys = [key(1, false), key(2, true)];
+  it("a clean final revision passes", () => {
+    expect(evaluateFinalRevision(2, [e("C1"), e("C2", { rank: 2 })], keys).violations).toBe(0);
+  });
+  it("entries with null normalised, version and rank (the normalise step never ran) fail", () => {
+    const hollow = [e("C1", { normalised: null, normalisationVersion: null, rank: null })];
+    expect(evaluateFinalRevision(2, hollow, keys).violations).toBe(1);
+    const n = evaluateNormalised(2, hollow, new Map(), true);
+    expect(n).toMatchObject({ checked: 0, expectedRows: 1 });
+    expect(decide(defOf("INV5"), { evidence: [ev("runner-oracle", 5), ev("object-store", 5), n], blockers: [] }).status).toBe("FAIL");
+    expect(evaluateRanks(2, hollow, {}, true)).toMatchObject({ checked: 0, expectedRows: 1 });
+  });
+  it("an entry built on the provisional key fails although it is self consistent", () => {
+    expect(evaluateFinalRevision(2, [e("C1", { keyVersion: 1 })], keys).violations).toBe(1);
   });
 });

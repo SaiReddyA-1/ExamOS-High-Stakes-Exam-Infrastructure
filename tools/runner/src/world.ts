@@ -63,6 +63,7 @@ export interface World {
   uploads: UploadRecord[];
   keys: KeyRecord[];
   revisions: number[];         // revision numbers the scenario built, oldest first
+  finalRevisions: number[];    // the revisions built after final keys (kind final or correction): every entry must be normalised and ranked
   manualAnswers: Record<string, string>;   // sheetId to answers keyed by a reviewer (no readable image)
   normalisationOverrides: Record<number, Partial<Record<ShiftId, { mean: string; sd: string }>>>;
   mustScore: { candidateId: string; shiftId: ShiftId }[];   // present candidates whose sheet must be released and scored (INV4)
@@ -76,7 +77,7 @@ export interface World {
 
 export function newWorld(): World {
   return {
-    capacities: {}, candidateIds: [], applicants: {}, allocationRuns: [], payers: [], uploads: [], keys: [], revisions: [],
+    capacities: {}, candidateIds: [], applicants: {}, allocationRuns: [], payers: [], uploads: [], keys: [], revisions: [], finalRevisions: [],
     manualAnswers: {}, normalisationOverrides: {}, mustScore: [], cardsExpectedFor: [], expectedDeadLetters: {},
     probe: null, qrTokens: [], oldQrTokens: [], notes: {},
   };

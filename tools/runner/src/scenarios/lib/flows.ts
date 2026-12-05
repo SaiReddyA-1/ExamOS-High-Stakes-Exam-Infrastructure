@@ -227,6 +227,7 @@ export async function revisions(ctx: Ctx): Promise<Revision[]> {
 export async function waitDraft(ctx: Ctx, kind: Revision["kind"], known: ReadonlySet<number>, timeoutMs: number): Promise<number> {
   const r = await ctx.waitFor(async () => (await revisions(ctx)).find((x) => x.kind === kind && !known.has(x.revisionNo)), timeoutMs, `a ${kind} draft revision`);
   ctx.world.revisions.push(r.revisionNo);
+  if (kind !== "provisional") ctx.world.finalRevisions.push(r.revisionNo);
   return r.revisionNo;
 }
 

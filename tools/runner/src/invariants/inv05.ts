@@ -105,7 +105,7 @@ export function evaluateParams(view: NormView, scores: readonly ScoreRow[], rele
 }
 
 // Each normalised mark from the STORED parameters, one division, one rounding: exact.
-export function evaluateNormalised(revisionNo: number, entries: readonly SnapshotEntry[], views: ReadonlyMap<number, NormView>): Evidence {
+export function evaluateNormalised(revisionNo: number, entries: readonly SnapshotEntry[], views: ReadonlyMap<number, NormView>, mustCoverAll = false): Evidence {
   const bad: unknown[] = [];
   let checked = 0;
   for (const e of entries) {
@@ -119,14 +119,14 @@ export function evaluateNormalised(revisionNo: number, entries: readonly Snapsho
     const want = expectedNormalised(parseScaled(e.raw, 2), sp, op);
     if (parseScaled(e.normalised, 2) !== want) bad.push({ revisionNo, candidateId: e.candidateId, stored: e.normalised, oracleHundredths: want.toString() });
   }
-  return evidence("runner-oracle", `revision ${revisionNo}: normalised marks equal the oracle from the stored parameters`, checked, bad);
+  return evidence("runner-oracle", `revision ${revisionNo}: normalised marks equal the oracle from the stored parameters`, checked, bad, mustCoverAll ? entries.length : undefined);
 }
 
 // Rank: normalised descending, wrong ascending, date of birth ascending, candidateId ascending.
-export function evaluateRanks(revisionNo: number, entries: readonly SnapshotEntry[], applicants: Readonly<Record<string, ApplicantRecord>>): Evidence {
+export function evaluateRanks(revisionNo: number, entries: readonly SnapshotEntry[], applicants: Readonly<Record<string, ApplicantRecord>>, mustCoverAll = false): Evidence {
   const ranked = entries.filter((e) => e.rank !== null && e.normalised !== null);
   const bad: unknown[] = [];
-  if (ranked.some((e) => !applicants[e.candidateId])) return evidence("runner-oracle", `revision ${revisionNo}: rank order`, 0, []);
+  if (ranked.some((e) => !applicants[e.candidateId])) return evidence("runner-oracle", `revision ${revisionNo}: rank order`, 0, [], mustCoverAll ? entries.length : undefined);
   const dob = (id: string) => (applicants[id] as ApplicantRecord).dob;
   const sorted = [...ranked].sort((a, b) => {
     const na = parseScaled(a.normalised as string, 2);
@@ -137,7 +137,23 @@ export function evaluateRanks(revisionNo: number, entries: readonly SnapshotEntr
     return a.candidateId < b.candidateId ? -1 : 1;
   });
   sorted.forEach((e, i) => { if (e.rank !== i + 1) bad.push({ revisionNo, candidateId: e.candidateId, rank: e.rank, expected: i + 1 }); });
-  return evidence("runner-oracle", `revision ${revisionNo}: rank follows normalised, wrong, date of birth, candidateId`, ranked.length, bad);
+  return evidence("runner-oracle", `revision ${revisionNo}: rank follows normalised, wrong, date of birth, candidateId`, ranked.length, bad, mustCoverAll ? entries.length : undefined);
+}
+
+// A final (or correction) revision is built after the final keys: every entry must carry a normalised mark,
+// the normalisation version and a rank, and be built on the latest key version the runner published as
+// final for its shift. The entries cannot vouch for themselves (an entry on an old key is consistent with itself).
+export function evaluateFinalRevision(revisionNo: number, entries: readonly SnapshotEntry[], keys: readonly KeyRecord[]): Evidence {
+  const latest: Partial<Record<ShiftId, number>> = {};
+  for (const k of keys) if (k.final && k.keyVersion > (latest[k.shiftId] ?? 0)) latest[k.shiftId] = k.keyVersion;
+  const bad: unknown[] = [];
+  for (const e of entries) {
+    const want = latest[e.shiftId];
+    if (e.normalised === null || e.normalisationVersion === null || e.rank === null) bad.push({ revisionNo, candidateId: e.candidateId, problem: "final revision entry without a normalised mark, normalisation version or rank" });
+    else if (want !== undefined && e.keyVersion !== want) bad.push({ revisionNo, candidateId: e.candidateId, problem: `built on key version ${e.keyVersion}, the latest final key for ${e.shiftId} is ${want}` });
+    else if (want === undefined) bad.push({ revisionNo, candidateId: e.candidateId, problem: `the runner published no final key for ${e.shiftId}` });
+  }
+  return evidence("runner-oracle", `revision ${revisionNo}: every entry normalised, ranked and on the latest final key`, entries.length, bad, entries.length > 0 ? entries.length : 1);
 }
 
 async function loadImages(env: CheckEnv, sheetIds: readonly string[], sheets: ReadonlyMap<string, SheetRow>): Promise<Map<string, ImageResult>> {
@@ -193,7 +209,12 @@ export async function checkInv5(env: CheckEnv): Promise<CheckOutput> {
     }
   }
   for (const s of withEntries) {
-    ev.push(evaluateProvenance(s.revisionNo, s.entries, sheets), evaluateNormalised(s.revisionNo, s.entries, views), evaluateRanks(s.revisionNo, s.entries, env.world.applicants));
+    const isFinal = env.world.finalRevisions.includes(s.revisionNo);
+    ev.push(evaluateProvenance(s.revisionNo, s.entries, sheets), evaluateNormalised(s.revisionNo, s.entries, views, isFinal), evaluateRanks(s.revisionNo, s.entries, env.world.applicants, isFinal));
+    if (isFinal) ev.push(evaluateFinalRevision(s.revisionNo, s.entries, env.world.keys));
+  }
+  for (const n of env.world.finalRevisions) {
+    if (!withEntries.some((s) => s.revisionNo === n)) ev.push(evidence("runner-oracle", `revision ${n}: final revision has a snapshot with entries`, 0, [{ revisionNo: n, problem: "no snapshot entries read for a final revision" }]));
   }
   const out: CheckOutput = { evidence: ev, blockers };
   if (rows.length === 0) out.empty = "no scores or snapshots to recompute";
