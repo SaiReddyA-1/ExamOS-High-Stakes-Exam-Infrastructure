@@ -7,7 +7,7 @@ import type { BusDeps } from "../../src/bus/deps.js";
 import { configureOutbox, emit } from "../../src/outbox.js";
 import { startRelay } from "../../src/relay.js";
 import {
-  closeInflightRedis, countRows, createTestDeps, dropSchema, newId, openAdmin, resetSchema, spawnChild, stopChild, waitFor,
+  closeInflightRedis, countRows, createTestDeps, dropSchema, newId, openAdmin, resetSchema, spawnChild, stopChild, waitFor, waitWhileChildRuns,
   type BrokerAdmin, type Child,
 } from "./helpers.js";
 
@@ -68,14 +68,16 @@ describe("a message that kills the consumer process", () => {
       dead = [...dead, ...(await admin.getAll(DLQ))];
       return dead.some((m) => m.properties.messageId === poisonId);
     };
+    const consuming = async () => ((await admin.queue(QUEUE))?.consumerCount ?? 0) >= 1;
     for (let round = 0; round < 8 && !(await poisonDead()); round += 1) {
       const child = spawnChild(consumerEnv);
       children.push(child);
-      const ended = await Promise.race([
-        child.exited.then((e) => e.signal ?? `code ${e.code}`),
-        waitFor("poison dead-lettered", poisonDead, 30_000, 250).then(() => "alive"),
-      ]);
-      if (ended !== "alive") crashes += 1;
+      // Boot first (tsx, connect, assert the whole topology): on a loaded laptop this alone can take most
+      // of 30 s, so the limit for the behaviour under test starts only once the consumer is attached.
+      // Each wait ends when the child exits, so no poll from a crashed round runs on into later rounds.
+      const booted = await waitWhileChildRuns(child, "consumer attached", async () => (await consuming()) || (await poisonDead()), 90_000);
+      const ended = booted !== "done" ? booted : await waitWhileChildRuns(child, "poison dead-lettered", poisonDead, 30_000, 250);
+      if (ended !== "done") crashes += 1;
     }
 
     expect(crashes).toBe(5);

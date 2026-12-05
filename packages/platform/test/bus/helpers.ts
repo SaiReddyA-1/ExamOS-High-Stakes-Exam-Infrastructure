@@ -226,6 +226,28 @@ export function spawnChild(env: Record<string, string>): Child {
   return { proc, output, exited };
 }
 
+/**
+ * Polls `check` while `child` runs. Returns "done" when the check passes, or the child's exit (signal or
+ * "code N") when it exits first; polling stops either way, so nothing keeps running into the next round
+ * and rejects there. Throws with the end of the child's output when neither happens in time.
+ */
+export async function waitWhileChildRuns(child: Child, what: string, check: () => Promise<boolean>, timeoutMs: number, everyMs = 100): Promise<string> {
+  let exit: string | undefined;
+  void child.exited.then((e) => {
+    exit = e.signal ?? `code ${String(e.code)}`;
+  });
+  const deadline = realNow() + timeoutMs;
+  for (;;) {
+    if (exit !== undefined) return exit;
+    if (await check()) return "done";
+    if (exit !== undefined) return exit;
+    if (realNow() > deadline) {
+      throw new Error(`timed out after ${timeoutMs} ms waiting for: ${what}\nchild output:\n${child.output.join("").slice(-3000)}`);
+    }
+    await Promise.race([sleep(everyMs), child.exited]);
+  }
+}
+
 export async function stopChild(child: Child): Promise<void> {
   if (child.proc.exitCode === null && child.proc.signalCode === null) {
     child.proc.kill("SIGKILL");
