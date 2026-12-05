@@ -55,7 +55,7 @@ beforeAll(async () => {
   if (!(await apiIsUp(ctx))) {
     startProc("api", 1);
     startedApi = true;
-    await waitFor("api", async () => ((await apiIsUp(ctx)) ? true : undefined), 60_000, 500);
+    await waitFor("api", async () => ((await apiIsUp(ctx)) ? true : undefined), 150_000, 500);
   }
   await http(ctx, "PUT", "/control/faults", {});
   await http(ctx, "POST", "/control/reset");
