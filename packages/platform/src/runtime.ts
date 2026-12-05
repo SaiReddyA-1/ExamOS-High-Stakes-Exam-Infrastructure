@@ -1,0 +1,46 @@
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type pg from "pg";
+import type { BusDeps } from "./bus/index.js";
+import { clock, initClock } from "./clock.js";
+import type { Config } from "./config.js";
+import { setDefaultPoolMax } from "./db.js";
+import { initFaults } from "./faults.js";
+import { initAuth } from "./http/auth.js";
+import { logger, setLogLevel, setServiceName } from "./logger.js";
+import { getRedis, initRedis } from "./redis.js";
+import { initStorage } from "./storage.js";
+import { currentTraceId, withTrace } from "./trace.js";
+
+/** Wires the process-wide modules (logger, clock, redis, storage, faults, auth) from the validated config. Call once at start. */
+export function initPlatform(config: Config): void {
+  setServiceName(config.SERVICE_NAME);
+  setLogLevel(config.LOG_LEVEL);
+  setDefaultPoolMax(config.DB_POOL_MAX);
+  initAuth(config.JWT_SECRET);
+  initRedis(config.REDIS_URL);
+  initClock({ mode: config.CLOCK_MODE, redis: getRedis });
+  initFaults(config.SERVICE_NAME);
+  initStorage({
+    endpoint: config.S3_ENDPOINT,
+    region: config.S3_REGION,
+    forcePathStyle: config.S3_FORCE_PATH_STYLE,
+    accessKey: config.S3_ACCESS_KEY,
+    secretKey: config.S3_SECRET_KEY,
+    bucketPrefix: config.S3_BUCKET_PREFIX,
+  });
+}
+
+/** The injected object the bus functions (startRelay, subscribeEvents, consumeJobs) take. */
+export function buildBusDeps(config: Config, pool: pg.Pool, db: NodePgDatabase): BusDeps {
+  return {
+    serviceName: config.SERVICE_NAME,
+    amqpUrl: config.RABBITMQ_URL,
+    pool,
+    db,
+    logger,
+    now: () => clock.now(),
+    realNow: () => clock.realNow(),
+    currentTraceId,
+    withTrace,
+  };
+}
