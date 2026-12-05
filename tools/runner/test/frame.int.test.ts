@@ -1,11 +1,13 @@
 // The whole frame against a small fake stack on loopback: quiesce waits for busy queues,
 // every component is reset, the scenario seeds ctx.world, the outside checks page the
 // export, and the judge gives PASS or FAIL. No infrastructure needed.
+import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { assignmentHash } from "@ph/testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { signToken } from "../src/auth.js";
 import { loadRunnerConfig, SERVICE_NAMES, SIMULATOR_NAMES } from "../src/config.js";
 import type { AssignmentItem } from "../src/contract-shapes.js";
 import { createRunnerEnv } from "../src/env.js";
@@ -23,18 +25,36 @@ const fake = {
   adminOpenToCandidates: false,
 };
 
+// Verifies HS256 with the default dev secret, like the services: anything else is "invalid".
 function roleOf(authorization: string | undefined): string | null {
-  const payload = authorization?.replace(/^Bearer /, "").split(".")[1];
-  if (!payload) return null;
+  const token = authorization?.replace(/^Bearer /, "");
+  if (!token) return null;
+  const [h, payload, sig] = token.split(".");
+  if (!h || !payload || !sig || createHmac("sha256", "dev-only-jwt").update(`${h}.${payload}`).digest("base64url") !== sig) return "invalid";
   return (JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { role?: string }).role ?? null;
+}
+
+const failedLogins = new Map<string, number>();
+
+function login(body: { candidateId?: string; dob?: string }): { status: number; body: unknown } {
+  const id = body.candidateId ?? "";
+  if ((failedLogins.get(id) ?? 0) >= 5) return { status: 429, body: { error: { code: "RATE_LIMITED", message: "too many", traceId: "t" } } };
+  if (id === "C0000001" && body.dob === "1990-01-01") return { status: 200, body: { token: signToken({ sub: id, role: "candidate" }, "dev-only-jwt"), role: "candidate" } };
+  failedLogins.set(id, (failedLogins.get(id) ?? 0) + 1);
+  return { status: 401, body: { error: { code: "BAD_LOGIN", message: "no", traceId: "t" } } };
 }
 
 const seat = (candidateId: string, seatNo: number, seatType: AssignmentItem["seatType"] = "general"): AssignmentItem =>
   ({ candidateId, version: 1, centreId: "c1", shiftId: "S1", seatNo, seatType, status: "active", runId: "r1" });
 
-function handle(path: string, method: string, query: URLSearchParams, role: string | null): { status: number; body: unknown } {
+function handle(path: string, method: string, query: URLSearchParams, role: string | null, body: unknown): { status: number; body: unknown } {
   const [, component, ...rest] = path.split("/");
   const route = `/${rest.join("/")}`;
+  if (role === "invalid") return { status: 401, body: { error: { code: "UNAUTHENTICATED", message: "bad token", traceId: "t" } } };
+  if (component === "registration" && route === "/auth/login") return login(body as { candidateId?: string; dob?: string });
+  if ((route.startsWith("/ops/") || route.startsWith("/control/")) && role === "candidate") {
+    return { status: 403, body: { error: { code: "FORBIDDEN", message: "wrong role", traceId: "t" } } };
+  }
   if (route.startsWith("/admin/") && role === "candidate" && !fake.adminOpenToCandidates) {
     return { status: 403, body: { error: { code: "FORBIDDEN", message: "wrong role", traceId: "t" } } };
   }
@@ -64,9 +84,11 @@ let env: RunnerEnv;
 beforeAll(async () => {
   server = createServer((req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
-    req.resume();
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
-      const r = handle(u.pathname, req.method ?? "GET", u.searchParams, roleOf(req.headers.authorization));
+      const text = Buffer.concat(chunks).toString("utf8");
+      const r = handle(u.pathname, req.method ?? "GET", u.searchParams, roleOf(req.headers.authorization), text ? JSON.parse(text) : undefined);
       res.writeHead(r.status, { "content-type": "application/json" });
       res.end(JSON.stringify(r.body));
     });
