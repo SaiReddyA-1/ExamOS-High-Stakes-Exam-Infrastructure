@@ -11,6 +11,8 @@ import { defOf } from "../src/invariants/catalog.js";
 import { evaluateReleasedPerCandidate, evaluateScores } from "../src/invariants/inv04.js";
 import type { ScoreRow, SheetRow } from "../src/invariants/inv04.js";
 import { decide } from "../src/invariants/types.js";
+import { evaluatePdfSizes } from "../src/invariants/inv08.js";
+import type { CardRow } from "../src/invariants/inv08.js";
 import { isMissingRoute } from "../src/invariants/inv10.js";
 import { judge } from "../src/scenario.js";
 import { countsText, countStatuses, formatInvariantDetail } from "../src/scoreboard.js";
@@ -106,5 +108,23 @@ describe("G6: quiesce and reset", () => {
     expect(out.failed).toEqual([]);
     expect(purged.length).toBeGreaterThan(0);
     expect(purged.every((n) => n.startsWith("ph.wait"))).toBe(true);
+  });
+});
+
+describe("G4: card PDFs from an earlier run do not count", () => {
+  const card = (i: number): CardRow => ({ cardId: `c${i}`, candidateId: `C000000${i}`, version: 1, status: "valid", qrToken: `t${i}`, objectKey: `cards/${i}.pdf`, assignmentVersion: 1, photoVersion: 1 }) as unknown as CardRow;
+  it("an empty or missing PDF is a violation", () => {
+    expect(evaluatePdfSizes([card(1), card(2), card(3)], [900, 0, null])).toMatchObject({ checked: 3, violations: 2 });
+    expect(evaluatePdfSizes([card(1)], [900]).violations).toBe(0);
+  });
+  it("reset empties the id keyed buckets", async () => {
+    const cleared: string[] = [];
+    const out = await resetAll({} as never, {} as never, 1, null, { clearBucket: async (b) => { cleared.push(b); return 1; } });
+    expect(out.failed).toEqual([]);
+    expect(cleared.sort()).toEqual(["admit-cards", "photos", "snapshots"]);
+  });
+  it("a bucket that cannot be cleared fails the reset", async () => {
+    const out = await resetAll({} as never, {} as never, 1, null, { clearBucket: async () => { throw new Error("denied"); } });
+    expect(out.failed.length).toBe(3);
   });
 });

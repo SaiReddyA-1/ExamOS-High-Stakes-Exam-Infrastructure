@@ -108,7 +108,7 @@ async function prepare(env: RunnerEnv, seed: number): Promise<string | null> {
   } catch (err) {
     return `queues not quiet before reset: ${err instanceof Error ? err.message : String(err)}`;
   }
-  const r = await resetAll(env.api, env.sims, seed, env.mgmt);
+  const r = await resetAll(env.api, env.sims, seed, env.mgmt, env.s3);
   // A component that answered and failed to reset is fatal; an unreachable one is logged
   // (wave 1 stacks run only the services a scenario needs).
   const fatal = r.failed.filter((f) => !f.reason.includes("unreachable"));
