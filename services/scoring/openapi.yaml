@@ -1,0 +1,307 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub scoring
+  version: 1.0.0
+  description: >
+    Answer keys as versioned data, chunked rescoring, normalisation and result revisions. Every route needs a bearer
+    token (HS256). Routes that return marks, ranks or explanations are controller only; there is no candidate route
+    that returns marks (candidates read them through lookup, behind the publish gate). Platform routes (/health,
+    /ops/*, /control/*) come from createApp and are described in the platform document.
+servers:
+  - url: http://localhost:8080/api/scoring
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    shiftId: { name: shiftId, in: path, required: true, schema: { type: string, enum: [S1, S2, S3] } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message, traceId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            traceId: { type: string }
+            blockers: { type: array, items: {} }
+    Decimal2: { type: string, pattern: '^-?\d+\.\d{2}$' }
+    Decimal6: { type: string, pattern: '^-?\d+\.\d{6}$' }
+    Marking:
+      type: object
+      required: [correct, wrong, blank]
+      properties:
+        correct: { type: string, example: "1" }
+        wrong: { type: string, example: "-0.25" }
+        blank: { type: string, example: "0" }
+    KeyChange:
+      type: object
+      properties:
+        questionNo: { type: integer, minimum: 1, maximum: 150 }
+        before: { type: object, properties: { accepted: { type: array, items: { type: string } }, dropped: { type: boolean } } }
+        after: { type: object, properties: { accepted: { type: array, items: { type: string } }, dropped: { type: boolean } } }
+    PublishedKey:
+      type: object
+      properties:
+        shiftId: { type: string }
+        keyVersion: { type: integer }
+        kind: { type: string, enum: [provisional, final] }
+        runId: { type: [string, "null"], description: rescore run started for this version (null on a repeated PUT) }
+        changes: { type: array, items: { $ref: '#/components/schemas/KeyChange' } }
+        created: { type: boolean }
+    Revision:
+      type: object
+      properties:
+        revisionNo: { type: integer }
+        kind: { type: string, enum: [provisional, final, correction] }
+        reason: { type: string }
+        status: { type: string, enum: [draft, approved] }
+        publishAt: { type: [string, "null"], format: date-time }
+        entryCount: { type: integer }
+        supersedes: { type: [integer, "null"] }
+        changedCount: { type: integer }
+        keyVersions: { type: object, additionalProperties: { type: integer } }
+        normalisationVersion: { type: [integer, "null"] }
+        snapshot: { type: object, properties: { objectKey: { type: string }, sha256: { type: string } } }
+  responses:
+    Unauthorized: { description: no or bad token, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: wrong role, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Invalid: { description: validation failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: state conflict, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+paths:
+  /admin/keys/{shiftId}/provisional:
+    put:
+      summary: Publish the first key of a shift (controller). Starts a rescore run. A repeat with the same key returns 200.
+      parameters: [{ $ref: '#/components/parameters/shiftId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  description: exactly one item per question 1..150
+                  items: { type: object, required: [questionNo, accepted], properties: { questionNo: { type: integer }, accepted: { type: array, items: { type: string, enum: [A, B, C, D] } } } }
+                marking: { $ref: '#/components/schemas/Marking' }
+      responses:
+        '201': { description: version 1 published, content: { application/json: { schema: { $ref: '#/components/schemas/PublishedKey' } } } }
+        '200': { description: the same key was already published, content: { application/json: { schema: { $ref: '#/components/schemas/PublishedKey' } } } }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: KEY_EXISTS (a different key exists; publish a revision) }
+  /admin/keys/{shiftId}/revisions:
+    post:
+      summary: Publish the next key version (controller). Starts a rescore run of the shift.
+      parameters: [{ $ref: '#/components/parameters/shiftId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, final, changes]
+              properties:
+                reason: { type: string }
+                final: { type: boolean }
+                baseVersion: { type: integer, description: the version the change is based on; a mismatch gives 409 KEY_VERSION_CHANGED (protects against a double submit) }
+                marking: { $ref: '#/components/schemas/Marking' }
+                changes:
+                  type: array
+                  items: { type: object, required: [questionNo], properties: { questionNo: { type: integer }, accepted: { type: array, items: { type: string } }, dropped: { type: boolean } } }
+      responses:
+        '201': { description: published, content: { application/json: { schema: { $ref: '#/components/schemas/PublishedKey' } } } }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: KEY_NOT_FOUND (no provisional key yet) }
+        '409': { description: KEY_VERSION_CHANGED or KEY_ALREADY_FINAL }
+  /keys/{shiftId}:
+    get:
+      summary: Published key versions with marking and changes (any signed-in role).
+      parameters: [{ $ref: '#/components/parameters/shiftId' }]
+      responses:
+        '200':
+          description: versions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shiftId: { type: string }
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        keyVersion: { type: integer }
+                        kind: { type: string }
+                        reason: { type: string }
+                        publishedAt: { type: string, format: date-time }
+                        marking: { $ref: '#/components/schemas/Marking' }
+                        changes: { type: array, items: { $ref: '#/components/schemas/KeyChange' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /admin/revisions:
+    post:
+      summary: Start building a draft revision (controller). A repeat for the same inputs returns the same run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [kind, reason], properties: { kind: { type: string, enum: [provisional, final, correction] }, reason: { type: string } } }
+      responses:
+        '202': { description: pipeline run started or found, content: { application/json: { schema: { type: object, properties: { runId: { type: string }, created: { type: boolean }, statusUrl: { type: string } } } } } }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: NO_KEYS, FINAL_NOT_READY, or CORRECTION_NOT_AVAILABLE (correction revisions arrive with P2-D) }
+    get:
+      summary: Built revisions (controller).
+      responses:
+        '200': { description: list, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Revision' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/revisions/{no}:
+    get:
+      summary: One revision with gate evidence (controller).
+      parameters: [{ name: no, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: revision, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Revision' }, { type: object, properties: { gateEvidence: {} } }] } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/revisions/{no}/approve:
+    post:
+      summary: Approve a draft and set publishAt (controller). Emits result.revision.approved.
+      parameters: [{ name: no, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [publishAt], properties: { publishAt: { type: string, format: date-time } } } } }
+      responses:
+        '200': { description: approved, content: { application/json: { schema: { $ref: '#/components/schemas/Revision' } } } }
+        '400': { description: PUBLISH_TOO_SOON (publishAt less than PUBLISH_MIN_LEAD_MS, default 60 s, ahead of business now) }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: ALREADY_APPROVED }
+  /admin/pipeline:
+    get:
+      summary: Rescore runs and normalise and build runs with their steps (controller). A waiting step shows as pending with the reason in error.
+      responses:
+        '200':
+          description: runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        trigger: { type: string }
+                        status: { type: string, enum: [running, completed, failed] }
+                        steps: { type: array, items: { type: object, properties: { step: { type: string }, status: { type: string, enum: [pending, running, done, failed] }, error: { type: [string, "null"] }, attempts: { type: integer } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/pipeline/{id}/retry:
+    post:
+      summary: Put a failed or waiting step (or a rescore run's pending chunks) back on the queue (controller).
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '202': { description: requeued, content: { application/json: { schema: { type: object, properties: { requeued: { type: integer } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: NOTHING_TO_RETRY }
+  /admin/candidates/{candidateId}/marks:
+    get:
+      summary: Authoritative marks and explanation of one candidate (controller only, B4).
+      parameters: [{ name: candidateId, in: path, required: true, schema: { type: string, pattern: '^C\d{7}$' } }]
+      responses:
+        '200':
+          description: the entry in the newest built revision, or the latest score before any revision
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  candidateId: { type: string }
+                  shiftId: { type: string }
+                  sheetId: { type: string }
+                  keyVersion: { type: integer }
+                  normalisationVersion: { type: [integer, "null"] }
+                  raw: { $ref: '#/components/schemas/Decimal2' }
+                  normalised: { type: [string, "null"] }
+                  correct: { type: integer }
+                  wrong: { type: integer }
+                  blank: { type: integer }
+                  dropped: { type: integer }
+                  rank: { type: [integer, "null"] }
+                  selectedPost: { type: [string, "null"] }
+                  explanation: {}
+                  revisionNo: { type: [integer, "null"] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/scores:
+    get:
+      summary: Export of every score row, sorted by sheetId then key version (controller, B6).
+      parameters:
+        - { name: shiftId, in: query, schema: { type: string, enum: [S1, S2, S3] } }
+        - { name: keyVersion, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
+      responses:
+        '200':
+          description: page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nextCursor: { type: [string, "null"] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sheetId: { type: string }
+                        candidateId: { type: string }
+                        shiftId: { type: string }
+                        keyVersion: { type: integer }
+                        raw: { $ref: '#/components/schemas/Decimal2' }
+                        correct: { type: integer }
+                        wrong: { type: integer }
+                        blank: { type: integer }
+                        dropped: { type: integer }
+        '400': { description: BAD_CURSOR or validation }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/normalisation/versions/{version}:
+    get:
+      summary: Stored parameters of one normalisation version, 6-place decimal strings (controller, B6).
+      parameters: [{ name: version, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: parameters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: integer }
+                  reason: { type: string }
+                  keyVersions: { type: object, additionalProperties: { type: integer } }
+                  overall: { type: object, properties: { mean: { $ref: '#/components/schemas/Decimal6' }, sd: { $ref: '#/components/schemas/Decimal6' } } }
+                  shifts:
+                    type: object
+                    additionalProperties: { type: object, properties: { mean: { $ref: '#/components/schemas/Decimal6' }, sd: { $ref: '#/components/schemas/Decimal6' }, n: { type: integer } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/normalisation/versions:
+    post:
+      summary: Manual normalisation versions with overrides arrive with P2-D; until then 409 NOT_AVAILABLE.
+      responses:
+        '409': { description: NOT_AVAILABLE }
