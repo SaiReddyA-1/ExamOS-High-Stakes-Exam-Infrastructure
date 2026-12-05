@@ -13,5 +13,6 @@ describe("loadAdmitcardSettings", () => {
   it("drops a trailing slash and rejects bad values", () => {
     expect(loadAdmitcardSettings({ PUBLIC_BASE_URL: "https://x.example/" }).PUBLIC_BASE_URL).toBe("https://x.example");
     expect(() => loadAdmitcardSettings({ ADMITCARD_PREFETCH: "0" })).toThrow();
+    expect(() => loadAdmitcardSettings({ ADMITCARD_SWEEP_STALE_SECONDS: "5" })).toThrow();
   });
 });

@@ -7,7 +7,8 @@ const SettingsSchema = z.object({
   PUBLIC_BASE_URL: z.string().url().default("http://localhost:8080"),
   ADMITCARD_PREFETCH: z.coerce.number().int().min(1).max(50).default(4),
   // A pending job is looked at by the sweeper only after this many seconds of real time.
-  ADMITCARD_SWEEP_STALE_SECONDS: z.coerce.number().int().min(1).default(120),
+  // At least 10: queue depths from the management API are up to 5 seconds old, so a shorter window could see a full queue as empty.
+  ADMITCARD_SWEEP_STALE_SECONDS: z.coerce.number().int().min(10).default(120),
   ADMITCARD_SWEEP_INTERVAL_MS: z.coerce.number().int().min(250).default(15_000),
 });
 
