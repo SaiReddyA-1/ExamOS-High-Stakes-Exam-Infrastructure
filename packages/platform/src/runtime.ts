@@ -4,10 +4,11 @@ import type { BusDeps } from "./bus/index.js";
 import { clock, initClock } from "./clock.js";
 import type { Config } from "./config.js";
 import { setDefaultPoolMax } from "./db.js";
-import { initFaults } from "./faults.js";
+import { crashPoint, initFaults } from "./faults.js";
 import { initAuth } from "./http/auth.js";
 import { logger, setLogLevel, setServiceName } from "./logger.js";
 import { getRedis, initRedis } from "./redis.js";
+import { configureOutbox } from "./outbox.js";
 import { initStorage } from "./storage.js";
 import { currentTraceId, withTrace } from "./trace.js";
 
@@ -30,9 +31,12 @@ export function initPlatform(config: Config): void {
   });
 }
 
-/** The injected object the bus functions (startRelay, subscribeEvents, consumeJobs) take. */
+/**
+ * The injected object the bus functions (startRelay, subscribeEvents, consumeJobs) take. It also
+ * configures the outbox, so a process that only emits from HTTP routes or ticks can call emit at once.
+ */
 export function buildBusDeps(config: Config, pool: pg.Pool, db: NodePgDatabase): BusDeps {
-  return {
+  const deps: BusDeps = {
     serviceName: config.SERVICE_NAME,
     amqpUrl: config.RABBITMQ_URL,
     pool,
@@ -42,5 +46,9 @@ export function buildBusDeps(config: Config, pool: pg.Pool, db: NodePgDatabase):
     realNow: () => clock.realNow(),
     currentTraceId,
     withTrace,
+    retryTestTier: config.RETRY_TEST_TIER,
+    crashPoint,
   };
+  configureOutbox(deps);
+  return deps;
 }

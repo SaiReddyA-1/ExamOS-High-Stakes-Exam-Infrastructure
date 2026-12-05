@@ -23,6 +23,8 @@ const EnvSchema = z.object({
   CONTROL_API: boolFlag(false),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   JSON_BODY_LIMIT: z.string().min(1).default("1mb"),
+  // Tests only: every bus retry waits 1 s instead of 5, 30, 120 s.
+  RETRY_TEST_TIER: z.enum(["0", "1", "true", "false", "on", "off"]).default("0").transform((v) => v === "1" || v === "true" || v === "on"),
 });
 
 export interface Config extends z.infer<typeof EnvSchema> {
