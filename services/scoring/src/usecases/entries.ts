@@ -5,7 +5,7 @@ import { RetryableError } from "@ph/platform";
 import { rows } from "../db/client.js";
 import { keyData, keyHead } from "../db/keys.js";
 import { formatHundredths, parseHundredths } from "../domain/decimal.js";
-import { explain, isChanged, type EntryMarks, type KeyVersionData, type NormalisationContext } from "../domain/explain.js";
+import { explain, explainNewEntrant, isChanged, type EntryMarks, type KeyVersionData, type NormalisationContext } from "../domain/explain.js";
 import { rankEntries } from "../domain/rank.js";
 import type { KeyVersions, RevisionKind } from "./pipeline.js";
 
@@ -147,6 +147,9 @@ export async function computeEntries(db: NodePgDatabase, plan: BuildPlan): Promi
     const prev = previous.get(s.candidateId);
     let changed = previousNo !== null && !prev;
     let explanation: SnapshotEntry["explanation"] = null;
+    if (!prev && previousNo !== null) {
+      explanation = explainNewEntrant({ previousRevision: previousNo, after, normAfter: await look.norm(plan.normalisationVersion, s.shiftId) });
+    }
     if (prev && previousNo !== null) {
       const before = toMarks(prev, prev.normalisationVersion);
       changed = isChanged(before, after);

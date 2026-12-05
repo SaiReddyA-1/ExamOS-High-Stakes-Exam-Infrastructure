@@ -35,7 +35,7 @@ export interface QuestionChange {
 
 export interface Explanation {
   previousRevision: number;
-  rawBefore: string;
+  rawBefore: string | null;
   rawAfter: string;
   normalisedBefore: string | null;
   normalisedAfter: string | null;
@@ -109,6 +109,29 @@ export interface ExplainInput {
   keyAfter: KeyVersionData;
   normBefore: NormalisationContext | null;
   normAfter: NormalisationContext | null;
+}
+
+export interface NewEntrantInput {
+  previousRevision: number;
+  after: EntryMarks;
+  normAfter: NormalisationContext | null;
+}
+
+/**
+ * A candidate who is in this revision but was not in the previous one (a sheet released after it was built):
+ * their first published mark, with null "before" values, so no change is ever unexplained (audit F3).
+ */
+export function explainNewEntrant(input: NewEntrantInput): Explanation {
+  const norm = normalisationNote(null, input.normAfter);
+  return {
+    previousRevision: input.previousRevision,
+    rawBefore: null,
+    rawAfter: formatHundredths(input.after.rawHundredths),
+    normalisedBefore: null,
+    normalisedAfter: input.after.normalisedHundredths === null ? null : formatHundredths(input.after.normalisedHundredths),
+    questions: [],
+    normalisationNote: `First published mark: this candidate was not in revision ${input.previousRevision}.${norm === null ? "" : ` ${norm}`}`,
+  };
 }
 
 export function explain(input: ExplainInput): Explanation {

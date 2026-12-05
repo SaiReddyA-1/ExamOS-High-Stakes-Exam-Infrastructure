@@ -200,7 +200,9 @@ describe("scoring pipeline: provisional, revised key with 3 changes and 1 drop, 
     for (const e of entries) {
       expect(e.changed, e.candidateId).toBe(true);
       if (Number(e.candidateId.slice(1)) === HELD_BACK) {
-        expect(e.explanation).toBeNull(); // not in revision 1, so nothing to compare with
+        // not in revision 1: a first published mark, with null "before" values and a note
+        expect(e.explanation).toMatchObject({ previousRevision: 1, rawBefore: null, normalisedBefore: null, rawAfter: e.raw, normalisedAfter: e.normalised, questions: [] });
+        expect(e.explanation?.normalisationNote).toContain("First published mark");
         continue;
       }
       expect(e.explanation?.previousRevision).toBe(1);

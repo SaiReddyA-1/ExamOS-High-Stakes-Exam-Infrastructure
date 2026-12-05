@@ -67,7 +67,7 @@ async function entriesTraceToSources(db: NodePgDatabase): Promise<SelfCheck> {
   return toCheck("INV5", "revision entries trace to sheet, image hash, key version and normalisation version", c);
 }
 
-/** INV7: built revisions are numbered 1..n without gaps, and a changed entry with a previous entry has an explanation. */
+/** INV7: built revisions are numbered 1..n without gaps, and a changed entry has an explanation. */
 async function revisionsExplained(db: NodePgDatabase): Promise<SelfCheck[]> {
   const [numbering] = await rows<Counted>(db, sql`
     with numbered as (select revision_no, row_number() over (order by revision_no)::int as expected from result_revisions)
@@ -76,16 +76,15 @@ async function revisionsExplained(db: NodePgDatabase): Promise<SelfCheck[]> {
     from numbered`);
   const [explained] = await rows<Counted>(db, sql`
     with checked as (
-      select e.revision_no, e.candidate_id, (e.changed and e.explanation is null and p.candidate_id is not null) as bad
+      select e.revision_no, e.candidate_id, (e.changed and e.explanation is null) as bad
       from result_entries e
-      left join result_entries p on p.revision_no = e.revision_no - 1 and p.candidate_id = e.candidate_id
     )
     select count(*)::int as checked, count(*) filter (where bad)::int as violations,
       (array_agg(revision_no || ':' || candidate_id) filter (where bad))[1:5] as sample
     from checked`);
   return [
     toCheck("INV7", "revision numbers are consecutive", numbering),
-    toCheck("INV7", "every changed entry explains the change against the previous revision", explained),
+    toCheck("INV7", "every changed entry (a new entrant too) explains the change against the previous revision", explained),
   ];
 }
 
