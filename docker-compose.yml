@@ -44,6 +44,14 @@ x-node-env: &node-env
 # Demo staff logins (dev-only passwords). registration seeds them; runner and seed log in with them.
 x-staff-users: &staff-users '[{"username":"controller","password":"dev-only-controller","role":"controller"},{"username":"reviewer","password":"dev-only-reviewer","role":"reviewer"},{"username":"helpdesk","password":"dev-only-helpdesk","role":"helpdesk"},{"username":"dept1","password":"dev-only-dept1","role":"department","departmentId":"D1"},{"username":"dept2","password":"dev-only-dept2","role":"department","departmentId":"D2"}]'
 
+# scoring api and scoring-worker read the same tunables (services/scoring/src/config.ts).
+x-scoring-env: &scoring-env
+  PUBLISH_MIN_LEAD_MS: "60000"
+  RESCORE_CHUNK_SIZE: "500"
+  CHUNK_STALE_MS: "120000"
+  SCORING_TICK_MS: "3000"
+  SCORING_JOBS_PREFETCH: "2"
+
 x-node: &node
   image: parikshahub-app:dev
   pull_policy: never
@@ -266,7 +274,7 @@ services:
     <<: *node
     command: ["tsx", "services/scoring/src/api.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *scoring-env]
       SERVICE_NAME: scoring
       PORT: "4006"
       DATABASE_URL: postgres://scoring:dev-only-scoring@postgres:5432/scoring
@@ -280,7 +288,7 @@ services:
     <<: *node
     command: ["tsx", "services/scoring/src/worker.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *scoring-env]
       SERVICE_NAME: scoring-worker
       DATABASE_URL: postgres://scoring:dev-only-scoring@postgres:5432/scoring
     depends_on: *infra-ready
