@@ -59,13 +59,29 @@ export const EVENT_SUBSCRIPTIONS: Readonly<Partial<Record<ServiceName, readonly 
     v1("notification.delivered"),
     v1("ops.alert"),
   ],
+  // admitcard.issued v1 only: notifications stays on v1 through the scenario 17 migration (lookup reads both).
   notifications: [
     v1("application.confirmed"),
-    { type: "admitcard.issued", versions: [1, 2] },
+    v1("admitcard.issued"),
     v1("result.revision.approved"),
     v1("selection.changed"),
   ],
 };
+
+/**
+ * Fast lanes (audit G1): event types a service consumes on a second queue, `<service>.critical`, so they
+ * never wait behind a bulk backlog on its events queue (9 lakh `seat.assigned` or `notification.delivered`).
+ * A replaced QR code must turn invalid, and an approved revision must load before its publish minute, however
+ * long the bulk queue is. These types stay in the service's EVENT_SUBSCRIPTIONS row (that row is what
+ * `subscribeEvents` checks); they are bound only to the critical queue and removed from the events queue.
+ */
+export const CRITICAL_LANES: Readonly<Partial<Record<ServiceName, readonly string[]>>> = {
+  lookup: ["result.revision.approved.v1", "admitcard.invalidated.v1", "centre.cancelled.v1", "selection.changed.v1"],
+};
+
+export function criticalQueueFor(serviceName: string): string {
+  return `${serviceName}.critical`;
+}
 
 /** Job queues each service's processes consume (api or worker containers of that service). */
 export const JOB_CONSUMERS: Readonly<Partial<Record<ServiceName, readonly QueueName[]>>> = {
@@ -87,10 +103,27 @@ export function hasDeclaredSubscriptions(service: string): boolean {
   return EVENT_SUBSCRIPTIONS[service as ServiceName] !== undefined;
 }
 
-/** Queues a service consumes: its events queue (if it consumes events), then its job queues. */
+export interface EventLane {
+  queue: string;
+  routingKeys: string[];
+}
+
+/**
+ * The events queues of a service and the routing keys bound to each: `<service>.events` with every key not
+ * in a fast lane, then `<service>.critical` when the service has one. Empty for a service not listed.
+ */
+export function eventLanesOf(service: string): EventLane[] {
+  if (!hasDeclaredSubscriptions(service)) return [];
+  const critical = new Set(CRITICAL_LANES[service as ServiceName] ?? []);
+  const all = eventRoutingKeysFor(service);
+  const lanes: EventLane[] = [{ queue: eventsQueueFor(service), routingKeys: all.filter((key) => !critical.has(key)) }];
+  if (critical.size > 0) lanes.push({ queue: criticalQueueFor(service), routingKeys: all.filter((key) => critical.has(key)) });
+  return lanes;
+}
+
+/** Queues a service consumes: its events queues (if it consumes events), then its job queues. */
 export function consumedQueuesOf(service: string): string[] {
-  const events = hasDeclaredSubscriptions(service) ? [eventsQueueFor(service)] : [];
-  return [...events, ...(JOB_CONSUMERS[service as ServiceName] ?? [])];
+  return [...eventLanesOf(service).map((lane) => lane.queue), ...(JOB_CONSUMERS[service as ServiceName] ?? [])];
 }
 
 export interface TopologyQueue {
@@ -108,7 +141,19 @@ export interface Topology {
   exchanges: { name: string; type: "topic" | "direct" | "fanout" }[];
   queues: TopologyQueue[];
   bindings: TopologyBinding[];
+  /** Bindings an earlier version declared. Asserting never removes a binding, so these are unbound explicitly. */
+  retiredBindings: TopologyBinding[];
 }
+
+/**
+ * Bindings removed from the table after brokers already had them (durable vhosts keep them). Kept in the
+ * list for good: unbinding is idempotent and cheap. The fast-lane types left `lookup.events` (audit G1)
+ * and notifications stopped reading `admitcard.issued` v2 (audit I3, scenario 17 expects no dead letters).
+ */
+const RETIRED_BINDINGS: readonly { queue: string; routingKey: string }[] = [
+  ...(CRITICAL_LANES.lookup ?? []).map((routingKey) => ({ queue: "lookup.events", routingKey })),
+  { queue: "notifications.events", routingKey: "admitcard.issued.v2" },
+];
 
 /** Every exchange, queue (with its fixed arguments) and binding. All durable. */
 export function declaredTopology(): Topology {
@@ -129,11 +174,13 @@ export function declaredTopology(): Topology {
     bindings.push({ queue, exchange: JOBS_EXCHANGE, routingKey: queue });
   }
   for (const service of Object.keys(EVENT_SUBSCRIPTIONS)) {
-    const queue = eventsQueueFor(service);
-    queues.push({ name: queue, arguments: {} }, { name: dlqFor(queue), arguments: {} });
-    for (const routingKey of eventRoutingKeysFor(service)) {
-      bindings.push({ queue, exchange: EVENTS_EXCHANGE, routingKey });
+    for (const lane of eventLanesOf(service)) {
+      queues.push({ name: lane.queue, arguments: {} }, { name: dlqFor(lane.queue), arguments: {} });
+      for (const routingKey of lane.routingKeys) {
+        bindings.push({ queue: lane.queue, exchange: EVENTS_EXCHANGE, routingKey });
+      }
     }
   }
-  return { exchanges, queues, bindings };
+  const retiredBindings = RETIRED_BINDINGS.map((b) => ({ queue: b.queue, exchange: EVENTS_EXCHANGE, routingKey: b.routingKey }));
+  return { exchanges, queues, bindings, retiredBindings };
 }

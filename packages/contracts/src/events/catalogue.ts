@@ -84,7 +84,7 @@ export const EVENT_CATALOGUE: CatalogueEntry[] = [
   { type: "sheet.flagged", version: 1, producer: "scanning", schema: SheetFlaggedSchema,
     example: { sheetId: "sh-1", candidateId: "C0000123", reason: "marked_absent" } },
   { type: "intake.closed", version: 1, producer: "scanning", schema: IntakeClosedSchema,
-    example: { shiftId: "S1", scoreableSheets: 990, sheetSetHash: sha } },
+    example: { shiftId: "S1", sheetCount: 990, sheetIdsHash: sha } },
   { type: "key.published", version: 1, producer: "scoring", schema: KeyPublishedSchema,
     example: {
       shiftId: "S1", keyVersion: 2, kind: "final", reason: "challenge upheld",

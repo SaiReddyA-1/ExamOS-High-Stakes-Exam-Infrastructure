@@ -61,7 +61,7 @@ export const ResolveSheetRequestSchema = z.union([
 ]);
 export type ResolveSheetRequest = z.infer<typeof ResolveSheetRequestSchema>;
 
-// GET /admin/batches, GET /admin/intake/:shiftId, POST /admin/intake/:shiftId/close
+// GET /admin/batches, GET /admin/intake/:shiftId, POST /admin/shifts/:shiftId/intake/close (emits intake.closed v1)
 export const AdminBatchItemSchema = z.object({
   batchId: z.string(),
   hubId: z.string(),
@@ -75,8 +75,9 @@ export const AdminBatchesResponseSchema = z.object({ items: z.array(AdminBatchIt
 export const IntakeViewSchema = z.object({
   shiftId: ShiftIdSchema,
   status: z.enum(["open", "closed"]),
-  scoreable: z.number().int().nonnegative(),
-  sheetSetHash: z.string().nullable(),
+  /** Same meaning as `sheetCount` and `sheetIdsHash` in intake.closed v1; the hash is null while open. */
+  sheetCount: z.number().int().nonnegative(),
+  sheetIdsHash: Sha256Schema.nullable(),
   openReviews: z.number().int().nonnegative(),
   incompleteBatches: z.number().int().nonnegative(),
   awaitingAttendance: z.number().int().nonnegative(),
