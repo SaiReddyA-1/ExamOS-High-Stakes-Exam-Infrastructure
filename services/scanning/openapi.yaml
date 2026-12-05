@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub scanning service
+  version: 1.0.0
+  description: Batches, manifests, sheet intake, review, attendance and intake close. Hubs and centres use X-Api-Key, staff use a bearer token.
+paths:
+  /hub/batches:
+    post:
+      summary: Create a batch from a manifest (idempotent on hubId and batchRef)
+      security: [{ apiKey: [] }]
+      responses:
+        "201": { description: "created; body { batchId, status, missing }" }
+        "200": { description: same batch again with an identical manifest }
+        "409": { description: MANIFEST_MISMATCH, same hub and batchRef with a different manifest }
+  /hub/batches/{batchId}:
+    get:
+      summary: Batch status { status, expected, stored, missing, rejected }
+      security: [{ apiKey: [] }]
+      responses: { "200": { description: ok }, "404": { description: unknown batch } }
+  /hub/batches/{batchId}/sheets/{sheetRef}:
+    put:
+      summary: Upload one sheet as raw bytes. Streamed to a temporary key, verified, promoted to sheets/{sha256} only if absent.
+      security: [{ apiKey: [] }]
+      responses:
+        "201": { description: stored }
+        "200": { description: already stored or rejected, nothing touched }
+        "413": { description: body larger than the manifest size }
+        "422": { description: SIZE_MISMATCH or HASH_MISMATCH, the entry stays missing }
+        "409": { description: INTAKE_CLOSED for a new sheet of a closed shift }
+        "503": { description: INGEST_BUSY, with Retry-After of 2 to 10 seconds }
+  /centres/{centreId}/attendance:
+    post:
+      summary: Attendance records, latest recordedAt wins, releases waiting sheets
+      security: [{ apiKey: [] }]
+      responses: { "200": { description: "{ applied, ignored }" } }
+  /review/queue:
+    get: { summary: Open review items (reviewer, controller), responses: { "200": { description: ok } } }
+  /review/sheets/{sheetId}:
+    get: { summary: One review item with the image path, responses: { "200": { description: ok }, "404": { description: unknown } } }
+  /review/sheets/{sheetId}/image:
+    get: { summary: Streams the sheet image through the service, responses: { "200": { description: ok } } }
+  /review/sheets/{sheetId}/resolve:
+    post:
+      summary: Resolve with { answers } (reading version 2, source manual) or { void, reason }
+      responses: { "200": { description: ok }, "409": { description: ALREADY_RESOLVED, CANDIDATE_UNKNOWN or CANDIDATE_HAS_SHEET } }
+  /admin/batches:
+    get: { summary: All batches (controller), responses: { "200": { description: ok } } }
+  /admin/batches/{batchId}:
+    get: { summary: Batch view for a controller, responses: { "200": { description: ok } } }
+  /admin/intake/{shiftId}:
+    get: { summary: Intake counts for a shift, responses: { "200": { description: ok } } }
+  /admin/intake/{shiftId}/close:
+    post:
+      summary: Close intake once. Emits intake.closed { shiftId, scoreableSheets, sheetSetHash }.
+      responses:
+        "200": { description: closed (also when already closed, nothing emitted again) }
+        "409": { description: "INTAKE_BLOCKED with blockers: open_review, incomplete_batch (also unread sheets), awaiting_attendance" }
+  /admin/sheets:
+    get: { summary: "Export sorted by sheetId, query shiftId, cursor, limit", responses: { "200": { description: ok } } }
+  /admin/manifest:
+    get: { summary: "Export of a batch manifest, query batchId", responses: { "200": { description: ok } } }
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: X-Api-Key }
