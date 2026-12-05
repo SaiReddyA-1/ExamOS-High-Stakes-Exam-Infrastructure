@@ -19,6 +19,7 @@ import { evaluateHashes } from "../src/invariants/inv03.js";
 import { evaluateSnapshotHashes } from "../src/invariants/inv07.js";
 import type { GatewayLedgerEntry, HubLedgerEntry } from "../src/invariants/ledgers.js";
 import { sendsPerSheet } from "../src/scenarios/s07.js";
+import { isoPlusMs } from "../src/scenarios/lib/util.js";
 import { evaluatePlacement } from "../src/scenarios/s02.js";
 import type { AssignmentItem } from "../src/contract-shapes.js";
 import { evaluatePdfSizes } from "../src/invariants/inv08.js";
@@ -216,7 +217,7 @@ describe("G7, G9 to G12", () => {
   });
 
   it("G7: hub sends are counted from the ledger", () => {
-    const line = (seq: number, sheetRef: string, ms: number): HubLedgerEntry => ({ seq, batchRef: "B", sheetRef, sha256: "x", outcome: "sent", size: 1, httpStatus: 201, at: new Date(Date.parse(at) + ms).toISOString() });
+    const line = (seq: number, sheetRef: string, ms: number): HubLedgerEntry => ({ seq, batchRef: "B", sheetRef, sha256: "x", outcome: "sent", size: 1, httpStatus: 201, at: isoPlusMs(at, ms) });
     const once = [line(1, "s1", 0), line(2, "s2", 10)];
     expect(sendsPerSheet(once, "B")).toMatchObject({ sheets: 2, minSends: 1 });
     expect(sendsPerSheet([...once, line(3, "s1", 5), line(4, "s2", 15), line(5, "s1", 900), line(6, "s2", 910)], "B")).toMatchObject({ sheets: 2, minSends: 3 });
