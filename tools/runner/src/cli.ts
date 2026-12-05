@@ -1,6 +1,6 @@
 // Runner command line:
 //   scenario <n|all|minimum|strong|outstanding|chaos> [--seed 42] [--scale small|medium|full] [--verbose] [--json]
-//   seed --profile demo
+//   seed --profile demo [--seed 42]
 //   trace <traceId>
 //   invariants [--verbose] [--json]
 // Exit code: 0 when everything asked for passed, 1 on any failure, 2 on a usage error.
@@ -13,6 +13,7 @@ import { buildInvariantsReport, buildReport, writeReport } from "./report.js";
 import { checkCurrentState, missingOutcome, runScenario } from "./scenario.js";
 import type { Scale, ScenarioOutcome } from "./scenario.js";
 import { findScenario, resolveSelector, SelectorError } from "./scenarios/index.js";
+import { seedDemo } from "./seed.js";
 import { formatInvariantTable, formatScoreboard } from "./scoreboard.js";
 import { traceAcross } from "./trace.js";
 
@@ -79,8 +80,7 @@ export async function main(argv: string[]): Promise<number> {
         return 0;
       case "seed":
         if (a.profile !== "demo") throw new UsageError("seed needs --profile demo");
-        out("seed --profile demo is not written yet (P1-G owns the demo seed)");
-        return 2;
+        return await seedDemo(env, a.seed);
       default:
         throw new UsageError(a.command ? `unknown command "${a.command}"` : "no command");
     }
