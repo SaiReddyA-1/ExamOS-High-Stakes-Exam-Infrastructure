@@ -5,7 +5,7 @@
 import { paymentsApi } from "@ph/contracts";
 import type { Evidence } from "../contract-shapes.js";
 import type { PayerRecord } from "../world.js";
-import { gatewayLedger, isSucceeded } from "./ledgers.js";
+import { gatewayLedger, isChargeTaken, isRefundDone } from "./ledgers.js";
 import type { GatewayLedgerEntry } from "./ledgers.js";
 import { errorText, evidence } from "./types.js";
 import type { CheckEnv, CheckOutput } from "./types.js";
@@ -16,7 +16,7 @@ type Summary = ReturnType<typeof paymentsApi.PaymentsSummarySchema.parse>;
 function refundedCharges(ledger: readonly GatewayLedgerEntry[]): Map<string, number> {
   const refunds = new Map<string, number>();
   for (const e of ledger) {
-    if (e.kind !== "refund" || !isSucceeded(e.status) || e.refundOf === null) continue;
+    if (!isRefundDone(e) || e.refundOf === null) continue;
     refunds.set(e.refundOf, (refunds.get(e.refundOf) ?? 0) + 1);
   }
   return refunds;
@@ -29,7 +29,7 @@ export function settledByOrder(ledger: readonly GatewayLedgerEntry[]): Map<strin
   const refunded = refundedCharges(ledger);
   const out = new Map<string, GatewayLedgerEntry[]>();
   for (const e of ledger) {
-    if (e.kind !== "charge" || !isSucceeded(e.status)) continue;
+    if (!isChargeTaken(e)) continue;
     if (chargeKeys(e).some((k) => (refunded.get(k) ?? 0) > 0)) continue;
     out.set(e.orderRef, [...(out.get(e.orderRef) ?? []), e]);
   }
@@ -48,8 +48,8 @@ export function evaluateSettledPerOrder(ledger: readonly GatewayLedgerEntry[]): 
 // Every refund returns a real succeeded charge, at most once, never more than was charged.
 export function evaluateRefunds(ledger: readonly GatewayLedgerEntry[]): Evidence {
   const charges = new Map<string, GatewayLedgerEntry>();
-  for (const e of ledger) if (e.kind === "charge" && isSucceeded(e.status)) for (const k of chargeKeys(e)) charges.set(k, e);
-  const refunds = ledger.filter((e) => e.kind === "refund" && isSucceeded(e.status));
+  for (const e of ledger) if (isChargeTaken(e)) for (const k of chargeKeys(e)) charges.set(k, e);
+  const refunds = ledger.filter(isRefundDone);
   const bad: unknown[] = [];
   for (const [ref, n] of refundedCharges(ledger)) if (n > 1) bad.push({ refundOf: ref, refunds: n, problem: "refunded more than once" });
   for (const r of refunds) {
@@ -75,8 +75,8 @@ export function evaluatePayers(payers: readonly PayerRecord[], ledger: readonly 
 // The platform recorded every gateway success exactly once (none lost, none counted twice
 // because a callback came twice or an hour late), and every refund once.
 export function compareSummary(summary: Summary, ledger: readonly GatewayLedgerEntry[], extras: Record<string, unknown>): Evidence {
-  const succeeded = ledger.filter((e) => e.kind === "charge" && isSucceeded(e.status));
-  const refunds = ledger.filter((e) => e.kind === "refund" && isSucceeded(e.status));
+  const succeeded = ledger.filter(isChargeTaken);
+  const refunds = ledger.filter(isRefundDone);
   const sum = (xs: GatewayLedgerEntry[]) => xs.reduce((a, e) => a + e.amountPaise, 0);
   const paidOrders = [...settledByOrder(ledger).keys()].length;
   const bad: unknown[] = [];

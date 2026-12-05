@@ -31,9 +31,11 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 describe("INV1 gateway ledger", () => {
   let seq = 0;
-  const charge = (orderRef: string, attemptRef: string, status = "succeeded"): GatewayLedgerEntry =>
-    ({ seq: ++seq, kind: "charge", attemptRef, orderRef, gatewayTxnId: `t-${attemptRef}`, refundOf: null, amountPaise: 50000, status });
-  const refund = (of: string): GatewayLedgerEntry => ({ seq: ++seq, kind: "refund", attemptRef: "r", orderRef: "o", gatewayTxnId: null, refundOf: of, amountPaise: 50000, status: "succeeded" });
+  const at = "2026-12-06T00:00:00.000Z";
+  const charge = (orderRef: string, attemptRef: string, status: "succeeded" | "failed" = "succeeded"): GatewayLedgerEntry =>
+    ({ seq: ++seq, kind: "charge", attemptRef, orderRef, gatewayTxnId: `t-${attemptRef}`, refundOf: null, amountPaise: 50000, status, refundRef: null, at });
+  // Refunds are `completed` in the gateway contract (simulatorsApi.GatewayLedgerEntrySchema).
+  const refund = (of: string): GatewayLedgerEntry => ({ seq: ++seq, kind: "refund", attemptRef: "r", orderRef: "o", gatewayTxnId: `rf-${seq}`, refundOf: of, amountPaise: 50000, status: "completed", refundRef: `ref-${seq}`, at });
   const clean = [charge("o1", "a1"), charge("o2", "a2", "failed"), charge("o2", "a3")];
 
   it("one settled charge per order is clean", () => {
@@ -75,7 +77,9 @@ describe("INV3 accessibility (audit X1)", () => {
 });
 
 describe("INV4 hub ledger, manifest, sheets and scores", () => {
-  const hub: HubLedgerEntry[] = [1, 2, 3].map((i) => ({ seq: i, batchRef: "B", sheetRef: `s${i}`, sha256: sha(`s${i}`), outcome: "stored" }));
+  const hubLine = (seq: number, sheetRef: string, outcome: HubLedgerEntry["outcome"]): HubLedgerEntry =>
+    ({ seq, batchRef: "B", sheetRef, sha256: sha(sheetRef), outcome, size: 100, httpStatus: outcome === "declared" ? null : 201, at: "2026-12-06T00:00:00.000Z" });
+  const hub: HubLedgerEntry[] = [1, 2, 3].map((i) => hubLine(i, `s${i}`, "sent"));
   const sheet = (i: number, over: Partial<SheetRow> = {}): SheetRow => ({ sheetId: `sh${i}`, sha256: sha(`s${i}`), candidateId: `C000000${i}`, shiftId: "S1", status: "released", batchId: "b1", sheetRef: `s${i}`, readVersion: 1, ...over });
   const state = (over: Partial<ScanState> = {}): ScanState => ({
     batches: [{ batchId: "b1", hubId: "hub-01", batchRef: "B", shiftId: "S1", status: "complete", expected: 3, stored: 3 }],
@@ -96,7 +100,7 @@ describe("INV4 hub ledger, manifest, sheets and scores", () => {
   });
   it("a manifest entry the hub never declared, or a missing one, is a violation", () => {
     expect(evaluateHubVsManifest(hub.slice(0, 2), state()).violations).toBe(1);
-    expect(evaluateHubVsManifest([...hub, { seq: 9, batchRef: "B", sheetRef: "s4", sha256: sha("s4"), outcome: "sent" }], state()).violations).toBe(1);
+    expect(evaluateHubVsManifest([...hub, hubLine(9, "s4", "sent")], state()).violations).toBe(1);
   });
   it("an entry still missing after the upload finished is a violation", () => {
     const m = new Map([["b1", [{ sheetRef: "s1", sha256: sha("s1"), status: "stored" as const }, { sheetRef: "s2", sha256: sha("s2"), status: "missing" as const }, { sheetRef: "s3", sha256: sha("s3"), status: "stored" as const }]]]);
