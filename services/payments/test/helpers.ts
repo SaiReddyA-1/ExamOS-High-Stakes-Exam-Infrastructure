@@ -110,13 +110,15 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const STACK = join(ROOT, "tools", "scripts", "stack.mjs");
+// The slot comes from `stack.mjs exec` (SLOT), so the restart hits the same slot the suite runs on.
+const SLOT = process.env.SLOT ?? "1";
 
 export async function restartPayments(): Promise<void> {
-  spawnSync(process.execPath, [STACK, "--slot", "1", "kill", "payments", "api"], { stdio: "ignore" });
+  spawnSync(process.execPath, [STACK, "--slot", SLOT, "kill", "payments", "api"], { stdio: "ignore" });
   const logDir = join(ROOT, "..", "..", ".tmp", "p1ab-logs");
   mkdirSync(logDir, { recursive: true });
   const fd = openSync(join(logDir, "payments-api-restart.log"), "a");
-  spawn(process.execPath, [STACK, "--slot", "1", "run", "payments", "api"], { detached: true, stdio: ["ignore", fd, fd] }).unref();
+  spawn(process.execPath, [STACK, "--slot", SLOT, "run", "payments", "api"], { detached: true, stdio: ["ignore", fd, fd] }).unref();
   closeSync(fd);
   await waitFor(async () => {
     try {
