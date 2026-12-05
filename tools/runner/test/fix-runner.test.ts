@@ -2,6 +2,10 @@
 // or when the work it checks never happened. Each test failed before its fix.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { UnreachableError } from "../src/clients/http.js";
+import { busyQueues, quiesce } from "../src/quiesce.js";
+import type { QueueDepth } from "../src/quiesce.js";
+import { resetAll } from "../src/reset.js";
 import type { Evidence } from "../src/contract-shapes.js";
 import { defOf } from "../src/invariants/catalog.js";
 import { evaluateReleasedPerCandidate, evaluateScores } from "../src/invariants/inv04.js";
@@ -74,5 +78,33 @@ describe("G5: blocked is its own status and fails the scenario", () => {
   it("INV10: a ROUTE_NOT_FOUND 404 is not a correct refusal", () => {
     expect(isMissingRoute({ status: 404, body: { error: { code: "ROUTE_NOT_FOUND" } } } as never)).toBe(true);
     expect(isMissingRoute({ status: 404, body: { error: { code: "NOT_FOUND" } } } as never)).toBe(false);
+  });
+});
+
+describe("G6: quiesce and reset", () => {
+  const depth = (name: string, ready: number, consumers?: number): QueueDepth => ({ name, ready, unacked: 0, ...(consumers !== undefined ? { consumers } : {}) });
+  const quiet = { timeoutMs: 120, stableMs: 0, intervalMs: 10, log: () => undefined };
+  const svc = (q: QueueDepth[]) => ({ queues: async () => ({ queues: q.map((x) => ({ name: x.name, exists: true, ready: x.ready, unacked: 0, consumers: x.consumers ?? 1 })) }) }) as never;
+
+  it("a queue with work and no consumer is busy unless named expected idle", () => {
+    expect(busyQueues([depth("scanning.ingest", 5, 0)]).map((q) => q.name)).toEqual(["scanning.ingest"]);
+    expect(busyQueues([depth("scanning.ingest", 5, 0)], ["scanning.ingest"])).toEqual([]);
+  });
+  it("dead workers make quiesce fail with that message", async () => {
+    const services = { scanning: svc([depth("scanning.ingest", 5, 0)]) } as never;
+    await expect(quiesce({ services, mgmt: null, ...quiet })).rejects.toThrow(/scanning\.ingest.*no consumer/);
+  });
+  it("a failing management API is a quiesce error, not a stopped component", async () => {
+    const services = { scanning: svc([]) } as never;
+    const mgmt = { read: async () => { throw new UnreachableError("rabbitmq-management", "status 401"); }, purge: async () => undefined };
+    await expect(quiesce({ services, mgmt, ...quiet })).rejects.toThrow(/management API failed/);
+  });
+  it("reset purges the wait tier queues", async () => {
+    const purged: string[] = [];
+    const mgmt = { read: async () => [], purge: async (names: readonly string[]) => { purged.push(...names); } };
+    const out = await resetAll({} as never, {} as never, 1, mgmt);
+    expect(out.failed).toEqual([]);
+    expect(purged.length).toBeGreaterThan(0);
+    expect(purged.every((n) => n.startsWith("ph.wait"))).toBe(true);
   });
 });

@@ -15,7 +15,7 @@ export async function finish(ctx: Ctx, evidence: Record<string, number | string>
     await sleep(500);
     backlog = await readBacklog(ctx.api);
   }
-  if (evaluateOutbox(backlog.backlogs).violations > 0) await ctx.quiesce();
+  if (evaluateOutbox(backlog.backlogs).violations > 0) { await ctx.quiesce(); backlog = await readBacklog(ctx.api); }
   const dlq = evaluateDeadLetters(backlog.backlogs, ctx.world.expectedDeadLetters);
   const outbox = evaluateOutbox(backlog.backlogs);
   const out = {

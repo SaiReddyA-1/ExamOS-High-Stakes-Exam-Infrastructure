@@ -102,13 +102,14 @@ describe("frame helpers", () => {
     expect(() => parseQueues("garbage")).toThrow();
   });
 
-  it("ignores a queue with no consumer, since nothing can drain it", () => {
+  it("counts a queue with no consumer unless it is named expected idle", () => {
     const q = parseQueues({ queues: [
       { name: "lookup.events", exists: true, ready: 40, unacked: 0, consumers: 0 },
       { name: "scoring.jobs", exists: true, ready: 2, unacked: 0, consumers: 1 },
       { name: "notifications.events", exists: false, ready: 0, unacked: 0, consumers: 0 },
     ] });
-    expect(busyQueues(q).map((x) => x.name)).toEqual(["scoring.jobs"]);
+    expect(busyQueues(q).map((x) => x.name)).toEqual(["lookup.events", "scoring.jobs"]);
+    expect(busyQueues(q, ["lookup.events"]).map((x) => x.name)).toEqual(["scoring.jobs"]);
     expect(busyQueues(parseMgmtWaitQueues([{ name: "ph.wait.5s", messages_ready: 3 }])).map((x) => x.name)).toEqual(["ph.wait.5s"]);
   });
 
