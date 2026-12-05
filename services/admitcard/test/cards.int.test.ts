@@ -241,7 +241,7 @@ describe("crash between upload and commit", () => {
     expect(new Set(cards.map((c) => c.candidate_id)).size).toBe(60);
     expect(cards.every((c) => c.status === "valid")).toBe(true);
     await assertObjectsExist(cards.map((c) => c.object_key));
-    expect(await countOf(ctx, sql`select count(*)::int as n from outbox where envelope->>'type' = 'admitcard.issued' and envelope->>'subject' = any(${ids}::text[])`)).toBe(60);
+    expect(await countOf(ctx, sql`select count(*)::int as n from outbox where envelope->>'type' = 'admitcard.issued' and envelope->>'subject' in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)).toBe(60);
   });
 
   it("self-checks hold with a real population", async () => {

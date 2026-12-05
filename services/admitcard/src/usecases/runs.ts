@@ -4,7 +4,6 @@ import { sql } from "drizzle-orm";
 import { clock, conflict, currentTraceId, emit, enqueue, type Tx } from "@ph/platform";
 
 const BULK_PRIORITY = 1;
-const ENQUEUE_CHUNK = 500;
 
 interface JobRow extends Record<string, unknown> {
   candidate_id: string;
@@ -67,12 +66,9 @@ export async function startRun(db: NodePgDatabase): Promise<{ runId: string; tot
       if (active !== null) throw conflict("RUN_ACTIVE", "an admit card run is already in progress", [{ runId: active }]);
       await tx.execute(sql`insert into card_runs (run_id, total, status, started_at) values (${runId}::uuid, 0, 'running', ${clock.iso()})`);
       const jobs = await insertBulkJobs(tx, runId);
-      for (let i = 0; i < jobs.length; i += ENQUEUE_CHUNK) {
-        await Promise.all(
-          jobs.slice(i, i + ENQUEUE_CHUNK).map((j) =>
-            enqueue(tx, "admitcard.generate", { candidateId: j.candidate_id, cardVersion: j.card_version }, { priority: BULK_PRIORITY }),
-          ),
-        );
+      // One statement at a time: a transaction owns one connection and pg does not allow parallel queries on it.
+      for (const j of jobs) {
+        await enqueue(tx, "admitcard.generate", { candidateId: j.candidate_id, cardVersion: j.card_version }, { priority: BULK_PRIORITY });
       }
       await tx.execute(sql`update card_runs set total = ${jobs.length} where run_id = ${runId}::uuid`);
       await emit(tx, "admitcard.run.started", 1, runId, { runId, total: jobs.length });
