@@ -212,7 +212,7 @@ paths:
         Read-only. 409 NO_COMPLETED_RUN before the first run.
       responses:
         "200":
-          description: comparison
+          description: "comparison; match needs the three hashes equal, the input unchanged and the unplaced list equal, all read in one repeatable read snapshot"
           content:
             application/json:
               schema:
@@ -225,6 +225,7 @@ paths:
                   activeHash: { type: string }
                   runId: { type: string }
                   inputUnchanged: { type: boolean, description: "false when applicants, centres or seats changed since that run" }
+                  unplacedMatch: { type: boolean, description: "false when the unplaced table differs from the recomputed unplaced list" }
         "409": { $ref: "#/components/responses/Problem" }
   /admin/allocation/occupancy:
     get:

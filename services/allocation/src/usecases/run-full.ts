@@ -4,12 +4,13 @@ import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EVENTS_EXCHANGE, routingKeyFor, SeatAssignedSchema } from "@ph/contracts";
 import { clock, crashPoint, currentTraceId, emit, isInfrastructureError, logger, PermanentError, type Tx } from "@ph/platform";
-import { allocate } from "../domain/allocate.js";
-import { diffResult } from "../domain/diff.js";
-import { inputHash, resultHash } from "../domain/hash.js";
+import { allocateCompact, assignmentAt, unplacedById, type CompactResult } from "../domain/allocate.js";
+import { compareText } from "../domain/allocate.js";
+import { inputHashCompact, resultHashCompact } from "../domain/hash.js";
 import { EXAM_SCHEDULE } from "../domain/schedule.js";
-import type { AllocationResult, AssignmentOut, UnplacedOut } from "../domain/types.js";
-import { ALLOCATION_LOCK_KEY, chunks, loadActiveSeats, loadInput, loadUnplaced, rows } from "../db/queries.js";
+import type { AssignmentOut, UnplacedOut } from "../domain/types.js";
+import { trackHeapPeak } from "../heap.js";
+import { ALLOCATION_LOCK_KEY, BATCH_ROWS, chunks, loadActiveSeatsAfter, loadCompactInput, loadUnplaced, rows } from "../db/queries.js";
 
 /** PLAN E.2: allocation.jobs gets 3 attempts, then the dead-letter queue and a failed run. */
 export const MAX_RUN_ATTEMPTS = 3;
@@ -33,7 +34,7 @@ interface WriteCounts {
 export async function claimRun(db: NodePgDatabase, runId: string): Promise<{ attempts: number } | null> {
   const r = await rows<{ attempts: number }>(
     db,
-    sql`update runs set status = 'running', attempts = attempts + 1
+    sql`update runs set status = 'running', attempts = attempts + 1, claimed_at = now()
         where run_id = ${runId} and status in ('queued', 'running')
           and run_id in (select run_id from runs where run_id = ${runId} for update skip locked)
         returning attempts`,
@@ -93,16 +94,63 @@ async function applyUnplaced(tx: Tx, runId: string, next: readonly UnplacedOut[]
   return stale.length + fresh.length;
 }
 
-/** Writes the difference only, so a rerun on identical input writes nothing. Supersede first, then insert. */
-async function applyResult(tx: Tx, runId: string, result: AllocationResult, now: string): Promise<WriteCounts> {
-  const diff = diffResult(await loadActiveSeats(tx), result.assignments);
-  for (const ids of chunks(diff.supersede)) {
-    await tx.execute(sql`update assignments set status = 'superseded', superseded_at = ${now}
-                         where status = 'active' and candidate_id = any(${sql.param(ids)}::text[])`);
+/** Index of the applicant with this id (binary search over the id order), or -1. */
+function indexOfId(r: CompactResult, id: string): number {
+  let lo = 0;
+  let hi = r.idOrder.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const i = r.idOrder[mid] as number;
+    const c = compareText(r.input.ids[i] as string, id);
+    if (c === 0) return i;
+    if (c < 0) lo = mid + 1;
+    else hi = mid - 1;
   }
-  for (const batch of chunks(diff.insert)) await insertAssignments(tx, runId, batch, now);
-  const unplacedChanged = await applyUnplaced(tx, runId, result.unplaced);
-  return { written: diff.insert.length, superseded: diff.supersede.length, unplacedChanged };
+  return -1;
+}
+
+/**
+ * Writes the difference only, so a rerun on identical input writes nothing. Supersede first (the
+ * current active seats are read in key order batches and compared one by one), then insert.
+ * Peak memory stays at the compact result plus one batch.
+ */
+async function applyResult(tx: Tx, runId: string, result: CompactResult, now: string): Promise<WriteCounts> {
+  const kept = new Uint8Array(result.input.n);
+  let superseded = 0;
+  for (let after = ""; ; ) {
+    const batch = await loadActiveSeatsAfter(tx, after, BATCH_ROWS);
+    const drop: string[] = [];
+    for (const cur of batch) {
+      const i = indexOfId(result, cur.candidateId);
+      const pool = i >= 0 && (result.poolOf[i] as number) >= 0 ? result.input.pools[result.poolOf[i] as number] : undefined;
+      if (i >= 0 && pool && pool.centreId === cur.centreId && pool.shiftId === cur.shiftId && result.seatNo[i] === cur.seatNo) kept[i] = 1;
+      else drop.push(cur.candidateId);
+    }
+    for (const ids of chunks(drop)) {
+      await tx.execute(sql`update assignments set status = 'superseded', superseded_at = ${now}
+                           where status = 'active' and candidate_id = any(${sql.param(ids)}::text[])`);
+    }
+    superseded += drop.length;
+    if (batch.length < BATCH_ROWS) break;
+    after = (batch[batch.length - 1] as { candidateId: string }).candidateId;
+  }
+  let written = 0;
+  let pending: AssignmentOut[] = [];
+  for (const i of result.idOrder) {
+    if ((result.poolOf[i] as number) < 0 || kept[i] === 1) continue;
+    pending.push(assignmentAt(result, i));
+    if (pending.length >= BATCH_ROWS) {
+      await insertAssignments(tx, runId, pending, now);
+      written += pending.length;
+      pending = [];
+    }
+  }
+  if (pending.length > 0) {
+    await insertAssignments(tx, runId, pending, now);
+    written += pending.length;
+  }
+  const unplacedChanged = await applyUnplaced(tx, runId, unplacedById(result));
+  return { written, superseded, unplacedChanged };
 }
 
 const SCHEDULE_VALUES = sql.join(
@@ -170,15 +218,15 @@ async function priorResultHash(tx: Tx, runId: string, ih: string): Promise<strin
 interface Finished {
   ih: string;
   rh: string;
-  result: AllocationResult;
+  assigned: number;
+  unplaced: number;
   counts: WriteCounts;
   events: number;
   durationMs: number;
 }
 
 async function completeRun(tx: Tx, run: ClaimedRun, f: Finished): Promise<void> {
-  const assigned = f.result.assignments.length;
-  const unplaced = f.result.unplaced.length;
+  const { assigned, unplaced } = f;
   await tx.execute(sql`
     update runs set status = 'completed', input_hash = ${f.ih}, result_hash = ${f.rh}, assigned = ${assigned}, unplaced = ${unplaced},
            written = ${f.counts.written}, superseded = ${f.counts.superseded}, duration_ms = ${f.durationMs}, completed_at = ${clock.iso()}, error = null
@@ -207,14 +255,16 @@ async function computeAndWrite(db: NodePgDatabase, runId: string, producer: stri
     const run = await lockRun(tx, runId);
     if (!run) return "noop";
     const t0 = clock.realNow();
-    const input = await loadInput(tx);
+    const heap = trackHeapPeak();
+    const input = await loadCompactInput(tx);
     const t1 = clock.realNow();
-    const ih = inputHash(input, run.seed);
-    const result = allocate(input, run.seed);
-    const rh = resultHash(result.assignments);
+    const ih = inputHashCompact(input, run.seed);
+    const result = allocateCompact(input, run.seed);
+    const rh = resultHashCompact(result);
     const t2 = clock.realNow();
     const prior = await priorResultHash(tx, runId, ih);
     if (prior !== undefined && prior !== rh) {
+      heap.stop();
       await failRun(tx, runId, `same input hash ${ih} gave result ${rh}, earlier run gave ${prior}`);
       return "nondeterministic";
     }
@@ -223,11 +273,11 @@ async function computeAndWrite(db: NodePgDatabase, runId: string, producer: stri
     const t3 = clock.realNow();
     const events = run.dryRun ? 0 : await writeSeatAssigned(tx, runId, producer, now);
     const t4 = clock.realNow();
-    await completeRun(tx, run, { ih, rh, result, counts, events, durationMs: t4 - t0 });
+    await completeRun(tx, run, { ih, rh, assigned: result.assigned, unplaced: result.unplaced, counts, events, durationMs: t4 - t0 });
     await crashPoint("allocation.run.before_commit");
     logger.info(
-      { runId, applicants: input.applicants.length, assigned: result.assignments.length, unplaced: result.unplaced.length, ...counts, events,
-        dryRun: run.dryRun, loadMs: t1 - t0, computeMs: t2 - t1, writeMs: t3 - t2, eventsMs: t4 - t3, totalMs: t4 - t0 },
+      { runId, applicants: input.n, assigned: result.assigned, unplaced: result.unplaced, ...counts, events,
+        dryRun: run.dryRun, loadMs: t1 - t0, computeMs: t2 - t1, writeMs: t3 - t2, eventsMs: t4 - t3, totalMs: t4 - t0, heapPeakMb: heap.stop() },
       "allocation run completed",
     );
     return "completed";

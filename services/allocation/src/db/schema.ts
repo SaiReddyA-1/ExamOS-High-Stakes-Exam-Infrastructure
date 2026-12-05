@@ -104,6 +104,8 @@ export const runs = pgTable(
     traceId: text("trace_id").notNull(),
     createdAt: ts("created_at").notNull(),
     completedAt: ts("completed_at"),
+    // Set each time a worker claims the run; the stale-run sweeper reads it.
+    claimedAt: ts("claimed_at"),
     // Database time the run was requested: every applicant projected before it is in the run's input.
     inputCutoffAt: ts("input_cutoff_at").notNull().defaultNow(),
   },

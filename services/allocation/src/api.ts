@@ -7,6 +7,7 @@ import {
 import { onApplicationConfirmed } from "./consumers/application-confirmed.js";
 import { allocationSelfChecks } from "./invariants.js";
 import { allocationReset } from "./reset.js";
+import { startStaleRunSweeper } from "./usecases/sweep-runs.js";
 import { adminRouter } from "./routes/admin.js";
 import { controlRouter } from "./routes/control.js";
 import { meRouter } from "./routes/me.js";
@@ -31,6 +32,7 @@ const deps = app.locals.busDeps as BusDeps;
 // The whole broker topology exists before this process emits or consumes anything.
 await assertTopology(deps);
 startRelay(deps);
+startStaleRunSweeper(db);
 subscribeEvents(deps, [{ type: "application.confirmed", versions: [1] }], async (env) => {
   await onApplicationConfirmed(db, env);
 });

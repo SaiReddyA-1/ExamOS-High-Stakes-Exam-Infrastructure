@@ -110,3 +110,12 @@ describe("cursor and synthetic sizes", () => {
     expect(c.scribe * centres * 3).toBeGreaterThanOrEqual(Math.ceil(applicants * 0.01));
   });
 });
+
+describe("application time in microseconds", () => {
+  it("round trips the fixed-width text, including leap days and the century rules", async () => {
+    const { appliedAtMicros, appliedAtText } = await import("../src/domain/compact.js");
+    for (const text of ["2026-10-01T09:00:00.000000Z", "2024-02-29T23:59:59.999999Z", "2000-03-01T00:00:00.000001Z", "1999-12-31T12:34:56.123456Z", "2100-03-01T00:00:00.000000Z"]) {
+      expect(appliedAtText(appliedAtMicros(text))).toBe(text);
+    }
+  });
+});
