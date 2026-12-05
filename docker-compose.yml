@@ -1,0 +1,428 @@
+# Full stack for reviewers and integration. Self-contained: own postgres, redis, rabbitmq, seaweedfs.
+# Every password and key below is a demo value (dev-only-...). CONTROL_API and CLOCK_MODE are on for tests only.
+# Build the app image with: node tools/scripts/stack.mjs build   (takes the build lock)
+name: parikshahub
+
+x-node-env: &node-env
+  NODE_OPTIONS: "--max-old-space-size=160"
+  DB_POOL_MAX: "5"
+  RABBITMQ_URL: amqp://ph:dev-only-rabbit@rabbitmq:5672
+  RABBITMQ_MGMT_URL: http://ph:dev-only-rabbit@rabbitmq:15672
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_REGION: us-east-1
+  S3_FORCE_PATH_STYLE: "true"
+  S3_ACCESS_KEY: dev-only-s3-key
+  S3_SECRET_KEY: dev-only-s3-secret
+  S3_BUCKET_PREFIX: ""
+  JWT_SECRET: dev-only-jwt
+  CLOCK_MODE: controllable
+  CONTROL_API: "on"
+  LOG_LEVEL: info
+  REGISTRATION_URL: http://registration:4001
+  PAYMENTS_URL: http://payments:4002
+  ALLOCATION_URL: http://allocation:4003
+  ADMITCARD_URL: http://admitcard:4004
+  SCANNING_URL: http://scanning:4005
+  SCORING_URL: http://scoring:4006
+  LOOKUP_URL: http://lookup:4007
+  NOTIFICATIONS_URL: http://notifications:4008
+  SIM_GATEWAY_URL: http://sim-gateway:4101
+  SIM_SMS_URL: http://sim-sms:4102
+  SIM_WHATSAPP_URL: http://sim-whatsapp:4103
+  SIM_HUB_URL: http://sim-hub:4104
+  SIM_DEPARTMENT_URL: http://sim-department:4105
+
+x-node: &node
+  image: parikshahub-app:dev
+  pull_policy: never
+
+x-infra-ready: &infra-ready
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  rabbitmq: { condition: service_healthy }
+  seaweedfs: { condition: service_healthy }
+
+x-http-health: &http-health
+  test: ["CMD", "node", "-e", "fetch('http://localhost:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: postgres -c max_connections=300 -c shared_buffers=256MB
+    environment:
+      POSTGRES_USER: ph_dev
+      POSTGRES_PASSWORD: dev-only-postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ph_dev -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ph
+      RABBITMQ_DEFAULT_PASS: dev-only-rabbit
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+sbwt none +sbwtdcpu none +sbwtdio none"
+    ports:
+      - "15672:15672"
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/90-ph.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  seaweedfs:
+    image: chrislusf/seaweedfs@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=256 -volume.max=40
+    volumes:
+      - seaweeddata:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      # SeaweedFS binds to the container address, not localhost.
+      test: ["CMD-SHELL", "ip=$$(hostname -i | cut -d' ' -f1); wget -q -O /dev/null http://$$ip:9333/cluster/status && wget -S -O /dev/null http://$$ip:8333/ 2>&1 | grep -q HTTP/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  registration:
+    <<: *node
+    build:
+      context: .
+      target: app
+    command: ["tsx", "services/registration/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: registration
+      PORT: "4001"
+      DATABASE_URL: postgres://registration:dev-only-registration@postgres:5432/registration
+    ports:
+      - "4001:4001"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  payments:
+    <<: *node
+    command: ["tsx", "services/payments/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: payments
+      PORT: "4002"
+      DATABASE_URL: postgres://payments:dev-only-payments@postgres:5432/payments
+    ports:
+      - "4002:4002"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  allocation:
+    <<: *node
+    command: ["tsx", "services/allocation/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: allocation
+      PORT: "4003"
+      DATABASE_URL: postgres://allocation:dev-only-allocation@postgres:5432/allocation
+    ports:
+      - "4003:4003"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  allocation-worker:
+    <<: *node
+    command: ["tsx", "services/allocation/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: allocation-worker
+      DATABASE_URL: postgres://allocation:dev-only-allocation@postgres:5432/allocation
+    depends_on: *infra-ready
+    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+
+  admitcard:
+    <<: *node
+    command: ["tsx", "services/admitcard/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: admitcard
+      PORT: "4004"
+      DATABASE_URL: postgres://admitcard:dev-only-admitcard@postgres:5432/admitcard
+    ports:
+      - "4004:4004"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  admitcard-worker:
+    <<: *node
+    command: ["tsx", "services/admitcard/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: admitcard-worker
+      DATABASE_URL: postgres://admitcard:dev-only-admitcard@postgres:5432/admitcard
+    depends_on: *infra-ready
+    deploy:
+      replicas: 2
+    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+
+  scanning:
+    <<: *node
+    command: ["tsx", "services/scanning/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: scanning
+      PORT: "4005"
+      DATABASE_URL: postgres://scanning:dev-only-scanning@postgres:5432/scanning
+    ports:
+      - "4005:4005"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  ingest-worker:
+    <<: *node
+    command: ["tsx", "services/scanning/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: ingest-worker
+      DATABASE_URL: postgres://scanning:dev-only-scanning@postgres:5432/scanning
+    depends_on: *infra-ready
+    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+
+  scoring:
+    <<: *node
+    command: ["tsx", "services/scoring/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: scoring
+      PORT: "4006"
+      DATABASE_URL: postgres://scoring:dev-only-scoring@postgres:5432/scoring
+    ports:
+      - "4006:4006"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  scoring-worker:
+    <<: *node
+    command: ["tsx", "services/scoring/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: scoring-worker
+      DATABASE_URL: postgres://scoring:dev-only-scoring@postgres:5432/scoring
+    depends_on: *infra-ready
+    deploy:
+      replicas: 2
+    # No restart policy: a killed copy stays dead so a demo shows the other copy finish the work.
+
+  lookup:
+    <<: *node
+    command: ["tsx", "services/lookup/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: lookup
+      PORT: "4007"
+      DATABASE_URL: postgres://lookup:dev-only-lookup@postgres:5432/lookup
+    ports:
+      - "4007:4007"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  lookup-projector:
+    <<: *node
+    command: ["tsx", "services/lookup/src/projector.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: lookup-projector
+      DATABASE_URL: postgres://lookup:dev-only-lookup@postgres:5432/lookup
+    depends_on: *infra-ready
+    restart: unless-stopped
+
+  notifications:
+    <<: *node
+    command: ["tsx", "services/notifications/src/api.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: notifications
+      PORT: "4008"
+      DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
+    ports:
+      - "4008:4008"
+    depends_on: *infra-ready
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  notify-sms-worker:
+    <<: *node
+    command: ["tsx", "services/notifications/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: notify-sms-worker
+      CHANNEL: sms
+      DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
+    depends_on: *infra-ready
+    restart: unless-stopped
+
+  notify-whatsapp-worker:
+    <<: *node
+    command: ["tsx", "services/notifications/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: notify-whatsapp-worker
+      CHANNEL: whatsapp
+      DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
+    depends_on: *infra-ready
+    restart: unless-stopped
+
+  notify-webhook-worker:
+    <<: *node
+    command: ["tsx", "services/notifications/src/worker.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: notify-webhook-worker
+      CHANNEL: webhook
+      DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
+    depends_on: *infra-ready
+    restart: unless-stopped
+
+  sim-gateway:
+    <<: *node
+    command: ["tsx", "simulators/src/gateway.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: sim-gateway
+      PORT: "4101"
+    ports:
+      - "4101:4101"
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  sim-sms:
+    <<: *node
+    command: ["tsx", "simulators/src/sms.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: sim-sms
+      PORT: "4102"
+    ports:
+      - "4102:4102"
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  sim-whatsapp:
+    <<: *node
+    command: ["tsx", "simulators/src/whatsapp.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: sim-whatsapp
+      PORT: "4103"
+    ports:
+      - "4103:4103"
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  sim-hub:
+    <<: *node
+    command: ["tsx", "simulators/src/hub.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: sim-hub
+      PORT: "4104"
+    ports:
+      - "4104:4104"
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  sim-department:
+    <<: *node
+    command: ["tsx", "simulators/src/department.ts"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: sim-department
+      PORT: "4105"
+    ports:
+      - "4105:4105"
+    healthcheck: *http-health
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: web
+    image: parikshahub-web:dev
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  # Tools (profile tools): docker compose run --rm tests | runner scenario 4 --seed 42 | loadtest
+  tests:
+    <<: *node
+    profiles: ["tools"]
+    command: ["npm", "run", "test"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: tests
+    depends_on: *infra-ready
+
+  runner:
+    <<: *node
+    profiles: ["tools"]
+    entrypoint: ["tsx", "tools/runner/src/cli.ts"]
+    # The runner kills and restarts containers through the Docker socket (chaos scenario).
+    user: root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      <<: *node-env
+      SERVICE_NAME: runner
+
+  seed:
+    <<: *node
+    profiles: ["tools"]
+    entrypoint: ["tsx", "tools/runner/src/cli.ts", "seed", "--profile", "demo"]
+    environment:
+      <<: *node-env
+      SERVICE_NAME: seed
+
+  loadtest:
+    image: grafana/k6:latest
+    profiles: ["tools"]
+    command: ["run", "/scripts/lookup.js"]
+    volumes:
+      - ./tools/loadtest:/scripts:ro
+    environment:
+      BASE_URL: http://web
+
+volumes:
+  pgdata:
+  rabbitdata:
+  seaweeddata:
