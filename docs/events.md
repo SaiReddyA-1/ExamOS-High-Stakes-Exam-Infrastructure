@@ -41,7 +41,6 @@ export interface Envelope<T = unknown> {
 
 Message headers added by the platform: `x-attempts` (number of failed attempts so far), and on a dead letter `x-error`, `x-attempts`, `x-original-queue`. The relay sets the AMQP timestamp so message age can be measured.
 
-
 ## 3. Event catalogue
 
 One row per event. All events are version 1 unless noted. Delivery notes per event (retry behaviour, ordering assumptions, example) are to fill by the producing package.
@@ -66,7 +65,7 @@ One row per event. All events are version 1 unless noted. Delivery notes per eve
 | `sheet.review.resolved` | scanning | scoring, lookup | sheetId, outcome 'keyed' or 'void', reason |
 | `sheet.quarantined` | scanning | scoring, lookup | sheetRef, batchId, hubId, reason |
 | `sheet.flagged` | scanning | scoring, lookup | sheetId, candidateId, reason 'marked_absent' or 'conflict' |
-| `intake.closed` | scanning | scoring | shiftId, sheetCount, sheetIdsHash |
+| `intake.closed` | scanning | scoring | shiftId, scoreableSheets, sheetSetHash |
 | `key.published` | scoring | lookup | shiftId, keyVersion, kind, reason, changes [{questionNo, before, after}] |
 | `objection.created` | scoring | payments | objectionId, candidateId, amountPaise 10000 |
 | `objection.resolved` | scoring | payments, lookup | objectionId, candidateId, outcome 'upheld' or 'rejected', keyVersion |
@@ -76,12 +75,9 @@ One row per event. All events are version 1 unless noted. Delivery notes per eve
 | `notification.delivered` | notifications | lookup | notificationId, candidateId, kind, channel |
 | `ops.alert` | any | lookup | code, severity, message, context |
 
-
 ## 4. Event shapes
 
 TypeScript, as in `@ph/contracts`. The envelope `payload` is the interface of the same name.
-
-Note on `intake.closed`: the shape below is the one decided on 6 Dec after the architecture review (`sheetCount`, `sheetIdsHash` = sha256 of the sorted sheet ids joined by newlines). The first contract draft called the fields `scoreableSheets` and `sheetSetHash`; the contracts package is brought in line when that change is merged, and until then the zod schema is the truth.
 
 ```ts
 export interface Envelope<T = unknown> {
@@ -142,7 +138,8 @@ interface SheetReviewRequired { sheetId: string; candidateId: CandidateId | null
 interface SheetReviewResolved { sheetId: string; outcome: "keyed" | "void"; reason: string | null }
 interface SheetQuarantined { sheetRef: string; batchId: string; hubId: string; reason: "corrupt" }
 interface SheetFlagged { sheetId: string; candidateId: CandidateId; reason: "marked_absent" | "conflict" }
-interface IntakeClosed { shiftId: ShiftId; sheetCount: number; sheetIdsHash: string }
+// sheetSetHash = sha256 of the sorted scoreable sheet ids joined by newlines
+interface IntakeClosed { shiftId: ShiftId; scoreableSheets: number; sheetSetHash: string }
 
 // scoring
 interface KeyChange { questionNo: number; before: { accepted: string[]; dropped: boolean }; after: { accepted: string[]; dropped: boolean } }
@@ -193,7 +190,6 @@ Grounded in: Young, "Versioning in an Event Sourced System" (Ch 2 "Why Version?"
 
 ### 6.1 Queues
 
-
 | Queue | Producer | Consumer | Prefetch | Priority | Retry | Dead letter |
 |---|---|---|---|---|---|---|
 | `<service>.events` (8) | outbox relays via `ph.events` | the service (api, or lookup-projector) | 20 | none | 5 attempts: 5 s, 30 s, 120 s, 120 s | `<service>.events.dlq` + alert |
@@ -207,11 +203,9 @@ Grounded in: Young, "Versioning in an Event Sourced System" (Ch 2 "Why Version?"
 
 Sweepers: the database is the source of truth and the queue is only delivery. Admitcard, scoring and notifications re-enqueue work whose row is still pending after 2 minutes of real time (`clock.realNow()`, never business time, so a test that advances the clock does not re-enqueue in-flight work). Priorities: `admitcard.generate` has `x-max-priority: 10` (bulk 1, reissue 9, prefetch 4); `notify.sms` and `notify.whatsapp` use priority 5 for selected candidates and reissue notices and 1 for bulk.
 
-
 ## 7. Jobs
 
 Job payloads (queue name, payload): `allocation.jobs` `{ kind: "full" | "amendment"; runId: string }`; `admitcard.generate` `{ candidateId; cardVersion: number }`; `scanning.ingest` `{ sheetId: string }`; `scoring.jobs` `{ kind: "rescore_chunk"; runId; chunkNo: number } | { kind: "normalise"; pipelineRunId } | { kind: "build_revision"; pipelineRunId; kindOfRevision; reason }`; `notify.sms` and `notify.whatsapp` `{ deliveryId: string }`; `notify.webhook` `{ deliveryId: string }`. Jobs travel in the same envelope with `type` = `job.<queue>`.
-
 
 ## 8. Snapshot file
 
@@ -232,7 +226,6 @@ interface SnapshotEntry {
   };
 }
 ```
-
 
 ## 9. How a department verifies a notification
 
