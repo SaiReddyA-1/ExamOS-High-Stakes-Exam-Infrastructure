@@ -1,0 +1,353 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub allocation service
+  version: 1.0.0
+  description: >
+    Centres and seats, deterministic seat allocation, the assignment export and the candidate's own seat.
+    Platform routes (/health, /ops/*, /control/clock, /control/faults, /control/reset) come from createApp
+    and are described in the platform document. Every error body is { error: { code, message, traceId } }.
+servers:
+  - url: http://localhost:8080/api/allocation
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, traceId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            traceId: { type: string }
+            blockers: { type: array, items: {} }
+    Capacity:
+      type: object
+      required: [general, ground, scribe]
+      properties:
+        general: { type: integer, minimum: 0 }
+        ground: { type: integer, minimum: 0 }
+        scribe: { type: integer, minimum: 0 }
+    Centre:
+      type: object
+      required: [centreId, name, address, district, shifts]
+      properties:
+        centreId: { type: string }
+        name: { type: string }
+        address: { type: string }
+        district: { type: string }
+        shifts:
+          type: object
+          required: [S1, S2, S3]
+          properties:
+            S1: { $ref: "#/components/schemas/Capacity" }
+            S2: { $ref: "#/components/schemas/Capacity" }
+            S3: { $ref: "#/components/schemas/Capacity" }
+    Run:
+      type: object
+      required: [runId, kind, status, seed, inputHash, resultHash, assigned, unplaced]
+      properties:
+        runId: { type: string, format: uuid }
+        kind: { type: string, enum: [full, amendment] }
+        status: { type: string, enum: [queued, running, completed, failed] }
+        seed: { type: integer }
+        inputHash: { type: [string, "null"] }
+        resultHash: { type: [string, "null"] }
+        assigned: { type: integer }
+        unplaced: { type: integer }
+        dryRun: { type: boolean, description: "the run emitted only allocation.completed (no seat.assigned)" }
+        written: { type: integer, description: "assignment rows this run inserted (0 for an identical rerun)" }
+        superseded: { type: integer, description: "assignment rows this run superseded" }
+        durationMs: { type: [integer, "null"] }
+        error: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+    AssignmentItem:
+      type: object
+      required: [candidateId, version, centreId, shiftId, seatNo, seatType, status, runId]
+      properties:
+        candidateId: { type: string, pattern: "^C\\d{7}$" }
+        version: { type: integer }
+        centreId: { type: string }
+        shiftId: { type: string, enum: [S1, S2, S3] }
+        seatNo: { type: integer }
+        seatType: { type: string, enum: [general, ground, scribe] }
+        status: { type: string, enum: [active, superseded] }
+        runId: { type: string, description: "the run that wrote this row" }
+    UnplacedItem:
+      type: object
+      required: [candidateId, reason, runId]
+      properties:
+        candidateId: { type: string }
+        reason: { type: string, enum: [no_scribe_seat, no_ground_seat, no_general_seat] }
+        runId: { type: string }
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 }
+  responses:
+    Problem:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+paths:
+  /admin/centres:
+    put:
+      summary: Replace the centre list (before the first completed run) or add centres and seats (after it)
+      description: >
+        Role controller. Capacity becomes seat rows (scribe seats first, then ground, then general, numbered from 1
+        per shift). After a completed run only additions are allowed; a reduction, a moved district or a missing
+        centre gives 409 CAPACITY_REDUCTION_NOT_ALLOWED with every blocker. 409 RUN_IN_PROGRESS while a run is queued or running.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [centres]
+              properties:
+                centres: { type: array, items: { $ref: "#/components/schemas/Centre" } }
+      responses:
+        "200":
+          description: the centres as stored, plus what changed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  centres: { type: array, items: { $ref: "#/components/schemas/Centre" } }
+                  saved:
+                    type: object
+                    properties:
+                      centres: { type: integer }
+                      seatsAdded: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    get:
+      summary: Centres with their open seat capacities
+      responses:
+        "200":
+          description: centres in id order
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  centres: { type: array, items: { $ref: "#/components/schemas/Centre" } }
+  /admin/allocation/runs:
+    post:
+      summary: Queue a full allocation run
+      description: >
+        Role controller. Optional header Idempotency-Key returns the run created first with that key (409
+        IDEMPOTENCY_KEY_REUSED for a different seed). One run at a time: 409 RUN_IN_PROGRESS with the active runId in blockers.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seed: { type: integer, description: "seeds the shift preference hash; default 0" }
+      responses:
+        "202":
+          description: queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runId]
+                properties:
+                  runId: { type: string, format: uuid }
+                  statusUrl: { type: string }
+        "409": { $ref: "#/components/responses/Problem" }
+    get:
+      summary: The last 100 runs, newest first
+      responses:
+        "200":
+          description: runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Run" } }
+  /admin/allocation/runs/{runId}:
+    get:
+      summary: One run
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: the run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/allocation/verify:
+    post:
+      summary: Recompute the allocation and compare hashes
+      description: >
+        Recomputes the pure function on the current input with the last completed run's seed. match is true when the
+        stored hash, the recomputed hash and the hash of the active assignments in the database are all equal.
+        Read-only. 409 NO_COMPLETED_RUN before the first run.
+      responses:
+        "200":
+          description: comparison
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [match, storedHash, recomputedHash]
+                properties:
+                  match: { type: boolean }
+                  storedHash: { type: string }
+                  recomputedHash: { type: string }
+                  activeHash: { type: string }
+                  runId: { type: string }
+                  inputUnchanged: { type: boolean, description: "false when applicants, centres or seats changed since that run" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /admin/allocation/occupancy:
+    get:
+      summary: Capacity and active assignments per centre, shift and seat type
+      responses:
+        "200":
+          description: occupancy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        centreId: { type: string }
+                        shiftId: { type: string }
+                        seatType: { type: string }
+                        capacity: { type: integer }
+                        assigned: { type: integer }
+  /admin/allocation/assignments:
+    get:
+      summary: Export of assignments (B6), keyset paged, sorted by candidateId then version
+      description: Without runId the export is the whole current state; with runId, only rows that run wrote.
+      parameters:
+        - name: runId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, superseded], default: active }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: one page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AssignmentItem" } }
+                  nextCursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/Problem" }
+  /admin/allocation/unplaced:
+    get:
+      summary: Export of candidates the current result could not place (B6), sorted by candidateId
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: one page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/UnplacedItem" } }
+                  nextCursor: { type: [string, "null"] }
+  /me/seat:
+    get:
+      summary: The caller's own active seat (role candidate)
+      responses:
+        "200":
+          description: seat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  candidateId: { type: string }
+                  assignmentVersion: { type: integer }
+                  centre:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      address: { type: string }
+                      district: { type: string }
+                  shift:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      date: { type: string }
+                      reportingTime: { type: string }
+                  seatNo: { type: integer }
+                  seatType: { type: string }
+        "404": { $ref: "#/components/responses/Problem" }
+  /control/synthetic-load:
+    post:
+      summary: Replace allocation data with a seeded synthetic population (test only, CONTROL_API=on)
+      description: >
+        Truncates applicants, centres, seats, runs, assignments and unplaced, then generates the population inside
+        PostgreSQL (30 districts, 5% ground floor and 1% scribe needs, 5% seat headroom). With dryRun the next full run
+        writes assignments and hashes but emits only allocation.completed. 409 RUN_IN_PROGRESS while a run is active.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicants, centres, seed]
+              properties:
+                applicants: { type: integer, minimum: 1 }
+                centres: { type: integer, minimum: 1 }
+                seed: { type: integer }
+                dryRun: { type: boolean }
+      responses:
+        "200":
+          description: loaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applicants: { type: integer }
+                  centres: { type: integer }
+                  seats: { type: integer }
+                  dryRun: { type: boolean }
+                  durationMs: { type: integer }
+        "409": { $ref: "#/components/responses/Problem" }
