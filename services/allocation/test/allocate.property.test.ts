@@ -47,6 +47,12 @@ function build(w: World): AllocationInput {
   return { centres, seats, applicants };
 }
 
+/** Seats in a district some candidate lists is not required: the outside round reaches every district. */
+function usableSeats(input: AllocationInput): number {
+  const active = new Set(input.centres.map((c) => c.centreId));
+  return input.seats.filter((s) => active.has(s.centreId)).length;
+}
+
 function checkInvariants(input: AllocationInput, seed: number): void {
   const r = allocate(input, seed);
   const seatType = new Map(input.seats.map((s) => [`${s.centreId}|${s.shiftId}|${s.seatNo}`, s.seatType]));
@@ -64,17 +70,45 @@ function checkInvariants(input: AllocationInput, seed: number): void {
     const p = byId.get(a.candidateId) as ApplicantIn;
     if (p.needScribe) expect(a.seatType).toBe("scribe");
     else if (p.needGround) expect(["ground", "scribe"]).toContain(a.seatType);
-    else expect(a.seatType).toBe("general");
+    else expect(["general", "ground", "scribe"]).toContain(a.seatType);
   }
+  // Seated count equals min(applicants, seats): nobody is unplaced while any seat is free.
+  // (When someone with a need is unplaced, general seats may rightly stay free: a need cannot use them.)
+  const needUnplaced = r.unplaced.some((u) => {
+    const p = byId.get(u.candidateId) as ApplicantIn;
+    return p.needScribe || p.needGround;
+  });
+  if (!needUnplaced) expect(r.assignments.length).toBe(Math.min(input.applicants.length, usableSeats(input)));
   // Nobody is left out while a seat they could use is still free.
   const free = (types: SeatType[]) => input.seats.some((s) => types.includes(s.seatType) && !used.has(`${s.centreId}|${s.shiftId}|${s.seatNo}`));
   for (const u of r.unplaced) {
     const p = byId.get(u.candidateId) as ApplicantIn;
-    expect(free(p.needScribe ? ["scribe"] : p.needGround ? ["ground", "scribe"] : ["general"])).toBe(false);
+    expect(free(p.needScribe ? ["scribe"] : p.needGround ? ["ground", "scribe"] : ["general", "ground", "scribe"])).toBe(false);
   }
 }
 
 describe("allocate: properties", () => {
+  it("accessibility needs are met before a general candidate takes a ground or scribe seat", () => {
+    fc.assert(
+      fc.property(world, (w) => {
+        const input = build(w);
+        const r = allocate(input, w.seed);
+        const byId = new Map(input.applicants.map((a) => [a.candidateId, a]));
+        const unplaced = r.unplaced.map((u) => byId.get(u.candidateId) as ApplicantIn);
+        const generalOn = (type: SeatType) =>
+          r.assignments.some((a) => a.seatType === type && !(byId.get(a.candidateId) as ApplicantIn).needGround && !(byId.get(a.candidateId) as ApplicantIn).needScribe);
+        // A general candidate on a ground seat means no ground need is left out; on a scribe seat, no need at all.
+        if (generalOn("ground")) expect(unplaced.some((p) => p.needGround && !p.needScribe)).toBe(false);
+        if (generalOn("scribe")) expect(unplaced.some((p) => p.needGround || p.needScribe)).toBe(false);
+        for (const a of r.assignments) {
+          const p = byId.get(a.candidateId) as ApplicantIn;
+          if (p.needGround && !p.needScribe) expect(["ground", "scribe"]).toContain(a.seatType);
+        }
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
   it("never overfills, places everyone once or lists them, meets needs, leaves no usable seat idle", () => {
     fc.assert(fc.property(world, (w) => checkInvariants(build(w), w.seed)), { numRuns: 1000 });
   });

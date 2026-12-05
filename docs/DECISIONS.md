@@ -151,3 +151,11 @@ Decision: deny by default. Every route declares a role or is in an explicit publ
 Why: invariant 10 and the brief's "no one sees another candidate's details, photo or answer sheet".
 
 Grounded in: OWASP API Security Top 10 2023, "API1:2023 Broken Object Level Authorization" and "API5:2023 Broken Function Level Authorization": check ownership of every object id and the role on every function, on the server; "API4:2023 Unrestricted Resource Consumption": limit rate, size and concurrency per caller; "API3:2023 Broken Object Property Level Authorization": explicit response field lists. OWASP ASVS 5.0, V8 "Authorization" (server-side, deny by default), V14 "Data Protection" (minimise stored and returned data) and V16 "Security Logging and Error Handling" (no secrets or personal data in logs). This fits because the audience (candidates, staff, departments, vendors) all call the same APIs.
+
+## D-30 A final allocation round fills leftover accessible seats
+
+Decision: after every accessibility need in a run is met (scribe, then ground, then general candidates on general seats), a final round gives the ground seats and then the scribe seats still free to general candidates who have no seat, with the same order rules (preference rounds, application time, candidate id). Nobody is unplaced while any usable seat is free. A candidate with a need still never takes a seat of the wrong type, and a ground or scribe seat only goes to a general candidate when no one with a need that could use it is waiting. The cost: fewer spare accessible seats for later amendments (a centre cancellation that moves an accessible candidate has fewer free seats of that type to move into).
+
+Why: PLAN C13 reads invariant 3 as "exactly one seat whenever capacity exists". The earlier rule kept accessible seats in reserve, so the headline scenario reported unplaced candidates beside empty seats, which a reviewer reads as a defect. The scenario runner now checks the same rule from the exports.
+
+Grounded in: Kleppmann, DDIA (1st ed. Ch 12 "The Future of Data Systems", 2nd ed. Ch 13): the invariant is stated as a checkable constraint and audited from outside, which is what the runner placement check does; the final round itself is our own rule and no published source is claimed for it.

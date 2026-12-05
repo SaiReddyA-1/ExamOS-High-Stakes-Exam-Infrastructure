@@ -1,8 +1,9 @@
 // The allocation rule (PLAN A.2 C7 and C13, A.3 Q1 and Q2), as one pure, deterministic function.
 //
 // 1. Accessibility first: scribe candidates (scribe seats only), then ground-floor candidates
-//    (ground seats, then scribe seats left over), then everyone else (general seats only, so the
-//    accessible seats stay free for later amendments).
+//    (ground seats, then scribe seats left over), then everyone else (general seats first).
+//    A final round (PLAN C13, decision D-18) gives the ground and then scribe seats still free to
+//    general candidates who got no general seat, so nobody stays unplaced while a usable seat is free.
 // 2. Inside each pass, rounds by preference: every candidate tries the first district, then those
 //    still without a seat try the second, then the third, then every district in code order
 //    ("outside preferences"). Inside a round: application time, then candidate id.
@@ -155,12 +156,20 @@ const PASSES: { pick: (a: ApplicantIn) => boolean; spec: PassSpec }[] = [
   { pick: (a) => !a.needScribe && !a.needGround, spec: { types: ["general"], reason: "no_general_seat" } },
 ];
 
+const FINAL_SPEC: PassSpec = { types: ["ground", "scribe"], reason: "no_general_seat" };
+
 /** Deterministic allocation: same input and seed give the same result, whatever the input order. */
 export function allocate(input: AllocationInput, seed: number): AllocationResult {
   const { lanes, districts } = buildLanes(input);
   const sorted = [...input.applicants].sort(byFairness);
   const out = { assignments: [] as AssignmentOut[], unplaced: [] as UnplacedOut[] };
   for (const pass of PASSES) runPass(lanes, districts, seed, sorted.filter(pass.pick), pass.spec, out);
+  // Final round: only after every accessibility need is met (all passes are done), same order rules.
+  const leftoverIds = new Set(out.unplaced.filter((u) => u.reason === "no_general_seat").map((u) => u.candidateId));
+  if (leftoverIds.size > 0) {
+    out.unplaced = out.unplaced.filter((u) => !leftoverIds.has(u.candidateId));
+    runPass(lanes, districts, seed, sorted.filter((a) => leftoverIds.has(a.candidateId)), FINAL_SPEC, out);
+  }
   out.assignments.sort((a, b) => compareText(a.candidateId, b.candidateId));
   out.unplaced.sort((a, b) => compareText(a.candidateId, b.candidateId));
   return out;
