@@ -3,7 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { clock, enqueue, logger, type Tx } from "@ph/platform";
 import { one } from "../db/client.js";
 import { latestKeys } from "../db/keys.js";
-import { lockGlobal, realTs } from "../db/locks.js";
+import { lockGlobal, lockShift, realTs } from "../db/locks.js";
 import { gapFill } from "../db/scores.js";
 import { STEP_PRIORITY, completenessBlockers, keyVersionsText, type KeyVersions } from "../usecases/pipeline.js";
 
@@ -97,6 +97,10 @@ export async function runNormalise(db: NodePgDatabase, runId: string): Promise<v
   await db.transaction(async (tx) => {
     const run = await lockStep(tx, runId, "normalise");
     if (!run || (run.status !== "pending" && run.status !== "waiting")) return;
+    // INV5 (audit F4): no sheet.read may change a score or a response of these shifts while the parameters and the
+    // marks are computed. sheet.read holds the shift lock shared, so this exclusive lock waits for the ones in
+    // flight and holds the next ones back until commit. Always in shift order, so two steps cannot deadlock.
+    for (const shiftId of Object.keys(run.keyVersions).sort()) await lockShift(tx, shiftId, "exclusive");
     const stale = await staleReason(tx, run.keyVersions);
     if (stale) return failRun(tx, runId, "normalise", `keys changed since this run started: ${stale}`);
     const heads = (await latestKeys(tx)).filter((h) => run.keyVersions[h.shiftId] === h.version);
