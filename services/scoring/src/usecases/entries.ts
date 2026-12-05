@@ -41,6 +41,8 @@ export interface BuildPlan {
   kind: RevisionKind;
   keyVersions: KeyVersions;
   normalisationVersion: number | null;
+  /** the approved revision the entries are diffed against (null when nothing is approved yet) */
+  baseRevision: number | null;
 }
 
 const common = sql`r.image_sha256 as "imageSha256", r.answers, s.key_version as "keyVersion", s.raw::text as raw,
@@ -129,12 +131,13 @@ const toMarks = (r: { sheetId: string; keyVersion: number; raw: string; normalis
 
 /**
  * Every entry of the revision with its rank (final only), its change flag and, when it changed, the explanation
- * against revision N-1: the per-question difference under the two key versions and the normalisation parameters.
+ * against the last approved revision (what the public already saw): the per-question difference under the two key
+ * versions and the normalisation parameters. A candidate who was not in that revision gets an explanation too.
  */
 export async function computeEntries(db: NodePgDatabase, plan: BuildPlan): Promise<SnapshotEntry[]> {
   const source = await sourceRows(db, plan);
   const ranks = ranksFor(plan, source);
-  const previousNo = plan.revisionNo > 1 ? plan.revisionNo - 1 : null;
+  const previousNo = plan.baseRevision;
   const previous = previousNo === null ? new Map<string, PreviousRow>() : await previousRows(db, previousNo);
   const look = makeLookups(db);
   const out: SnapshotEntry[] = [];

@@ -263,16 +263,18 @@ export const resultRevisions = pgTable(
     meritHash: text("merit_hash"),
     gateEvidence: jsonb("gate_evidence"),
     supersedes: integer("supersedes"),
+    // The approved revision this one was diffed against when it was built (null for the first revision).
+    baseRevision: integer("base_revision"),
     pipelineRunId: uuid("pipeline_run_id").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("uq_result_revisions_pipeline_run").on(t.pipelineRunId),
     check("ck_result_revisions_kind", sql`${t.kind} in ('provisional', 'final', 'correction')`),
-    check("ck_result_revisions_status", sql`${t.status} in ('building', 'draft', 'approved')`),
+    check("ck_result_revisions_status", sql`${t.status} in ('building', 'draft', 'approved', 'failed')`),
     // INV7: a revision always says why it exists.
     check("ck_result_revisions_reason", sql`length(trim(${t.reason})) > 0`),
-    check("ck_result_revisions_snapshot", sql`${t.status} = 'building' or ${t.snapshotSha256} is not null`),
+    check("ck_result_revisions_snapshot", sql`${t.status} in ('building', 'failed') or ${t.snapshotSha256} is not null`),
     check("ck_result_revisions_publish_at", sql`${t.status} <> 'approved' or ${t.publishAt} is not null`),
     // INV5: a final or correction revision always names its normalisation version.
     check("ck_result_revisions_normalisation", sql`${t.kind} = 'provisional' or ${t.normalisationVersion} is not null`),

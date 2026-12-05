@@ -11,10 +11,9 @@ import { putProvisionalKey, reviseKey } from "../usecases/keys.js";
 import { listPipeline, retryPipeline } from "../usecases/pipeline-admin.js";
 import { approveRevision, getRevision, listRevisions, requestRevision } from "../usecases/revisions.js";
 
-// Audit D1: `baseVersion` protects a key revision from a double submit. Optional, so callers written against the
-// frozen request shape keep working; `marking` lets a revision change the marking scheme (data, never code).
+// `baseVersion` (audit D1, now in the contract) protects a key revision from a double submit; `marking` lets a
+// revision change the marking scheme (data, never code).
 const KeyRevisionBodySchema = scoringApi.KeyRevisionRequestSchema.extend({
-  baseVersion: z.number().int().positive().optional(),
   marking: MarkingSchemeSchema.optional(),
 });
 const PositiveIntSchema = z.coerce.number().int().positive();
