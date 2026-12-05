@@ -9,7 +9,7 @@ import { loadRunnerConfig } from "./config.js";
 import { createRunnerEnv } from "./env.js";
 import type { RunnerEnv } from "./env.js";
 import { createLog, out } from "./log.js";
-import { buildReport, writeReport } from "./report.js";
+import { buildInvariantsReport, buildReport, writeReport } from "./report.js";
 import { checkCurrentState, missingOutcome, runScenario } from "./scenario.js";
 import type { Scale, ScenarioOutcome } from "./scenario.js";
 import { findScenario, resolveSelector, SelectorError } from "./scenarios/index.js";
@@ -59,7 +59,7 @@ async function scenarioCommand(env: RunnerEnv, selector: string, seed: number, s
 async function invariantsCommand(env: RunnerEnv, verbose: boolean, json: boolean): Promise<number> {
   const results = await checkCurrentState(env);
   out(formatInvariantTable(results, verbose));
-  if (json) writeReport({ selector: "invariants", seed: 0, scale: "small", passed: 0, total: 0, invariantTotals: { hold: 0, fail: 0, na: 0 }, scenarios: [] });
+  if (json) writeReport(buildInvariantsReport(results));
   return results.some((r) => r.status === "FAIL") ? 1 : 0;
 }
 

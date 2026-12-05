@@ -25,6 +25,10 @@ export function buildReport(outcomes: ScenarioOutcome[], selector: string, seed:
   };
 }
 
-export function writeReport(report: RunnerReport, file = "runner-report.json"): void {
+export function buildInvariantsReport(results: InvariantResult[]): { command: "invariants"; invariantTotals: RunnerReport["invariantTotals"]; invariants: InvariantResult[] } {
+  return { command: "invariants", invariantTotals: countStatuses(results), invariants: results };
+}
+
+export function writeReport(report: unknown, file = "runner-report.json"): void {
   writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`, "utf8");
 }

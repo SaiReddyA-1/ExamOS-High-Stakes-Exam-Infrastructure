@@ -33,7 +33,7 @@ export function formatRow(o: ScenarioOutcome): string {
   const faults = o.faults.length > 0 ? o.faults.join(", ") : o.result === "MISSING" ? "" : "none";
   const inv = o.result === "MISSING" ? "not run" : countsText(countStatuses(o.invariants));
   const time = o.result === "MISSING" ? "" : formatSeconds(o.durationMs);
-  const row = ` ${String(o.id).padEnd(W.id)}${fit(o.title, W.title)}${fit(faults, W.faults)}${inv.padEnd(W.invariants)}${o.result.padEnd(W.result)}${time.padStart(W.time)}`;
+  const row = ` ${String(o.id).padEnd(W.id)}${fit(o.title, W.title)}${fit(faults, W.faults)}${inv.padEnd(W.invariants)}${o.result.padEnd(W.result)}${time.padStart(W.time)}`.trimEnd();
   if (o.result === "PASS") return row;
   return [row, ...o.reasons.map((r) => `      why: ${r}`)].join("\n");
 }
