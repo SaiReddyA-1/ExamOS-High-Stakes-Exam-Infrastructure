@@ -73,7 +73,9 @@ describe("infrastructure failures", () => {
     expect(outcomes).toEqual([...Array<string>(INFRA_FAILURES).fill("infra-retry"), "applied"]);
     // Every try was attempt 1: the header never moved.
     expect(linesFor(id).every((l) => l.attempt === 1)).toBe(true);
-    expect(String(linesFor(id)[0]?.reason)).toMatch(/ECONNREFUSED|connect/i);
+    // The driver error, not Drizzle's message (which would carry the query parameters).
+    expect(String(linesFor(id)[0]?.reason)).toMatch(/^database query failed: .*(ECONNREFUSED|connect)/i);
+    expect(String(linesFor(id)[0]?.reason)).not.toContain("params");
     expect(await countRows(deps.pool, "select count(*) as n from b1_effects where event_id = $1", [id])).toBe(1);
     expect((await admin.queue(DLQ))?.messageCount).toBe(0);
   }, 90_000);

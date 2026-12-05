@@ -88,7 +88,8 @@ describe("job payload validation", () => {
   it("refuses an invalid payload at the producer", async () => {
     await expect(deps.db.transaction(async (tx) => enqueue(tx, QUEUE, { deliveryId: "" }))).rejects.toBeInstanceOf(PermanentError);
     await expect(deps.db.transaction(async (tx) => enqueue(tx, "scoring.jobs", { kind: "normalise" }))).rejects.toThrow(/invalid payload for job scoring.jobs/);
-    const rows = await deps.pool.query("select count(*)::int as n from outbox");
+    // (The dead letters above wrote ops.alert event rows; no job row may exist.)
+    const rows = await deps.pool.query("select count(*)::int as n from outbox where kind = 'job'");
     expect(rows.rows[0]).toEqual({ n: 0 });
   });
 });

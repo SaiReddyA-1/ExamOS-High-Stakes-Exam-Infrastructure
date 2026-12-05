@@ -90,6 +90,8 @@ describe("a failure in the failure path", () => {
     expect(dead.filter((m) => m.properties.messageId === id)).toHaveLength(1);
     // The redeliveries were counted, so the handler never ran more than the 5 attempts a message has.
     expect(calls.get(id) ?? 0).toBeLessThanOrEqual(5);
-    expect(lines().at(-1)?.outcome).toBe("dead-letter");
+    // The line is written after the alert row and the ack, so it can trail the dead-letter copy a little.
+    await waitFor("dead-letter line", async () => lines().some((l) => l.outcome === "dead-letter"), 10_000);
+    expect(lines().filter((l) => l.outcome === "dead-letter")).toHaveLength(1);
   }, 90_000);
 });

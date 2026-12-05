@@ -18,6 +18,7 @@ import {
 import { createManagedChannel, onBusClose } from "./bus/connection.js";
 import type { BusDeps } from "./bus/deps.js";
 import { isInfrastructureError } from "./bus/infra-errors.js";
+import { acquireHandlerSlot } from "./bus/isolation.js";
 import { runCountingInbox } from "./bus/message-context.js";
 import { parseMessage, type JobContract, type Parsed } from "./bus/parse.js";
 import { assertDeclaredTopology, assertEventsQueue } from "./bus/topology.js";
@@ -49,8 +50,19 @@ interface Report {
   reason?: string;
 }
 
-function reasonOf(err: unknown): string {
-  return (err instanceof Error ? err.message : String(err)).slice(0, MAX_ERROR_HEADER);
+/**
+ * The reason that goes into the log line and the x-error header. Drizzle's query errors put the query
+ * parameters (names, phones, dates of birth) in their message, so for those only the underlying driver
+ * error is kept; any "params:" tail is cut in every case.
+ */
+export function reasonOf(err: unknown): string {
+  let message = err instanceof Error ? err.message : String(err);
+  const cause: unknown = err instanceof Error ? err.cause : undefined;
+  if (message.startsWith("Failed query:")) {
+    message = `database query failed: ${cause instanceof Error ? cause.message : "no driver error"}`;
+  }
+  const params = message.indexOf("\nparams:");
+  return (params >= 0 ? message.slice(0, params) : message).slice(0, MAX_ERROR_HEADER);
 }
 
 function intHeader(msg: ConsumeMessage, name: string): number {
@@ -76,7 +88,9 @@ function pauseMs(deps: BusDeps): number {
 
 /** Publishes a copy on the consumer's own confirm channel and waits for the confirm. */
 function publishOn(channel: ConfirmChannel, exchange: string, routingKey: string, msg: ConsumeMessage, headers: Record<string, unknown>): Promise<void> {
-  const kept = Object.fromEntries(Object.entries(msg.properties.headers ?? {}).filter(([key]) => !key.startsWith("x-death") && !key.startsWith("x-first-death") && !key.startsWith("x-last-death")));
+  // x-suspect marks only the copy countRedelivery makes; every other copy starts unsuspected.
+  const dropped = (key: string): boolean => key === "x-suspect" || key.startsWith("x-death") || key.startsWith("x-first-death") || key.startsWith("x-last-death");
+  const kept = Object.fromEntries(Object.entries(msg.properties.headers ?? {}).filter(([key]) => !dropped(key)));
   const options: Options.Publish = {
     persistent: true,
     contentType: msg.properties.contentType ?? "application/json",
@@ -162,7 +176,9 @@ async function onFailure(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMes
  * The broker redelivered a message a handler was running on: its process died (a poison message that
  * kills the process, an OOM, a crash point) or its channel closed. The headers of this delivery cannot be
  * changed, so a copy with x-attempts + 1 goes back on the queue and this delivery is acked; after the last
- * attempt it goes to the dead-letter queue instead (audit C5).
+ * attempt it goes to the dead-letter queue instead (audit C5). The copy is marked x-suspect and runs
+ * alone in its process (bus/isolation.ts), so a neighbour that merely ran beside a poison message is
+ * counted once and then succeeds, while the poison message keeps being counted until it is dead-lettered.
  */
 async function countRedelivery(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMessage, spec: ConsumerSpec, env: Envelope, report: Report): Promise<void> {
   const attempt = attemptsSoFar(msg) + 1;
@@ -172,7 +188,7 @@ async function countRedelivery(deps: BusDeps, channel: ConfirmChannel, msg: Cons
     return;
   }
   Object.assign(report, { outcome: "redelivered", attempt });
-  await publishOn(channel, "", spec.queue, msg, { "x-attempts": attempt });
+  await publishOn(channel, "", spec.queue, msg, { "x-attempts": attempt, "x-suspect": 1 });
   safeAck(deps, channel, msg);
 }
 
@@ -196,17 +212,28 @@ async function settle(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMessag
   const { env } = parsed;
   const mark = markOf(spec, env);
   if (await crashedBefore(deps, msg, mark)) {
-    await countRedelivery(deps, channel, msg, spec, env, report);
+    // Clear the mark before the copy exists: the copy has the same id and sets the mark itself when it starts.
     await deps.inflight?.finish(mark);
+    await countRedelivery(deps, channel, msg, spec, env, report);
     return;
   }
+  const release = await acquireHandlerSlot(intHeader(msg, "x-suspect") > 0);
+  try {
+    await runHandler(deps, channel, msg, spec, env, handler, report, mark);
+  } finally {
+    release();
+  }
+}
+
+/** Mark, run, settle (ack, retry or dead-letter), clear the mark. Runs inside a handler slot. */
+async function runHandler(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMessage, spec: ConsumerSpec, env: Envelope, handler: Handler, report: Report, mark: string): Promise<void> {
   await deps.inflight?.start(mark);
   let counts: { applied: number; duplicate: number };
   try {
     counts = await runCountingInbox(() => handler(env));
   } catch (err) {
-    await onFailure(deps, channel, msg, spec, env, err, report);
     await deps.inflight?.finish(mark);
+    await onFailure(deps, channel, msg, spec, env, err, report);
     return;
   }
   await deps.crashPoint?.("consume.after-handler");
@@ -218,10 +245,11 @@ async function settle(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMessag
 /**
  * The failure path itself failed (a publish to the wait tier or the dead-letter queue was refused while the
  * channel stayed open): nack with requeue after a pause, so the message is neither lost nor left unacked
- * holding a prefetch slot. Its in-flight mark stays set, so the redelivery counts as an attempt.
+ * holding a prefetch slot. Its in-flight mark is set again first, so the redelivery counts as an attempt.
  */
-async function requeueAfterFailure(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMessage, report: Report, err: unknown): Promise<void> {
+async function requeueAfterFailure(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMessage, report: Report, err: unknown, mark: string | null): Promise<void> {
   Object.assign(report, { outcome: "requeued", reason: reasonOf(err) });
+  if (mark !== null) await deps.inflight?.start(mark);
   await sleep(pauseMs(deps));
   try {
     channel.nack(msg, false, true);
@@ -262,7 +290,7 @@ async function onDelivery(deps: BusDeps, channel: ConfirmChannel, msg: ConsumeMe
     try {
       await settle(deps, channel, msg, spec, parsed, handler, report);
     } catch (err) {
-      await requeueAfterFailure(deps, channel, msg, report, err);
+      await requeueAfterFailure(deps, channel, msg, report, err, parsed.ok ? markOf(spec, parsed.env) : null);
     }
     logDelivery(deps, spec, parsed, report, Math.round(deps.realNow() - started));
   });

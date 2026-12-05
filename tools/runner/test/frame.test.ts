@@ -102,6 +102,16 @@ describe("frame helpers", () => {
     expect(() => parseQueues("garbage")).toThrow();
   });
 
+  it("ignores a queue with no consumer, since nothing can drain it", () => {
+    const q = parseQueues({ queues: [
+      { name: "lookup.events", exists: true, ready: 40, unacked: 0, consumers: 0 },
+      { name: "scoring.jobs", exists: true, ready: 2, unacked: 0, consumers: 1 },
+      { name: "notifications.events", exists: false, ready: 0, unacked: 0, consumers: 0 },
+    ] });
+    expect(busyQueues(q).map((x) => x.name)).toEqual(["scoring.jobs"]);
+    expect(busyQueues(parseMgmtWaitQueues([{ name: "ph.wait.5s", messages_ready: 3 }])).map((x) => x.name)).toEqual(["ph.wait.5s"]);
+  });
+
   it("counts unpublished outbox rows as a busy pseudo queue, and an empty outbox as quiet", () => {
     const row = (name: string) => ({ name, exists: true, ready: 0, unacked: 0, consumers: 1 });
     const waiting = parseQueues({ queues: [row("scoring.jobs")], outbox: { unpublished: 3, oldestAgeMs: 1200 } }, "scoring");

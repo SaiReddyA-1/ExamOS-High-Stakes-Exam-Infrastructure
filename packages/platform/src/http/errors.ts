@@ -53,12 +53,18 @@ function describe(err: unknown): Described {
   return { status: 500, code: "INTERNAL", message: "internal error", extra: {} };
 }
 
+/** The stack for the log, without the "params:" line Drizzle adds to a failed query (it carries the values). */
+export function stackWithoutParams(err: unknown): string {
+  if (!(err instanceof Error)) return "non-error thrown";
+  return (err.stack ?? err.message).split("\n").filter((line) => !line.startsWith("params:")).join("\n");
+}
+
 /** Last middleware: every error becomes { error: { code, message, traceId } }. Unknown errors give 500 INTERNAL. */
 export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
   const d = describe(err);
   const traceId = currentTraceId();
   if (d.status >= 500) {
-    logger.error({ path: req.path, method: req.method, err: err instanceof Error ? err.stack : "non-error thrown" }, "request failed");
+    logger.error({ path: req.path, method: req.method, err: stackWithoutParams(err) }, "request failed");
   } else {
     logger.warn({ path: req.path, method: req.method, status: d.status, code: d.code }, "request rejected");
   }

@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeBus } from "../../src/bus/connection.js";
 import type { BusDeps } from "../../src/bus/deps.js";
-import { emit } from "../../src/outbox.js";
+import { configureOutbox, emit } from "../../src/outbox.js";
 import { startRelay } from "../../src/relay.js";
 import {
   closeInflightRedis, countRows, createTestDeps, dropSchema, newId, openAdmin, resetSchema, spawnChild, stopChild, waitFor,
@@ -28,6 +28,7 @@ beforeAll(async () => {
   await admin.remove(QUEUE);
   await admin.remove(DLQ);
   deps = createTestDeps({ schema: SCHEMA, serviceName: SERVICE });
+  configureOutbox(deps);
 });
 
 afterAll(async () => {
