@@ -34,6 +34,8 @@ const schema = z.object({
   QUIESCE_TIMEOUT_MS: z.coerce.number().int().positive().default(180000),
   // RabbitMQ management statistics refresh about every 5 s, so "empty" must hold that long.
   // Queues allowed to hold messages with no consumer (comma separated), for services not running in a stack.
+  // Degraded mode only (PLAN B.4 rule 2): let S10 build the final draft by hand when the pipeline did not.
+  RUNNER_ALLOW_MANUAL_FINAL: z.string().default("").transform((v) => v === "1" || v === "true"),
   QUIESCE_IDLE_QUEUES: z.string().default(""),
   QUIESCE_STABLE_MS: z.coerce.number().int().nonnegative().default(5500),
   // Centres post attendance with an X-Api-Key (seeded in compose); demo value by default.
@@ -56,6 +58,7 @@ export interface RunnerConfig {
   quiesceTimeoutMs: number;
   quiesceStableMs: number;
   quiesceIdleQueues: string[];
+  allowManualFinalDraft: boolean;
   centreApiKey: string;
   staffUsers: string | undefined;
 }
@@ -76,6 +79,7 @@ export function loadRunnerConfig(env: Record<string, string | undefined> = proce
     httpTimeoutMs: e.RUNNER_HTTP_TIMEOUT_MS,
     quiesceTimeoutMs: e.QUIESCE_TIMEOUT_MS,
     quiesceStableMs: e.QUIESCE_STABLE_MS,
+    allowManualFinalDraft: e.RUNNER_ALLOW_MANUAL_FINAL,
     quiesceIdleQueues: e.QUIESCE_IDLE_QUEUES.split(",").map((s) => s.trim()).filter((s) => s.length > 0),
     centreApiKey: e.CENTRE_API_KEY,
     staffUsers: e.STAFF_USERS,

@@ -3,7 +3,9 @@
 // no image twice, one sheet per candidate, and scoring scored each sheet once. Attendance is
 // posted for everyone, because a sheet reaches scoring only for a candidate marked present.
 import type { ShiftId } from "@ph/testkit";
+import type { HubLedgerEntry } from "../invariants/ledgers.js";
 import type { Ctx, Scenario } from "../scenario.js";
+import { hubLedger } from "../invariants/ledgers.js";
 import { finish } from "./lib/finish.js";
 import { findBatch, hubUpload, postAttendance, publishProvisionalKeys, registerApplicants, waitBatchComplete, waitConfirmed, waitHubIdle } from "./lib/flows.js";
 import type { UploadSpec } from "./lib/flows.js";
@@ -12,6 +14,21 @@ const PER_BATCH: Record<string, number> = { small: 400, medium: 2000, full: 10_0
 // RATING H4c fallback: if concurrent duplicate batches are not supported yet, set this to
 // false and the duplicate batch is sent twice one after the other.
 const CONCURRENT_DUPLICATE = true;
+
+// Sends of each sheet of a batch in the hub's ledger. `overlapping` is a rough signal (two sends of a sheet
+// within half the batch's send span) shown in the evidence, not asserted.
+export function sendsPerSheet(ledger: readonly HubLedgerEntry[], batchRef: string): { sheets: number; minSends: number; overlapping: boolean } {
+  const sent = ledger.filter((e) => e.batchRef === batchRef && e.outcome === "sent");
+  const per = new Map<string, number[]>();
+  for (const e of sent) per.set(e.sheetRef, [...(per.get(e.sheetRef) ?? []), Date.parse(e.at)]);
+  const counts = [...per.values()].map((t) => t.length);
+  const allTimes = sent.map((e) => Date.parse(e.at));
+  const span = allTimes.length > 0 ? Math.max(...allTimes) - Math.min(...allTimes) : 0;
+  // The first two copies were sent at once when their sends interleave: both start before the first copy finished.
+  const firstTwo = [...per.values()].map((t) => [...t].sort((a, c) => a - c)).filter((t) => t.length >= 2);
+  const overlapping = firstTwo.length > 0 && firstTwo.some((t) => (t[1] as number) - (t[0] as number) <= Math.max(span, 1) * 0.5);
+  return { sheets: per.size, minSends: counts.length > 0 ? Math.min(...counts) : 0, overlapping };
+}
 
 export async function attendAll(ctx: Ctx, centreId: string, ids: readonly string[], shiftId: ShiftId): Promise<void> {
   const now = (await ctx.clock.now()).now;
@@ -65,10 +82,15 @@ export const s07: Scenario = {
     for (const [spec, shiftId] of [[a, "S1"], [b, "S2"]] as const) for (const candidateId of spec.candidateIds) ctx.world.mustScore.push({ candidateId, shiftId });
     await ctx.quiesce();
 
+    // The fault is what the hub's own ledger shows, not what this script asked for.
+    const sends = sendsPerSheet(await hubLedger(ctx.sims.hub), b.batchRef);
+    expect(sends.sheets === n, `the hub ledger shows ${sends.sheets} sheets of ${b.batchRef}, expected ${n}`);
+    expect(sends.minSends >= 3, `hub B's batch was sent fewer than 3 times (the fewest sends of any sheet: ${sends.minSends}): the duplicate upload fault did not happen`);
+
     const evidence = await finish(ctx, {
-      sheetsSent: 2 * n, storedAtBreak: broken?.stored ?? -1, duplicateUploadsOfB: 3,
-      concurrentDuplicate: CONCURRENT_DUPLICATE ? "yes" : "no (sequential fallback)",
+      sheetsSent: 2 * n, storedAtBreak: broken?.stored ?? -1, duplicateUploadsOfB: sends.minSends,
+      concurrentDuplicate: CONCURRENT_DUPLICATE ? "asked" : "no (sequential fallback)", overlappingSendsInLedger: sends.overlapping ? "yes" : "no",
     });
-    return { faults: [`break at ${breakAfter * 100}% of ${n} then resume`, "same batch 3 times (2 at once)"], evidence };
+    return { faults: [`break at ${breakAfter * 100}% of ${n} then resume`, `same batch ${sends.minSends} times (hub ledger)`], evidence };
   },
 };

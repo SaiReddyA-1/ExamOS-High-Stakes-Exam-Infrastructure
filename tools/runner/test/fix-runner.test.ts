@@ -14,6 +14,11 @@ import { decide } from "../src/invariants/types.js";
 import type { SnapshotEntry } from "@ph/contracts";
 import { evaluateFinalRevision, evaluateNormalised, evaluateRanks } from "../src/invariants/inv05.js";
 import type { KeyRecord } from "../src/world.js";
+import { evaluatePayers } from "../src/invariants/inv01.js";
+import { evaluateHashes } from "../src/invariants/inv03.js";
+import { evaluateSnapshotHashes } from "../src/invariants/inv07.js";
+import type { GatewayLedgerEntry, HubLedgerEntry } from "../src/invariants/ledgers.js";
+import { sendsPerSheet } from "../src/scenarios/s07.js";
 import { evaluatePlacement } from "../src/scenarios/s02.js";
 import type { AssignmentItem } from "../src/contract-shapes.js";
 import { evaluatePdfSizes } from "../src/invariants/inv08.js";
@@ -179,5 +184,41 @@ describe("G8 and C4: nobody unplaced while a usable seat is free", () => {
   it("an unplaced candidate with a scribe need fails", () => {
     const r = evaluatePlacement([person(1, { groundFloor: false, scribe: true })], [], [un(1)], { c1: { S1: { general: 0, ground: 0, scribe: 0 } } });
     expect(r.problems.join()).toContain("accessibility need are unplaced");
+  });
+});
+
+describe("G7, G9 to G12", () => {
+  const at = "2026-12-06T00:00:00.000Z";
+  const chargeE = (orderRef: string, attemptRef: string): GatewayLedgerEntry =>
+    ({ seq: 1, kind: "charge", attemptRef, orderRef, gatewayTxnId: `t-${attemptRef}`, refundOf: null, amountPaise: 50000, status: "succeeded", refundRef: null, at });
+
+  it("G9: one applicant charged on two orders, or a charge on an unknown order, is a violation", () => {
+    const payers = [{ candidateId: "C1", orderId: "o1", expectPaid: true, declinedFirst: false }];
+    expect(evaluatePayers(payers, [chargeE("o1", "a1")]).violations).toBe(0);
+    expect(evaluatePayers(payers, [chargeE("o1", "a1"), chargeE("o2", "a2")]).violations).toBe(1);
+    const two = [...payers, { candidateId: "C1", orderId: "o2", expectPaid: true, declinedFirst: false }];
+    expect(evaluatePayers(two, [chargeE("o1", "a1"), chargeE("o2", "a2")]).violations).toBe(1);
+  });
+
+  it("G11: runs in one input epoch are compared even when the service reports different input hashes", () => {
+    const run = (runId: string, exportHash: string, inputHash: string) => ({ runId, kind: "full" as const, storedHash: exportHash, exportHash, inputHash, inputEpoch: 1 });
+    const r = evaluateHashes([run("r1", "h1", "in-a"), run("r2", "h1", "in-b")], "h1");
+    expect(r.violations).toBe(1);
+    expect(JSON.stringify(r.sample)).toContain("different input hashes");
+    expect(evaluateHashes([run("r1", "h1", "in-a"), run("r2", "h2", "in-b")], "h2").violations).toBeGreaterThan(0);
+    expect(evaluateHashes([run("r1", "h1", "in-a"), run("r2", "h1", "in-a")], "h1").violations).toBe(0);
+  });
+
+  it("G10: a rewritten approved snapshot is detected", () => {
+    expect(evaluateSnapshotHashes({ 1: "aa" }, [{ revisionNo: 1, sha256: "aa" }]).violations).toBe(0);
+    expect(evaluateSnapshotHashes({ 1: "aa" }, [{ revisionNo: 1, sha256: "bb" }]).violations).toBe(1);
+    expect(evaluateSnapshotHashes({ 1: "aa" }, []).violations).toBe(1);
+  });
+
+  it("G7: hub sends are counted from the ledger", () => {
+    const line = (seq: number, sheetRef: string, ms: number): HubLedgerEntry => ({ seq, batchRef: "B", sheetRef, sha256: "x", outcome: "sent", size: 1, httpStatus: 201, at: new Date(Date.parse(at) + ms).toISOString() });
+    const once = [line(1, "s1", 0), line(2, "s2", 10)];
+    expect(sendsPerSheet(once, "B")).toMatchObject({ sheets: 2, minSends: 1 });
+    expect(sendsPerSheet([...once, line(3, "s1", 5), line(4, "s2", 15), line(5, "s1", 900), line(6, "s2", 910)], "B")).toMatchObject({ sheets: 2, minSends: 3 });
   });
 });
