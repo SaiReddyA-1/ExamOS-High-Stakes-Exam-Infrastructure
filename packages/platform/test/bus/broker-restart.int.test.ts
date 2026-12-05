@@ -94,13 +94,20 @@ describe.skipIf(!dockerAvailable)("broker restart", () => {
     await admin.close();
     startRelay(d);
 
-    const producing = produce(d);
-    await sleep(1_500);
-    await run("docker", ["restart", CONTAINER]);
-    await brokerReady(120_000);
-    await sleep(1_500);
-    await run("docker", ["restart", CONTAINER]);
-    await brokerReady(120_000);
+    const unpublished = (): Promise<number> => countRows(d.pool, "select count(*) as n from outbox where published_at is null");
+    const backlog: number[] = [];
+    let producerDone = false;
+    const producing = produce(d).then(() => {
+      producerDone = true;
+    });
+    for (let restart = 0; restart < 2; restart += 1) {
+      await sleep(1_500);
+      await run("docker", ["restart", CONTAINER]);
+      // The broker is still booting here, so the relay cannot publish: rows committed meanwhile pile up.
+      backlog.push(await unpublished());
+      expect(producerDone).toBe(false);
+      await brokerReady(120_000);
+    }
     await producing;
 
     await waitFor("every row published and applied", async () => {
@@ -122,6 +129,9 @@ describe.skipIf(!dockerAvailable)("broker restart", () => {
     expect(connects).toBeGreaterThanOrEqual(3);
     expect(disconnects).toBeGreaterThanOrEqual(2);
     expect(outcomes.applied).toBe(TOTAL);
-    process.stdout.write(`broker restart: applied=${outcomes.applied} duplicates=${outcomes.duplicate} connects=${connects} disconnects=${disconnects}\n`);
+    expect(Math.min(...backlog)).toBeGreaterThan(0);
+    process.stdout.write(
+      `broker restart: applied=${outcomes.applied} duplicates=${outcomes.duplicate} connects=${connects} disconnects=${disconnects} unpublished-during-outages=${backlog.join(",")}\n`,
+    );
   }, 420_000);
 });
