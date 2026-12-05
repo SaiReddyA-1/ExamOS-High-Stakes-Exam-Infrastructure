@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub admitcard
+  version: 1.0.0
+  description: Admit card runs, the card export and the public QR check. /health, /ops and /control come from the platform.
+servers:
+  - url: http://localhost:8080/api/admitcard
+security:
+  - bearer: []
+paths:
+  /admin/admit-cards/runs:
+    post:
+      summary: Start a bulk run for every candidate with a seat and no valid card for the current seat and photo versions
+      description: Role controller. 409 RUN_ACTIVE (blockers lists the active runId) while another run is in progress.
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runId, total, statusUrl]
+                properties:
+                  runId: { type: string, format: uuid }
+                  total: { type: integer }
+                  statusUrl: { type: string }
+        "409": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List runs, newest first (at most 100)
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Run" }
+  /admin/admit-cards/runs/{runId}:
+    get:
+      summary: Progress of one run
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/admit-cards/cards:
+    get:
+      summary: Export of every card, sorted by candidateId then version (cursor paged)
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Card" }
+                  nextCursor: { type: string, nullable: true }
+  /public/verify/{token}:
+    get:
+      summary: The QR check (public, the token is the credential)
+      description: Always 200. An unknown or malformed token and a card that is no longer valid both answer valid=false; only a valid card shows candidate details.
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Check result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid: { type: boolean }
+                  status: { type: string, enum: [valid, superseded, withdrawn, unknown] }
+                  cardVersion: { type: integer, nullable: true }
+                  candidateId: { type: string, nullable: true }
+                  maskedName: { type: string, nullable: true }
+                  centreName: { type: string, nullable: true }
+                  shiftId: { type: string, nullable: true }
+                  seatNo: { type: integer, nullable: true }
+                  reason: { type: string, nullable: true }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  traceId: { type: string }
+                  blockers: { type: array, items: { type: object } }
+  schemas:
+    Run:
+      type: object
+      required: [runId, total, done, pending, status]
+      properties:
+        runId: { type: string, format: uuid }
+        total: { type: integer }
+        done: { type: integer }
+        pending: { type: integer }
+        status: { type: string, enum: [running, completed] }
+    Card:
+      type: object
+      properties:
+        cardId: { type: string, format: uuid }
+        candidateId: { type: string }
+        version: { type: integer }
+        status: { type: string, enum: [valid, superseded, withdrawn] }
+        qrToken: { type: string }
+        objectKey: { type: string }
+        assignmentVersion: { type: integer }
+        photoVersion: { type: integer }
