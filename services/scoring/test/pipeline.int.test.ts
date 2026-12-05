@@ -76,6 +76,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await api("POST", "/control/clock", { reset: true });
   await broker.close();
   await pool.end();
 });

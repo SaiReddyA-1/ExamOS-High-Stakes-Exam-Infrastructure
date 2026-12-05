@@ -20,7 +20,8 @@ export function initTestPlatform(): void {
   ready = true;
 }
 
-export const token = (role: Role, sub = "tester"): string => signToken({ sub, role });
+// 60 days: a test file may start while another file's business clock offset is still being picked up.
+export const token = (role: Role, sub = "tester"): string => signToken({ sub, role }, 60 * 24 * 3600);
 
 export async function api<T = unknown>(method: string, path: string, body?: unknown, role: Role | null = "controller", sub?: string): Promise<{ status: number; body: T }> {
   const headers: Record<string, string> = { "content-type": "application/json" };
