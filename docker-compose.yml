@@ -41,6 +41,9 @@ x-node-env: &node-env
   SIM_HUB_URL: http://sim-hub:4104
   SIM_DEPARTMENT_URL: http://sim-department:4105
 
+# Demo staff logins (dev-only passwords). registration seeds them; runner and seed log in with them.
+x-staff-users: &staff-users '[{"username":"controller","password":"dev-only-controller","role":"controller"},{"username":"reviewer","password":"dev-only-reviewer","role":"reviewer"},{"username":"helpdesk","password":"dev-only-helpdesk","role":"helpdesk"},{"username":"dept1","password":"dev-only-dept1","role":"department","departmentId":"D1"},{"username":"dept2","password":"dev-only-dept2","role":"department","departmentId":"D2"}]'
+
 x-node: &node
   image: parikshahub-app:dev
   pull_policy: never
@@ -131,6 +134,11 @@ services:
       SERVICE_NAME: registration
       PORT: "4001"
       DATABASE_URL: postgres://registration:dev-only-registration@postgres:5432/registration
+      STAFF_USERS: *staff-users
+      LOGIN_FAIL_LIMIT: "5"
+      LOGIN_WINDOW_SECONDS: "900"
+      LOGIN_IP_FAIL_LIMIT: "30"
+      LOGIN_SPRAY_ALERT_IDS: "20"
     ports:
       - "4001:4001"
     depends_on: *infra-ready
@@ -145,6 +153,13 @@ services:
       SERVICE_NAME: payments
       PORT: "4002"
       DATABASE_URL: postgres://payments:dev-only-payments@postgres:5432/payments
+      GATEWAY_CALLBACK_SECRET: dev-only-gateway-secret
+      EXAM_FEE_PAISE: "50000"
+      GATEWAY_TIMEOUT_MS: "3000"
+      RECONCILE_INTERVAL_MS: "5000"
+      RECONCILE_BASE_MINUTES: "2"
+      RECONCILE_MAX_MINUTES: "60"
+      NOT_FOUND_MIN_CHECKS: "2"
     ports:
       - "4002:4002"
     depends_on: *infra-ready
@@ -343,6 +358,7 @@ services:
       <<: *node-env
       SERVICE_NAME: sim-gateway
       PORT: "4101"
+      GATEWAY_CALLBACK_SECRET: dev-only-gateway-secret
     ports:
       - "4101:4101"
     healthcheck: *http-health
@@ -430,6 +446,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: runner
+      STAFF_USERS: *staff-users
 
   seed:
     <<: *node
@@ -438,6 +455,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: seed
+      STAFF_USERS: *staff-users
 
   loadtest:
     image: grafana/k6:latest
