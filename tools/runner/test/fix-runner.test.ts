@@ -7,7 +7,10 @@ import { defOf } from "../src/invariants/catalog.js";
 import { evaluateReleasedPerCandidate, evaluateScores } from "../src/invariants/inv04.js";
 import type { ScoreRow, SheetRow } from "../src/invariants/inv04.js";
 import { decide } from "../src/invariants/types.js";
+import { isMissingRoute } from "../src/invariants/inv10.js";
 import { judge } from "../src/scenario.js";
+import { countsText, countStatuses, formatInvariantDetail } from "../src/scoreboard.js";
+import type { InvariantResult } from "../src/contract-shapes.js";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const ev = (source: Evidence["source"], checked: number, expectedRows?: number, violations = 0): Evidence =>
@@ -42,5 +45,34 @@ describe("G1: nothing released or scored is a FAIL", () => {
   it("a missing key at scoring, when the runner published one, is a violation", () => {
     const sheets = [1, 2, 3].map((i) => sheet(i));
     expect(evaluateScores(sheets, [], {}, must, ["S1"]).violations).toBeGreaterThan(0);
+  });
+});
+
+describe("G5: blocked is its own status and fails the scenario", () => {
+  const blocked = decide(defOf("INV2"), { evidence: [ev("public-api", 9), ev("runner-oracle", 9)], blockers: ["allocation export answered 500"] });
+  it("a crashed or blocked check is BLOCKED, not NA", () => {
+    expect(blocked).toMatchObject({ status: "BLOCKED", blockedReason: "allocation export answered 500" });
+  });
+  it("a scenario with a blocked invariant fails even when it is not in mustHold", () => {
+    const j = judge(["INV8"], [{ ...blocked, id: "INV3" }, { id: "INV8", name: "x", status: "PASS", evidence: [] }], null);
+    expect(j.result).toBe("FAIL");
+    expect(j.reasons.join()).toContain("INV3 blocked: allocation export answered 500");
+  });
+  it("not written yet stays NA", () => {
+    expect(decide(defOf("INV6"), { evidence: [], blockers: [], pending: "not written" }).status).toBe("NA");
+  });
+  it("blocked is counted separately and printed", () => {
+    const rs: InvariantResult[] = [blocked, { id: "INV1", name: "n", status: "NA", evidence: [], naReason: "not exercised" }];
+    expect(countsText(countStatuses(rs))).toBe("0 hold, 0 fail, 1 n/a, 1 blocked");
+    expect(formatInvariantDetail(blocked)).toContain("blocked");
+  });
+  it("notes survive on PASS and show in the detail", () => {
+    const r = decide(defOf("INV2"), { evidence: [ev("public-api", 9), ev("runner-oracle", 9)], blockers: [], notes: ["probes used a runner-signed token"] });
+    expect(r.status).toBe("PASS");
+    expect(formatInvariantDetail(r)).toContain("note: probes used a runner-signed token");
+  });
+  it("INV10: a ROUTE_NOT_FOUND 404 is not a correct refusal", () => {
+    expect(isMissingRoute({ status: 404, body: { error: { code: "ROUTE_NOT_FOUND" } } } as never)).toBe(true);
+    expect(isMissingRoute({ status: 404, body: { error: { code: "NOT_FOUND" } } } as never)).toBe(false);
   });
 });

@@ -35,7 +35,7 @@ describe("scoreboard", () => {
   it("never prints 10/10 and counts n/a honestly", () => {
     const text = formatScoreboard([outcome({})], { selector: "1", seed: 42, scale: "small", verbose: false });
     expect(text).not.toMatch(/10\/10/);
-    expect(countStatuses(ten(["INV2"], ["INV3"]))).toEqual({ hold: 1, fail: 1, na: 8 });
+    expect(countStatuses(ten(["INV2"], ["INV3"]))).toEqual({ hold: 1, fail: 1, na: 8, blocked: 0 });
   });
 
   it("explains a failed row and prints the summary with the reproduce command", () => {

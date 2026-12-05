@@ -85,7 +85,7 @@ async function lookupHistory(env: CheckEnv, latest: readonly SnapshotEntry[], ap
       return null;
     }
     const code = (res.body as { error?: { code?: string } } | null)?.error?.code;
-    if (res.status === 404 && code === "ROUTE_NOT_FOUND") { notes.push("lookup history not checked: lookup has no result route yet"); return null; }
+    if (res.status === 404 && code === "ROUTE_NOT_FOUND") { blockers.push("lookup history not checked: the lookup result route answered ROUTE_NOT_FOUND"); return null; }
     const body = lookupApi.LookupResponseSchema.parse(res.body);
     checked++;
     const due = approved.filter((r) => r.publishAt !== null && Date.parse(r.publishAt) <= Date.parse(body.now)).map((r) => r.revisionNo);

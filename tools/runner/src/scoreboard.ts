@@ -12,17 +12,18 @@ export function fit(text: string, width: number): string {
   return t.padEnd(width);
 }
 
-export interface Counts { hold: number; fail: number; na: number }
+export interface Counts { hold: number; fail: number; na: number; blocked: number }
 
 export function countStatuses(results: readonly InvariantResult[]): Counts {
   return {
     hold: results.filter((r) => r.status === "PASS").length,
     fail: results.filter((r) => r.status === "FAIL").length,
     na: results.filter((r) => r.status === "NA").length,
+    blocked: results.filter((r) => r.status === "BLOCKED").length,
   };
 }
 
-export const countsText = (c: Counts) => `${c.hold} hold, ${c.fail} fail, ${c.na} n/a`;
+export const countsText = (c: Counts) => `${c.hold} hold, ${c.fail} fail, ${c.na} n/a${c.blocked > 0 ? `, ${c.blocked} blocked` : ""}`;
 
 export function formatHeader(seed: number, scale: Scale): string {
   return `ParikshaHub scenario runner   seed ${seed}   scale ${scale}   stack: 8 services, 7 worker kinds, 5 simulators\n\n`
@@ -43,9 +44,11 @@ function evidenceLine(e: Evidence): string {
 }
 
 export function formatInvariantDetail(r: InvariantResult): string {
-  const status = r.status === "NA" ? "n/a" : r.status;
-  const head = `      ${r.id.padEnd(6)}${status.padEnd(6)}${r.name}${r.status === "NA" ? `   (${r.naReason ?? "no evidence"})` : ""}`;
+  const status = r.status === "NA" ? "n/a" : r.status === "BLOCKED" ? "blocked" : r.status;
+  const why = r.status === "NA" ? r.naReason ?? "no evidence" : r.status === "BLOCKED" ? r.blockedReason ?? "a check could not run" : r.status === "FAIL" ? r.failReason : undefined;
+  const head = `      ${r.id.padEnd(6)}${status.padEnd(status === "blocked" ? 8 : 6)}${r.name}${why ? `   (${why})` : ""}`;
   const lines = r.evidence.map(evidenceLine);
+  for (const n of r.notes ?? []) lines.push(`            note: ${n}`);
   for (const e of r.evidence) if (e.violations > 0 && e.sample.length > 0) lines.push(`              sample: ${JSON.stringify(e.sample).slice(0, 400)}`);
   return [head, ...lines].join("\n");
 }
@@ -63,7 +66,7 @@ export function formatSummary(outcomes: readonly ScenarioOutcome[], selector: st
   const missing = outcomes.filter((o) => o.result === "MISSING").length;
   const scaleArg = scale === "small" ? "" : ` --scale ${scale}`;
   const missingText = missing > 0 ? ` ${missing} not written yet.` : "";
-  return ` Summary: ${passed} of ${outcomes.length} passed.${missingText} Invariant results: ${countsText(total)} (n/a = not exercised by that scenario). Reproduce: runner scenario ${selector} --seed ${seed}${scaleArg}`;
+  return ` Summary: ${passed} of ${outcomes.length} passed.${missingText} Invariant results: ${countsText(total)} (n/a = not exercised by that scenario${total.blocked > 0 ? ", blocked = a check could not run and fails the scenario" : ""}). Reproduce: runner scenario ${selector} --seed ${seed}${scaleArg}`;
 }
 
 export function formatScoreboard(outcomes: readonly ScenarioOutcome[], opts: { selector: string; seed: number; scale: Scale; verbose: boolean }): string {
@@ -75,8 +78,8 @@ export function formatScoreboard(outcomes: readonly ScenarioOutcome[], opts: { s
 export function formatInvariantTable(results: readonly InvariantResult[], verbose: boolean): string {
   const head = `ParikshaHub invariant check (current state, no scenario: ctx.world is empty)\n\n ${"Invariant".padEnd(11)}${"Status".padEnd(8)}${"Name".padEnd(52)}Evidence or reason`;
   const rows = results.map((r) => {
-    const status = r.status === "NA" ? "n/a" : r.status;
-    const why = r.status === "NA" ? (r.naReason ?? "") : r.evidence.map((e) => `${e.source} ${e.checked}/${e.violations}`).join(", ");
+    const status = r.status === "NA" ? "n/a" : r.status === "BLOCKED" ? "blocked" : r.status;
+    const why = r.status === "NA" ? (r.naReason ?? "") : r.status === "BLOCKED" ? (r.blockedReason ?? "") : r.evidence.map((e) => `${e.source} ${e.checked}/${e.violations}`).join(", ");
     const row = ` ${r.id.padEnd(11)}${status.padEnd(8)}${fit(r.name, 52)}${why}`;
     return verbose ? [row, ...r.evidence.map(evidenceLine)].join("\n") : row;
   });

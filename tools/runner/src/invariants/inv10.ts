@@ -75,6 +75,11 @@ export function judgeProbe(probe: Probe, res: HttpResponse<unknown>, secrets: re
   return null;
 }
 
+// A 404 from the router for a route that does not exist says nothing about access control.
+export function isMissingRoute(res: HttpResponse<unknown>): boolean {
+  return res.status === 404 && (res.body as { error?: { code?: string } } | null)?.error?.code === "ROUTE_NOT_FOUND";
+}
+
 export function extraVerifyFields(body: unknown): string[] {
   if (typeof body !== "object" || body === null) return [];
   return Object.keys(body).filter((k) => !VERIFY_FIELDS.has(k));
@@ -87,6 +92,10 @@ async function runProbes(env: CheckEnv, a: ProbeCandidate, b: ProbeCandidate, bl
   for (const probe of buildProbes(a, b)) {
     try {
       const res = await env.api[probe.service].http.request(probe.method, probe.path, { token: probe.asCandidate ? token : null, body: probe.body });
+      if (isMissingRoute(res) && probe.kind !== "control-route") {
+        blockers.push(`${probe.service} ${probe.method} ${probe.path} answered ROUTE_NOT_FOUND: a missing route is not a refusal, the probe checked nothing`);
+        continue;
+      }
       checked++;
       const problem = judgeProbe(probe, res, secrets);
       if (problem) bad.push(problem);

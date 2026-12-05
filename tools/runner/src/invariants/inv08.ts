@@ -53,7 +53,7 @@ async function evaluateOldTokens(env: CheckEnv, tokens: readonly string[], notes
     try {
       const res = await env.api.lookup.verify(t);
       const code = (res.body as { error?: { code?: string } } | null)?.error?.code;
-      if (res.status === 404 && code === "ROUTE_NOT_FOUND") { notes.push("old QR tokens not checked: lookup has no verify route yet"); return null; }
+      if (res.status === 404 && code === "ROUTE_NOT_FOUND") { blockers.push("old QR tokens not checked: the lookup verify route answered ROUTE_NOT_FOUND"); return null; }
       checked++;
       const body = lookupApi.VerifyResponseSchema.safeParse(res.body);
       if (res.status === 200 && (!body.success || body.data.valid)) bad.push({ token: t.slice(0, 8), problem: "old token still verifies as valid" });
