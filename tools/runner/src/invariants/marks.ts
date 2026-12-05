@@ -8,36 +8,19 @@ import type { KeyItem, Marking, SheetScore } from "@ph/testkit";
 import type { ReadOnlyS3 } from "../s3.js";
 import type { KeyRecord, World } from "../world.js";
 
-// Where scanning keeps a stored image. The contract says "stored at sheets/<sha256>" without
-// fixing bucket and key; the runner tries these layouts and remembers the first that answers.
-export const SHEET_LAYOUTS: readonly { bucket: string; key: (sha: string) => string }[] = [
-  { bucket: "sheets", key: (sha) => sha },
-  { bucket: "sheets", key: (sha) => `sheets/${sha}` },
-  { bucket: "scans", key: (sha) => `sheets/${sha}` },
-  { bucket: "scanning", key: (sha) => `sheets/${sha}` },
-];
+// Where scanning keeps a stored image: bucket `sheets` (the slot prefix is added by the S3
+// client), key `sheets/<sha256>` (integration decision 3; scanning's sheetKey).
+export const SHEET_BUCKET = "sheets";
+export const sheetImageKey = (sha: string): string => `sheets/${sha}`;
+
+const fetchImage = (s3: ReadOnlyS3, sha: string): Promise<Buffer | null> =>
+  s3.get(SHEET_BUCKET, sheetImageKey(sha)).catch(() => null);
 
 export type ImageResult =
   | { kind: "answers"; answers: string; source: "image" | "manual" }
   | { kind: "missing" }
   | { kind: "hash-mismatch"; actual: string }
   | { kind: "no-answers"; reason: string };
-
-const layoutCache = new WeakMap<ReadOnlyS3, number>();
-
-async function fetchImage(s3: ReadOnlyS3, sha: string): Promise<Buffer | null> {
-  const known = layoutCache.get(s3);
-  const order = known === undefined ? SHEET_LAYOUTS.map((_, i) => i) : [known];
-  for (const i of order) {
-    const layout = SHEET_LAYOUTS[i] as (typeof SHEET_LAYOUTS)[number];
-    const bytes = await s3.get(layout.bucket, layout.key(sha)).catch(() => null);
-    if (bytes) {
-      layoutCache.set(s3, i);
-      return bytes;
-    }
-  }
-  return null;
-}
 
 // The image must exist and hash to the sha256 scanning recorded; its answers are what the
 // candidate marked (or, for an unreadable sheet, what the runner keyed as reviewer).
