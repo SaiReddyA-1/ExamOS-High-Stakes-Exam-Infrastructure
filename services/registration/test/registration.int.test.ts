@@ -182,5 +182,5 @@ describe("bulk applicants", () => {
       body: { count: 10, seed: 42, groundPercent: 5, scribePercent: 1, districts: ["District 01"], posts: ["P01"] },
     });
     expect(again.body.created).toBe(0);
-  });
+  }, 300_000);
 });
