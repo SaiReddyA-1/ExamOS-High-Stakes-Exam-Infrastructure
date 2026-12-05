@@ -107,7 +107,8 @@ export async function runNormalise(db: NodePgDatabase, runId: string): Promise<v
     for (const head of heads) await gapFill(tx, head);
     const blockers = await completenessBlockers(tx, run.keyVersions);
     if (blockers.length > 0) {
-      await tx.execute(sql`update pipeline_steps set status = 'waiting', error = ${`waiting for: ${blockers.map((b) => b.detail).join("; ")}`}
+      await tx.execute(sql`update pipeline_steps set status = 'waiting', error = ${`waiting for: ${blockers.map((b) => b.detail).join("; ")}`},
+        waiting_since = coalesce(waiting_since, ${realTs(clock.realNow())})
         where run_id = ${runId} and step = 'normalise'`);
       logger.info({ pipelineRunId: runId, blockers: blockers.length }, "normalise waiting for completeness");
       return;
@@ -115,7 +116,7 @@ export async function runNormalise(db: NodePgDatabase, runId: string): Promise<v
     const reason = `normalisation of ${keyVersionsText(run.keyVersions)}`;
     const version = await storeParameters(tx, run.keyVersions, runId, reason);
     const marks = await storeNormalisedMarks(tx, version, run.keyVersions);
-    await tx.execute(sql`update pipeline_steps set status = 'done', error = null, normalisation_version = ${version}
+    await tx.execute(sql`update pipeline_steps set status = 'done', error = null, waiting_since = null, normalisation_version = ${version}
       where run_id = ${runId} and step = 'normalise'`);
     await tx.execute(sql`update pipeline_steps set status = 'pending', enqueued_at = ${realTs(clock.realNow())}
       where run_id = ${runId} and step = 'build_revision'`);

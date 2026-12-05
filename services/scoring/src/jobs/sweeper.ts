@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { clock, enqueue, logger } from "@ph/platform";
+import { clock, emit, enqueue, logger } from "@ph/platform";
+import { chunkSweepVerdict, waitVerdict } from "../domain/limits.js";
 import { rows } from "../db/client.js";
 import { realTs } from "../db/locks.js";
 import { CHUNK_PRIORITY } from "../usecases/rescore.js";
+import { failRun } from "./normalise.js";
 import { STEP_PRIORITY, completenessBlockers, maybeStartFinalPipeline, type KeyVersions } from "../usecases/pipeline.js";
 
 export interface QueueDepth {
@@ -31,6 +33,10 @@ export function managementDepth(config: { MGMT_BASE_URL: string; MGMT_AUTH: stri
 interface SweepDeps {
   db: NodePgDatabase;
   staleMs: number;
+  /** real time a normalise step may wait for completeness before it fails (audit F5) */
+  stepWaitLimitMs: number;
+  /** how often one lost chunk is re-enqueued before it fails (audit F5) */
+  chunkMaxSweeps: number;
   depth: (queue: string) => Promise<QueueDepth | undefined>;
 }
 
@@ -46,19 +52,32 @@ export async function sweepLostChunks(deps: SweepDeps): Promise<number> {
   const depth = await deps.depth("scoring.jobs");
   const idle = depth !== undefined && depth.ready === 0 && depth.unacked === 0;
   return deps.db.transaction(async (tx) => {
-    const lost = await rows<{ runId: string; chunkNo: number }>(tx, sql`
-      select run_id as "runId", chunk_no as "chunkNo" from rescore_chunks
+    const lost = await rows<{ runId: string; chunkNo: number; sweeps: number }>(tx, sql`
+      select run_id as "runId", chunk_no as "chunkNo", sweeps from rescore_chunks
       where status = 'pending' and enqueued_at < ${stale}
         and ((started_at is not null and started_at < ${stale}) or (${idle}::boolean and started_at is null))
       order by enqueued_at limit 500
       for update skip locked`);
+    let requeued = 0;
     for (const c of lost) {
-      await tx.execute(sql`update rescore_chunks set enqueued_at = ${realTs(now)}, started_at = null
+      if (chunkSweepVerdict(c.sweeps, deps.chunkMaxSweeps) === "give_up") {
+        // A chunk that keeps getting lost or dead-lettered is poison: stop the loop, fail it and its run, say so once.
+        await tx.execute(sql`update rescore_chunks set status = 'failed' where run_id = ${c.runId} and chunk_no = ${c.chunkNo}`);
+        await tx.execute(sql`update rescore_runs set status = 'failed' where run_id = ${c.runId}`);
+        await emit(tx, "ops.alert", 1, c.runId, {
+          code: "RESCORE_CHUNK_STUCK", severity: "critical", message: "a rescore chunk keeps getting lost and was given up",
+          context: { runId: c.runId, chunkNo: c.chunkNo, sweeps: c.sweeps },
+        });
+        logger.error({ runId: c.runId, chunkNo: c.chunkNo, sweeps: c.sweeps }, "rescore chunk given up");
+        continue;
+      }
+      await tx.execute(sql`update rescore_chunks set enqueued_at = ${realTs(now)}, started_at = null, sweeps = sweeps + 1
         where run_id = ${c.runId} and chunk_no = ${c.chunkNo}`);
       await enqueue(tx, "scoring.jobs", { kind: "rescore_chunk", runId: c.runId, chunkNo: c.chunkNo }, { priority: CHUNK_PRIORITY });
+      requeued += 1;
     }
-    if (lost.length > 0) logger.warn({ chunks: lost.length, idle }, "lost rescore chunks re-enqueued");
-    return lost.length;
+    if (lost.length > 0) logger.warn({ chunks: lost.length, requeued, idle }, "lost rescore chunks swept");
+    return requeued;
   });
 }
 
@@ -84,20 +103,41 @@ export async function sweepLostSteps(deps: SweepDeps): Promise<number> {
   });
 }
 
-/** A waiting normalise step goes back on the queue once its shifts look complete (it re-checks everything itself). */
-export async function wakeWaitingSteps(db: NodePgDatabase): Promise<number> {
+/**
+ * A waiting normalise step goes back on the queue once its shifts look complete (it re-checks everything itself).
+ * One that can never complete (more sheets than the closed intake promised) or has waited past the limit fails with
+ * an ops.alert instead of looping for ever; POST /admin/pipeline/:id/retry puts it back (audit F5).
+ */
+export async function wakeWaitingSteps(db: NodePgDatabase, stepWaitLimitMs: number): Promise<number> {
   return db.transaction(async (tx) => {
-    const waiting = await rows<{ runId: string; keyVersions: KeyVersions }>(tx, sql`
-      select s.run_id as "runId", r.key_versions as "keyVersions" from pipeline_steps s join pipeline_runs r on r.id = s.run_id
+    const now = clock.realNow();
+    const waiting = await rows<{ runId: string; keyVersions: KeyVersions; waitedMs: number | null }>(tx, sql`
+      select s.run_id as "runId", r.key_versions as "keyVersions",
+        (extract(epoch from (${realTs(now)} - s.waiting_since)) * 1000)::bigint::float8 as "waitedMs"
+      from pipeline_steps s join pipeline_runs r on r.id = s.run_id
       where s.status = 'waiting' and s.step = 'normalise'
       for update of s skip locked`);
     let woken = 0;
     for (const w of waiting) {
-      if ((await completenessBlockers(tx, w.keyVersions)).length > 0) continue;
-      await tx.execute(sql`update pipeline_steps set status = 'pending', enqueued_at = ${realTs(clock.realNow())}
-        where run_id = ${w.runId} and step = 'normalise'`);
-      await enqueue(tx, "scoring.jobs", { kind: "normalise", pipelineRunId: w.runId }, { priority: STEP_PRIORITY });
-      woken += 1;
+      const blockers = await completenessBlockers(tx, w.keyVersions);
+      const verdict = waitVerdict({
+        complete: blockers.length === 0, overshoot: blockers.some((b) => b.overshoot === true), waitedMs: w.waitedMs ?? 0, limitMs: stepWaitLimitMs,
+      });
+      if (verdict === "keep") continue;
+      if (verdict === "wake") {
+        await tx.execute(sql`update pipeline_steps set status = 'pending', enqueued_at = ${realTs(now)}
+          where run_id = ${w.runId} and step = 'normalise'`);
+        await enqueue(tx, "scoring.jobs", { kind: "normalise", pipelineRunId: w.runId }, { priority: STEP_PRIORITY });
+        woken += 1;
+        continue;
+      }
+      const why = verdict === "overshoot" ? "more sheets arrived than the closed intake promised" : `waited longer than ${Math.round(stepWaitLimitMs / 1000)} s`;
+      const detail = blockers.map((b) => b.detail).join("; ");
+      await failRun(tx, w.runId, "normalise", `gave up waiting (${why}): ${detail}`);
+      await emit(tx, "ops.alert", 1, w.runId, {
+        code: "PIPELINE_STEP_WAITING", severity: "critical", message: "a scoring pipeline step cannot complete: the response set does not match the closed intake",
+        context: { pipelineRunId: w.runId, step: "normalise", reason: verdict, detail },
+      });
     }
     return woken;
   });
@@ -108,7 +148,7 @@ export async function workerTick(deps: SweepDeps): Promise<void> {
   await deps.db.transaction(async (tx) => {
     await maybeStartFinalPipeline(tx);
   });
-  await wakeWaitingSteps(deps.db);
+  await wakeWaitingSteps(deps.db, deps.stepWaitLimitMs);
   await sweepLostChunks(deps);
   await sweepLostSteps(deps);
 }

@@ -51,6 +51,8 @@ x-scoring-env: &scoring-env
   CHUNK_STALE_MS: "120000"
   SCORING_TICK_MS: "3000"
   SCORING_JOBS_PREFETCH: "2"
+  STEP_WAIT_LIMIT_MS: "1800000"
+  CHUNK_MAX_SWEEPS: "5"
 
 x-node: &node
   image: parikshahub-app:dev

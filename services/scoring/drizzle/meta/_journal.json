@@ -15,6 +15,13 @@
       "when": 1796513693670,
       "tag": "0001_revision_base",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796514333937,
+      "tag": "0002_stop_looping",
+      "breakpoints": true
     }
   ]
 }

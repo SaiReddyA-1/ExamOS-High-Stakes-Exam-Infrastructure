@@ -103,6 +103,8 @@ export async function maybeStartFinalPipeline(tx: Db): Promise<string | null> {
 export interface Blocker {
   gate: string;
   detail: string;
+  /** more responses than the closed intake promised: waiting cannot fix it */
+  overshoot?: boolean;
 }
 
 /**
@@ -119,11 +121,16 @@ export async function completenessBlockers(tx: Db, keyVersions: KeyVersions): Pr
       blockers.push({ gate: "intake", detail: `${shift}: intake is not closed` });
       continue;
     }
+    // Counts first: the ids (about 9 lakh at full scale) are loaded and hashed only when the counts already match.
+    const counted = await one<{ n: number }>(tx, sql`select count(*)::int as n from responses where shift_id = ${shift} and status = 'active'`);
+    const have = counted?.n ?? 0;
+    if (have !== intake.scoreable) {
+      blockers.push({ gate: "sheets", detail: `${shift}: ${have} responses, intake closed with ${intake.scoreable}`, overshoot: have > intake.scoreable });
+      continue;
+    }
     const ids = (await rows<{ sheetId: string }>(tx, sql`
       select sheet_id as "sheetId" from responses where shift_id = ${shift} and status = 'active'`)).map((r) => r.sheetId);
-    if (ids.length !== intake.scoreable) {
-      blockers.push({ gate: "sheets", detail: `${shift}: ${ids.length} responses, intake closed with ${intake.scoreable}` });
-    } else if (sheetSetHash(ids) !== intake.sheetSetHash) {
+    if (sheetSetHash(ids) !== intake.sheetSetHash) {
       blockers.push({ gate: "sheets", detail: `${shift}: the response set differs from the closed intake set` });
     }
   }
