@@ -113,6 +113,22 @@ describe("scenario 2 at 20,000", () => {
     expect(r.body).toMatchObject({ match: true, storedHash: first.resultHash, recomputedHash: first.resultHash, activeHash: first.resultHash });
   });
 
+  it("verify is not a match when the input changed or the unplaced table was edited by hand", async () => {
+    type V = { match: boolean; inputUnchanged: boolean; unplacedMatch: boolean };
+    // A late applicant whom the run would leave out: assignments stay identical, the input does not.
+    await pool.query(
+      "insert into applicants (candidate_id, district_prefs, need_ground, need_scribe, applied_at) values ('C9999999', array['D1','D1','D1'], false, false, now())",
+    );
+    const changed = await call<V>("POST", "/admin/allocation/verify");
+    expect(changed.body).toMatchObject({ match: false, inputUnchanged: false });
+    await pool.query("delete from applicants where candidate_id = 'C9999999'");
+    const dropped = (await pool.query("delete from unplaced where candidate_id = (select min(candidate_id) from unplaced) returning candidate_id, run_id, reason")).rows[0];
+    const edited = await call<V>("POST", "/admin/allocation/verify");
+    expect(edited.body).toMatchObject({ match: false, unplacedMatch: false, inputUnchanged: true });
+    await pool.query("insert into unplaced (candidate_id, run_id, reason) values ($1, $2, $3)", [dropped.candidate_id, dropped.run_id, dropped.reason]);
+    expect((await call<V>("POST", "/admin/allocation/verify")).body).toMatchObject({ match: true, inputUnchanged: true, unplacedMatch: true });
+  });
+
   it("self-checks for INV2 and INV3 pass with checked > 0", async () => {
     const r = await call<{ id: string; name: string; ok: boolean; checked: number }[]>("GET", "/ops/invariants");
     expect(r.status).toBe(200);
