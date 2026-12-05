@@ -6,7 +6,9 @@
 import { uuidFrom } from "@ph/testkit";
 import type { CentreInput } from "@ph/testkit";
 import { allocationApi } from "@ph/contracts";
+import type { AssignmentItem, UnplacedItem } from "../contract-shapes.js";
 import { seatMeetsNeeds } from "../invariants/inv03.js";
+import type { World } from "../world.js";
 import type { Ctx, Scenario } from "../scenario.js";
 import { realNow } from "../time.js";
 import { finish } from "./lib/finish.js";
@@ -16,7 +18,9 @@ import type { Registered } from "./lib/flows.js";
 const APPLICANTS: Record<string, number> = { small: 20_000, medium: 50_000 };
 export const S2_DISTRICTS = Array.from({ length: 10 }, (_, i) => `District ${String(i + 1).padStart(2, "0")}`);
 const CENTRES_PER_DISTRICT = 2;
-const GENERAL_FILL = 0.95;     // general seats for 95% of general demand: some must be unplaced
+// General seats for 90% of general demand. Leftover ground and scribe seats go to unplaced general candidates
+// (decision C4, PLAN C13), so the shortfall must be larger than those leftovers for some to stay unplaced.
+const GENERAL_FILL = 0.9;
 
 // Capacity per centre and shift from the demand the runner created itself.
 export function tightCentres(ctx: Ctx, people: readonly Registered[], districts: readonly string[], perDistrict: number): CentreInput[] {
@@ -33,6 +37,39 @@ export function tightCentres(ctx: Ctx, people: readonly Registered[], districts:
     const no = String(d * perDistrict + k + 1).padStart(2, "0");
     return { centreId: uuidFrom(ctx.rng), name: `Centre ${no}, ${district}`, address: `${no} College Road, ${district}`, district, shifts: { S1: { ...cap }, S2: { ...cap }, S3: { ...cap } } };
   }));
+}
+
+// Fairness from outside (PLAN C13, decision C4): nobody is unplaced while a seat they may use is free, and
+// every seat is used when someone is unplaced. Counts come from the exports, not from the run view.
+// A candidate may use a seat of their own type, or a leftover accessible seat (general may take ground or
+// scribe, ground may take scribe), so "free" is counted over the usable types across all centres and shifts.
+export function evaluatePlacement(
+  people: readonly Registered[], assignments: readonly AssignmentItem[], unplaced: readonly UnplacedItem[], capacities: World["capacities"],
+): { problems: string[]; free: Record<"general" | "ground" | "scribe", number>; seated: number } {
+  const free = { general: 0, ground: 0, scribe: 0 };
+  for (const shifts of Object.values(capacities)) for (const cap of Object.values(shifts)) {
+    free.general += cap?.general ?? 0; free.ground += cap?.ground ?? 0; free.scribe += cap?.scribe ?? 0;
+  }
+  for (const a of assignments) free[a.seatType] -= 1;
+  const byId = new Map(people.map((p) => [p.candidateId, p.applicant]));
+  const usable = (id: string): ("general" | "ground" | "scribe")[] => {
+    const n = byId.get(id)?.needs;
+    if (n?.scribe) return ["scribe"];
+    if (n?.groundFloor) return ["ground", "scribe"];
+    return ["general", "ground", "scribe"];
+  };
+  const problems: string[] = [];
+  const seatedIds = new Set(assignments.map((a) => a.candidateId));
+  const stuck = unplaced.filter((u) => usable(u.candidateId).some((t) => free[t] > 0));
+  if (stuck.length > 0) problems.push(`${stuck.length} candidate(s) unplaced while a seat they may use is free (first: ${stuck[0]?.candidateId}, free ${JSON.stringify(free)})`);
+  const withNeeds = unplaced.filter((u) => byId.get(u.candidateId)?.needs.scribe || byId.get(u.candidateId)?.needs.groundFloor);
+  if (withNeeds.length > 0) problems.push(`${withNeeds.length} candidate(s) with an accessibility need are unplaced`);
+  const neither = people.filter((p) => !seatedIds.has(p.candidateId) && !unplaced.some((u) => u.candidateId === p.candidateId));
+  if (neither.length > 0) problems.push(`${neither.length} candidate(s) have neither a seat nor an unplaced row (first: ${neither[0]?.candidateId})`);
+  const total = Object.values(free).reduce((a, b) => a + b, 0) + assignments.length;
+  const expectSeated = Math.min(people.length, total);
+  if (assignments.length !== expectSeated) problems.push(`${assignments.length} seated, expected ${expectSeated} (the smaller of the applicants and the seats)`);
+  return { problems, free, seated: assignments.length };
 }
 
 export const s02: Scenario = {
@@ -65,7 +102,10 @@ export const s02: Scenario = {
     expect.equal(one.run.assigned + one.run.unplaced, n, "assigned plus unplaced equals the applicants");
     expect(one.run.unplaced > 0, "general capacity was tight, so some applicants must be unplaced");
 
-    const seats = new Map((await activeAssignments(ctx)).map((a) => [a.candidateId, a]));
+    const active = await activeAssignments(ctx);
+    const placement = evaluatePlacement(people, active, await ctx.api.allocation.unplaced(), ctx.world.capacities);
+    expect(placement.problems.length === 0, `placement is not fair: ${placement.problems.join("; ")}`);
+    const seats = new Map(active.map((a) => [a.candidateId, a]));
     const withNeeds = people.filter((p) => p.applicant.needs.scribe || p.applicant.needs.groundFloor);
     const unseated = withNeeds.filter((p) => !seats.has(p.candidateId));
     const wrongType = withNeeds.filter((p) => { const s = seats.get(p.candidateId); return s !== undefined && !seatMeetsNeeds(p.applicant.needs, s.seatType); });
@@ -73,7 +113,7 @@ export const s02: Scenario = {
     expect(wrongType.length === 0, `${wrongType.length} applicants with a need got a seat that does not meet it`);
 
     const evidence = await finish(ctx, {
-      applicants: n, assigned: one.run.assigned, unplaced: one.run.unplaced, withNeeds: withNeeds.length,
+      applicants: n, seatedInExport: placement.seated, freeSeatsLeft: placement.free.general + placement.free.ground + placement.free.scribe, assigned: one.run.assigned, unplaced: one.run.unplaced, withNeeds: withNeeds.length,
       firstRunSeconds: (firstRunMs / 1000).toFixed(1), resultHash: one.exportHash.slice(0, 12),
     });
     return { faults: ["none (tight capacity)"], evidence };

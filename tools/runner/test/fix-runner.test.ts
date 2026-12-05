@@ -14,6 +14,8 @@ import { decide } from "../src/invariants/types.js";
 import type { SnapshotEntry } from "@ph/contracts";
 import { evaluateFinalRevision, evaluateNormalised, evaluateRanks } from "../src/invariants/inv05.js";
 import type { KeyRecord } from "../src/world.js";
+import { evaluatePlacement } from "../src/scenarios/s02.js";
+import type { AssignmentItem } from "../src/contract-shapes.js";
 import { evaluatePdfSizes } from "../src/invariants/inv08.js";
 import type { CardRow } from "../src/invariants/inv08.js";
 import { isMissingRoute } from "../src/invariants/inv10.js";
@@ -152,5 +154,30 @@ describe("G3: a final revision must be normalised, ranked and on the latest fina
   });
   it("an entry built on the provisional key fails although it is self consistent", () => {
     expect(evaluateFinalRevision(2, [e("C1", { keyVersion: 1 })], keys).violations).toBe(1);
+  });
+});
+
+describe("G8 and C4: nobody unplaced while a usable seat is free", () => {
+  const person = (i: number, needs = { groundFloor: false, scribe: false }) => ({ candidateId: `C${i}`, applicant: { dob: "2000-01-01", needs, feeCategory: "waived" as const } }) as never;
+  const seat = (i: number, seatType: "general" | "ground" | "scribe"): AssignmentItem => ({ candidateId: `C${i}`, version: 1, centreId: "c1", shiftId: "S1", seatNo: i, seatType, status: "active", runId: "r" });
+  const caps = { c1: { S1: { general: 2, ground: 1, scribe: 1 } } };
+  const un = (i: number) => ({ candidateId: `C${i}`, reason: "no seat", runId: "r" });
+
+  it("an engine that stops early (one unplaced beside empty accessible seats) fails", () => {
+    const people = [person(1), person(2), person(3), person(4)];
+    const r = evaluatePlacement(people, [seat(1, "general"), seat(2, "general"), seat(3, "ground")], [un(4)], caps);
+    expect(r.problems.join()).toContain("unplaced while a seat they may use is free");
+  });
+  it("leftover accessible seats given to general candidates is clean", () => {
+    const people = [person(1), person(2), person(3), person(4), person(5)];
+    const r = evaluatePlacement(people, [seat(1, "general"), seat(2, "general"), seat(3, "ground"), seat(4, "scribe")], [un(5)], caps);
+    expect(r.problems).toEqual([]);
+  });
+  it("a candidate with neither a seat nor an unplaced row fails", () => {
+    expect(evaluatePlacement([person(1), person(2)], [seat(1, "general")], [], caps).problems.join()).toContain("neither a seat nor an unplaced row");
+  });
+  it("an unplaced candidate with a scribe need fails", () => {
+    const r = evaluatePlacement([person(1, { groundFloor: false, scribe: true })], [], [un(1)], { c1: { S1: { general: 0, ground: 0, scribe: 0 } } });
+    expect(r.problems.join()).toContain("accessibility need are unplaced");
   });
 });
