@@ -99,3 +99,13 @@ export async function resetScoring(): Promise<void> {
   if (res.status !== 200) throw new Error(`reset failed: ${res.status}`);
   await api("PUT", "/control/faults", {});
 }
+
+/** Consumers on scoring.jobs right now, from the management API (stats refresh every few seconds). */
+export async function jobConsumers(): Promise<number> {
+  const config = loadConfig();
+  const res = await fetch(`${config.MGMT_BASE_URL}/api/queues/${encodeURIComponent(config.RABBITMQ_VHOST)}/scoring.jobs`, {
+    headers: { authorization: config.MGMT_AUTH },
+  });
+  if (!res.ok) return -1;
+  return ((await res.json()) as { consumers?: number }).consumers ?? 0;
+}

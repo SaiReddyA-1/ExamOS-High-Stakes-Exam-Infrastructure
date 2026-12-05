@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { ShiftId } from "@ph/contracts";
+import { SHIFT_IDS, type ShiftId } from "@ph/contracts";
 import { badRequest, notFound } from "@ph/platform";
 import { one, rows } from "../db/client.js";
 
@@ -65,7 +65,11 @@ export async function normalisationVersion(db: NodePgDatabase, version: number) 
     reason: v.reason,
     keyVersions: v.keyVersions,
     overall: { mean: v.mean, sd: v.sd },
-    shifts: Object.fromEntries(params.map((p) => [p.shiftId, { mean: p.mean, sd: p.sd, n: p.n }])),
+    // Records keyed by the shift enum are exhaustive (integration decision 7): a shift outside this version has n 0.
+    shifts: Object.fromEntries(SHIFT_IDS.map((s) => {
+      const p = params.find((x) => x.shiftId === s);
+      return [s, p ? { mean: p.mean, sd: p.sd, n: p.n } : { mean: "0.000000", sd: "0.000000", n: 0 }];
+    })),
   };
 }
 

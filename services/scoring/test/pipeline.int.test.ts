@@ -1,8 +1,8 @@
-import { randomUUID, createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { SNAPSHOT_BUCKET, parseSnapshotLine, type SelfCheck, type ShiftId, type SnapshotEntry } from "@ph/contracts";
-import { clock, storage } from "@ph/platform";
+import { storage } from "@ph/platform";
 import {
   expectedNormalised, expectedParams, expectedRaw, formatScaled, makeAnswers, makeKey, parseScaled, withinOneMicro, type KeyItem,
 } from "@ph/testkit";
@@ -117,8 +117,11 @@ describe("scoring pipeline: provisional, revised key with 3 changes and 1 drop, 
   });
 
   it("approves only with publishAt far enough ahead, and only once", async () => {
-    const soon = new Date(clock.now().getTime() + 10_000).toISOString();
-    const later = new Date(clock.now().getTime() + 3_600_000).toISOString();
+    // Business time pinned, so publishAt can be written as literals (no system clock in tests).
+    expect((await api("POST", "/control/clock", { setTo: "2026-12-20T10:00:00+05:30" })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 1_000)); // every process polls the offset every 250 ms
+    const soon = "2026-12-20T10:00:10+05:30";
+    const later = "2026-12-20T11:00:00+05:30";
     expect((await api<{ error: { code: string } }>("POST", "/admin/revisions/1/approve", { publishAt: soon })).body.error.code).toBe("PUBLISH_TOO_SOON");
     expect((await api("POST", "/admin/revisions/1/approve", { publishAt: later })).status).toBe(200);
     expect((await api<{ error: { code: string } }>("POST", "/admin/revisions/1/approve", { publishAt: later })).body.error.code).toBe("ALREADY_APPROVED");
@@ -265,4 +268,3 @@ describe("scoring pipeline: provisional, revised key with 3 changes and 1 drop, 
   });
 });
 
-export const _unused = randomUUID;

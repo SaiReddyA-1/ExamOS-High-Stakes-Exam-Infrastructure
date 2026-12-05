@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { ShiftId } from "@ph/contracts";
+import { SHIFT_IDS, type ShiftId } from "@ph/contracts";
 import { HttpError, clock, conflict, emit, logger, notFound } from "@ph/platform";
 import { isoText, one, rows } from "../db/client.js";
 import { latestKeys } from "../db/keys.js";
@@ -76,6 +76,12 @@ export async function approveRevision(db: NodePgDatabase, revisionNo: number, pu
     const current = await one<{ status: string }>(tx, sql`select status from result_revisions where revision_no = ${revisionNo} for update`);
     if (!current || current.status === "building") throw notFound("REVISION_NOT_FOUND", "no such revision");
     if (current.status === "approved") throw conflict("ALREADY_APPROVED", "this revision is already approved");
+    const keyed = await one<{ keyVersions: Record<string, number> }>(tx, sql`
+      select key_versions as "keyVersions" from result_revisions where revision_no = ${revisionNo}`);
+    const missing = SHIFT_IDS.filter((s) => keyed?.keyVersions[s] === undefined);
+    if (missing.length > 0) {
+      throw conflict("REVISION_INCOMPLETE", "a revision must cover every shift", missing.map((s) => ({ gate: "key", detail: `${s}: no key in this revision` })));
+    }
     const live = await one<{ n: number | null }>(tx, sql`select max(revision_no)::int as n from result_revisions where status = 'approved'`);
     await tx.execute(sql`update result_revisions set status = 'approved', publish_at = ${publishAt}::timestamptz,
       approved_at = ${clock.iso()}::timestamptz, supersedes = ${live?.n ?? null}
