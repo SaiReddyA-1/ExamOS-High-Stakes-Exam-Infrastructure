@@ -88,6 +88,9 @@ describe("infrastructure failures", () => {
       dead = [...dead, ...(await admin.getAll(DLQ))];
       return dead.some((m) => m.properties.messageId === id);
     }, 90_000, 250);
+    // The DLQ copy is published before the alert row is written and the delivery is logged, so the
+    // dead-letter log line can trail the DLQ message: wait for it rather than read the lines at once.
+    await waitFor("dead-letter line", async () => linesFor(id).some((l) => l.outcome === "dead-letter"), 15_000, 100);
     const msg = dead.find((m) => m.properties.messageId === id);
     expect(msg?.properties.headers?.["x-attempts"]).toBe(5);
     expect(msg?.properties.headers?.["x-error"]).toBe("seat map is inconsistent");
