@@ -1,6 +1,7 @@
 export * from "./envelope.js";
 export * from "./registry.js";
 export * from "./queues.js";
+export * from "./topology.js";
 export * from "./events/index.js";
 export * from "./jobs.js";
 export * from "./sheet-codec.js";

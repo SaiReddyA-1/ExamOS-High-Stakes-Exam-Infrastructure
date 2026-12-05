@@ -1,51 +1,37 @@
 import type { Channel } from "amqplib";
-import {
-  EVENTS_EXCHANGE,
-  JOBS_EXCHANGE,
-  JOB_QUEUES,
-  QUEUE_MAX_PRIORITY,
-  WAIT_TIERS,
-  dlqFor,
-  type QueueName,
-} from "@ph/contracts";
+import { EVENTS_EXCHANGE, dlqFor, declaredTopology, type Topology } from "@ph/contracts";
 
 // RabbitMQ 4 refuses transient non-exclusive queues, and a restart must lose nothing: every queue is durable.
 
-async function assertQueueWithDlq(channel: Channel, queue: string, args: Record<string, unknown>): Promise<void> {
-  await channel.assertQueue(queue, { durable: true, arguments: args });
-  await channel.assertQueue(dlqFor(queue), { durable: true });
-}
+let cached: Topology | undefined;
 
-function jobQueueArgs(queue: QueueName): Record<string, unknown> {
-  const maxPriority = QUEUE_MAX_PRIORITY[queue];
-  return maxPriority === undefined ? {} : { "x-max-priority": maxPriority };
+/**
+ * Asserted on every (re)connect of every channel, before anything is published or consumed on it:
+ * the whole declared topology from `@ph/contracts` (both exchanges, the wait tiers, every job queue
+ * and every service's events queue with all its bindings, each with its dead-letter queue). Every
+ * assert is idempotent. Because each process declares every consumer's queue, an event published
+ * before its consumer has ever started waits in the consumer's queue instead of being dropped.
+ */
+export async function assertDeclaredTopology(channel: Channel): Promise<void> {
+  cached ??= declaredTopology();
+  for (const exchange of cached.exchanges) {
+    await channel.assertExchange(exchange.name, exchange.type, { durable: true });
+  }
+  for (const queue of cached.queues) {
+    await channel.assertQueue(queue.name, { durable: true, arguments: queue.arguments });
+  }
+  for (const binding of cached.bindings) {
+    await channel.bindQueue(binding.queue, binding.exchange, binding.routingKey);
+  }
 }
 
 /**
- * Asserted on every (re)connect of every channel: both exchanges, the wait tiers, and every job
- * queue with its dead-letter queue. Job queues are declared by producers too, so a job published
- * before any worker has started is stored, not dropped as unroutable.
+ * An events queue bound to extra routing keys, for a consumer that is not in the declared table
+ * (platform tests use their own service names). Declared services never need it.
  */
-export async function assertBaseTopology(channel: Channel): Promise<void> {
-  await channel.assertExchange(EVENTS_EXCHANGE, "topic", { durable: true });
-  await channel.assertExchange(JOBS_EXCHANGE, "direct", { durable: true });
-  for (const tier of WAIT_TIERS) {
-    await channel.assertExchange(tier.name, "fanout", { durable: true });
-    await channel.assertQueue(tier.name, {
-      durable: true,
-      arguments: { "x-message-ttl": tier.ttlMs, "x-dead-letter-exchange": "" },
-    });
-    await channel.bindQueue(tier.name, tier.name, "");
-  }
-  for (const queue of JOB_QUEUES) {
-    await assertQueueWithDlq(channel, queue, jobQueueArgs(queue));
-    await channel.bindQueue(queue, JOBS_EXCHANGE, queue);
-  }
-}
-
-/** A service's events queue, bound to exactly the routing keys (`<type>.v<n>`) it consumes. */
 export async function assertEventsQueue(channel: Channel, queue: string, routingKeys: string[]): Promise<void> {
-  await assertQueueWithDlq(channel, queue, {});
+  await channel.assertQueue(queue, { durable: true, arguments: {} });
+  await channel.assertQueue(dlqFor(queue), { durable: true });
   for (const key of routingKeys) {
     await channel.bindQueue(queue, EVENTS_EXCHANGE, key);
   }

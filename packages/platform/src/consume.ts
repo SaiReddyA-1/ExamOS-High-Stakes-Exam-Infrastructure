@@ -5,7 +5,9 @@ import {
   dlqFor,
   envelopeSchema,
   eventsQueueFor,
+  eventRoutingKeysFor,
   getSchema,
+  hasDeclaredSubscriptions,
   routingKeyFor,
   waitTierFor,
   type Envelope,
@@ -13,7 +15,7 @@ import {
 } from "@ph/contracts";
 import { createManagedChannel, onBusClose } from "./bus/connection.js";
 import type { BusDeps } from "./bus/deps.js";
-import { assertBaseTopology, assertEventsQueue } from "./bus/topology.js";
+import { assertDeclaredTopology, assertEventsQueue } from "./bus/topology.js";
 import { PermanentError } from "./errors.js";
 import { configureOutbox, emit } from "./outbox.js";
 
@@ -185,7 +187,7 @@ function startConsumer(deps: BusDeps, spec: ConsumerSpec, handler: Handler): voi
   claimQueue(spec.queue);
   configureOutbox(deps);
   createManagedChannel(deps, `consumer:${spec.queue}`, async (channel) => {
-    await assertBaseTopology(channel);
+    await assertDeclaredTopology(channel);
     await spec.declareQueue(channel);
     await channel.prefetch(spec.prefetch);
     await channel.consume(spec.queue, (msg) => {
@@ -204,8 +206,24 @@ function startConsumer(deps: BusDeps, spec: ConsumerSpec, handler: Handler): voi
 }
 
 /**
- * Consumes this service's events queue (`<service>.events`), bound to exactly the listed versions
- * of each type. Call once per process with every binding; the handler dispatches on `env.type`.
+ * A service listed in the declared topology (`EVENT_SUBSCRIPTIONS` in `@ph/contracts`) may only ask
+ * for bindings that table has: the table is what every process asserts at boot, so a binding missing
+ * from it would lose events published before this consumer first started.
+ */
+function checkDeclared(service: string, routingKeys: string[]): void {
+  if (!hasDeclaredSubscriptions(service)) return;
+  const declared = new Set(eventRoutingKeysFor(service));
+  const missing = routingKeys.filter((key) => !declared.has(key));
+  if (missing.length > 0) {
+    throw new Error(`${service} subscribes to ${missing.join(", ")}, which EVENT_SUBSCRIPTIONS in @ph/contracts does not declare`);
+  }
+}
+
+/**
+ * Consumes this service's events queue (`<service>.events`). The queue carries every binding the
+ * declared topology gives the service; a delivery of a type and version not in `bindings` is
+ * dead-lettered with an alert (visible and requeueable), never acked silently. Call once per process
+ * with every binding; the handler dispatches on `env.type`.
  */
 export function subscribeEvents(
   deps: BusDeps,
@@ -214,10 +232,17 @@ export function subscribeEvents(
 ): void {
   const queue = eventsQueueFor(deps.serviceName);
   const routingKeys = bindings.flatMap((b) => b.versions.map((version) => routingKeyFor(b.type, version)));
+  checkDeclared(deps.serviceName, routingKeys);
+  const handled = new Set(routingKeys);
+  const guarded = async (env: Envelope): Promise<void> => {
+    const key = routingKeyFor(env.type, env.version);
+    if (!handled.has(key)) throw new PermanentError(`no handler for ${key} in ${deps.serviceName}`);
+    await handler(env);
+  };
   startConsumer(
     deps,
     { queue, prefetch: EVENTS_PREFETCH, maxAttempts: DEFAULT_MAX_ATTEMPTS, declareQueue: (ch) => assertEventsQueue(ch, queue, routingKeys) },
-    handler,
+    guarded,
   );
 }
 

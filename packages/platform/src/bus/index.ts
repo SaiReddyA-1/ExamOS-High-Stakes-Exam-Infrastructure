@@ -1,3 +1,3 @@
 export type { BusDeps } from "./deps.js";
-export { closeBus, isBusConnected, publishConfirmed } from "./connection.js";
-export { assertBaseTopology, assertEventsQueue } from "./topology.js";
+export { assertTopology, closeBus, isBusConnected, publishConfirmed } from "./connection.js";
+export { assertDeclaredTopology, assertEventsQueue } from "./topology.js";

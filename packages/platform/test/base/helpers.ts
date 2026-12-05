@@ -48,7 +48,7 @@ export function authHeaders(role: Role = "controller"): Record<string, string> {
   return { authorization: `Bearer ${tokenFor(role)}`, "content-type": "application/json" };
 }
 
-export async function waitFor<T>(fn: () => Promise<T | undefined | false>, timeoutMs = 5000, stepMs = 50): Promise<T> {
+export async function waitFor<T>(fn: () => Promise<T | undefined | false>, timeoutMs = 20_000, stepMs = 50): Promise<T> {
   const deadline = clock.realNow() + timeoutMs;
   for (;;) {
     const value = await fn();

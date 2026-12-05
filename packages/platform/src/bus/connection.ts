@@ -1,7 +1,7 @@
 import { connect, type AmqpConnectionManager, type ChannelWrapper } from "amqp-connection-manager";
 import type { Channel, ChannelModel, ConfirmChannel, Options } from "amqplib";
 import type { BusDeps } from "./deps.js";
-import { assertBaseTopology } from "./topology.js";
+import { assertDeclaredTopology } from "./topology.js";
 
 const PUBLISH_TIMEOUT_MS = 10_000;
 const HEAL_CHECK_MS = 2_000;
@@ -46,7 +46,7 @@ function getConnection(deps: BusDeps): ManagedConnection {
 
 function getPublisher(deps: BusDeps): ChannelWrapper {
   const entry = getConnection(deps);
-  entry.publisher ??= createManagedChannel(deps, "publisher", assertBaseTopology);
+  entry.publisher ??= createManagedChannel(deps, "publisher", assertDeclaredTopology);
   return entry.publisher;
 }
 
@@ -87,6 +87,15 @@ export function createManagedChannel(
   wrapper.on("error", (err) => deps.logger.error({ channel: name, reason: String(err) }, "amqp channel setup failed"));
   entry.wrappers.push(wrapper);
   return wrapper;
+}
+
+/**
+ * Boot step for every service and worker, before it emits or consumes: opens the publisher channel
+ * and resolves once its setup has asserted the whole declared topology on the broker. Every channel
+ * asserts it again on each reconnect, so this only makes the first assert happen, and finish, at boot.
+ */
+export async function assertTopology(deps: BusDeps): Promise<void> {
+  await getPublisher(deps).waitForConnect();
 }
 
 /** True when the publisher channel exists and the connection is up. Opens both on first use. */

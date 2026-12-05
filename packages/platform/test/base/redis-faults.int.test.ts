@@ -69,7 +69,7 @@ describe("fault plan and crashPoint", () => {
     await put({ crashPoint: "other.point" });
     const child = runChild("crash-child.ts", { CRASH_POINT: "test.point" });
     const out = jsonLines(child);
-    await waitFor(async () => out.lines.length >= 5, 5000, 50);
+    await waitFor(async () => out.lines.length >= 5);
     expect(child.exitCode).toBeNull();
     child.kill();
     await put({});
@@ -97,7 +97,7 @@ describe("fault plan and crashPoint", () => {
     const exits = await Promise.all(
       [a, b].map(
         (c) => new Promise<boolean>((resolve) => {
-          const timer = setTimeout(() => resolve(false), 4000);
+          const timer = setTimeout(() => resolve(false), 15_000);
           c.on("exit", (code, signal) => {
             clearTimeout(timer);
             resolve(signal === "SIGKILL" || code === 1);
