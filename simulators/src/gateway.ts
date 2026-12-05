@@ -5,11 +5,13 @@ import { z } from "zod";
 import { badRequest, clock, every, HttpError, initPlatform, loadConfig, logger, notFound, withTrace, type Config } from "@ph/platform";
 import { controlRouter, createSimApp, finishSimApp } from "./lib/app.js";
 import { loadSimEnv } from "./lib/env.js";
-import { GatewayFaultsSchema, type GatewayFaults, type GatewayLedgerEntry } from "./lib/gateway-schema.js";
+import { simulatorsApi } from "@ph/contracts";
 import { hashUnit } from "./lib/hash.js";
 import { createLedger } from "./lib/ledger.js";
 
-type LedgerInput = Omit<GatewayLedgerEntry, "seq">;
+type GatewayFaults = simulatorsApi.GatewayFaults;
+const { GatewayFaultsSchema } = simulatorsApi;
+type LedgerInput = Omit<simulatorsApi.GatewayLedgerEntry, "seq">;
 
 interface Txn {
   attemptRef: string;

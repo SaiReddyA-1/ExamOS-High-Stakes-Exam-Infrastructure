@@ -7,3 +7,4 @@ export * as scanningApi from "./scanning.js";
 export * as scoringApi from "./scoring.js";
 export * as lookupApi from "./lookup.js";
 export * as notificationsApi from "./notifications.js";
+export * as simulatorsApi from "./simulators.js";
