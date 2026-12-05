@@ -41,8 +41,8 @@ export const s07: Scenario = {
     const b: UploadSpec = { hubId: "hub-02", batchRef: `S7-B-${ctx.seed}`, shiftId: "S2", candidateIds: ids.slice(n) };
     ctx.world.uploads.push({ ...a, expectComplete: true }, { ...b, expectComplete: true });
 
-    // Hub A breaks after 40% of the batch, then resumes.
-    const breakAfter = Math.floor(n * 0.4);
+    // Hub A breaks after 40% of the batch, then resumes. The hub takes breakAfter as a fraction of the batch.
+    const breakAfter = 0.4;
     await hubUpload(ctx, { ...a, breakAfter });
     await waitHubIdle(ctx);
     const broken = await findBatch(ctx, a.hubId, a.batchRef);
@@ -67,6 +67,6 @@ export const s07: Scenario = {
       sheetsSent: 2 * n, storedAtBreak: broken?.stored ?? -1, duplicateUploadsOfB: 3,
       concurrentDuplicate: CONCURRENT_DUPLICATE ? "yes" : "no (sequential fallback)",
     });
-    return { faults: [`break at ${breakAfter}/${n} then resume`, "same batch 3 times (2 at once)"], evidence };
+    return { faults: [`break at ${breakAfter * 100}% of ${n} then resume`, "same batch 3 times (2 at once)"], evidence };
   },
 };
