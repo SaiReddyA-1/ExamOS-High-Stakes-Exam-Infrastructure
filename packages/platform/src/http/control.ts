@@ -48,7 +48,9 @@ export function controlRouter(deps: ControlDeps): Router {
     res.json(await getFaultPlan());
   });
 
-  // Purges only this service's queues, truncates its tables, then calls the registered reset hooks.
+  // Purges only this service's queues, truncates its tables, calls the registered reset hooks and puts
+  // the business clock back to real time (offset 0; the key is shared by every process of the slot or stack).
+  // The fault plan is left alone: clear it with PUT /control/faults {}.
   router.post("/reset", async (_req, res) => {
     for (const q of deps.queues) {
       await deps.mgmt.purge(q);
@@ -59,6 +61,7 @@ export function controlRouter(deps: ControlDeps): Router {
       await deps.pool.query(`TRUNCATE ${tables.map(quoteIdent).join(", ")} RESTART IDENTITY CASCADE`);
     }
     await runResetHooks();
+    await clock.setOffset(0);
     logger.info({ tables: tables.length, queues: deps.queues.length }, "service reset");
     res.json({ reset: true, tables: tables.length });
   });

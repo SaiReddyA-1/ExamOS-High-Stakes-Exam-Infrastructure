@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import amqplib from "amqplib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clearRegistrations, registerInvariants, registerReset } from "../../src/index.js";
+import { ClockResponseSchema, QueuesResponseSchema, ResetResponseSchema } from "@ph/contracts";
+import { clearRegistrations, clock, registerInvariants, registerReset } from "../../src/index.js";
 import { authHeaders, postJson, startTestApp, waitFor, type TestApp } from "./helpers.js";
 
 let app: TestApp;
@@ -87,7 +88,8 @@ describe("/ops", () => {
     await ch.purgeQueue(Q);
     for (let i = 0; i < 4; i++) ch.sendToQueue(Q, Buffer.from("{}"), { persistent: true });
     const seen = await waitFor(async () => {
-      const body = (await (await get("/ops/queues")).json()) as { queues: { name: string; exists: boolean; ready: number }[] };
+      // The exact contract shape: { queues: [{ name, exists, ready, unacked, consumers }] }, each queue then its .dlq.
+      const body = QueuesResponseSchema.strict().parse(await (await get("/ops/queues")).json());
       const q = body.queues.find((x) => x.name === Q);
       return q && q.ready === 4 ? body : undefined;
     }, 15_000, 500);
@@ -142,9 +144,13 @@ describe("/control/reset", () => {
     ch.sendToQueue(foreign, Buffer.from("{}"), { persistent: true });
     await waitFor(async () => (await ch.checkQueue(Q)).messageCount >= 3, 3000, 50);
     const before = resetHookCalls;
+    const moved = ClockResponseSchema.parse(await (await postJson(`${app.base}/control/clock`, { advanceMs: 600_000 })).json());
+    expect(moved.offsetMs).toBe(600_000);
 
     const res = await postJson(`${app.base}/control/reset`, {});
     expect(res.status).toBe(200);
+    expect(ResetResponseSchema.parse(await res.json()).reset).toBe(true);
+    expect(clock.offset()).toBe(0);
 
     expect((await ch.checkQueue(Q)).messageCount).toBe(0);
     expect((await ch.checkQueue(DLQ)).messageCount).toBe(0);

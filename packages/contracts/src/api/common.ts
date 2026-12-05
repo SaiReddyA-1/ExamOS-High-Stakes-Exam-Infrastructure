@@ -83,7 +83,12 @@ export const ClockRequestSchema = z.union([
   z.object({ setTo: z.iso.datetime({ offset: true }) }),
   z.object({ reset: z.literal(true) }),
 ]);
-export const ClockResponseSchema = z.object({ offsetMs: z.number().int(), now: z.string() });
+/** `now` is the business time after the change, ISO 8601 with offset; `offsetMs` is 0 after `{ reset: true }`. */
+export const ClockResponseSchema = z.object({ offsetMs: z.number().int(), now: z.iso.datetime({ offset: true }) });
+export type ClockResponse = z.infer<typeof ClockResponseSchema>;
+/** POST /control/reset on a service: queues purged, tables truncated, hooks run, clock offset back to 0. */
+export const ResetResponseSchema = z.object({ reset: z.literal(true), tables: z.number().int().nonnegative() });
+export type ResetResponse = z.infer<typeof ResetResponseSchema>;
 
 export const QueueDepthSchema = z.object({
   name: z.string(),
@@ -92,7 +97,9 @@ export const QueueDepthSchema = z.object({
   unacked: z.number().int().nonnegative(),
   consumers: z.number().int().nonnegative(),
 });
+/** GET /ops/queues: each consumed queue then its `.dlq`, depths from the management API (up to 5 s stale). */
 export const QueuesResponseSchema = z.object({ queues: z.array(QueueDepthSchema) });
+export type QueuesResponse = z.infer<typeof QueuesResponseSchema>;
 export const RequeueRequestSchema = z.object({ count: z.number().int().min(1).max(10000).optional() });
 export const RequeueResponseSchema = z.object({ requeued: z.number().int().nonnegative() });
 export const ReplayRequestSchema = z

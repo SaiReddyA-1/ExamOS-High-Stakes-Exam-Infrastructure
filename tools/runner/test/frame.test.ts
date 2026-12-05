@@ -5,7 +5,7 @@ import { parsePs, slotProcessFor, ChaosError } from "../src/chaos.js";
 import { loadRunnerConfig } from "../src/config.js";
 import type { InvariantResult } from "../src/contract-shapes.js";
 import { createExpect, AssertionFailed } from "../src/expect.js";
-import { busyQueues, parseQueues } from "../src/quiesce.js";
+import { busyQueues, parseMgmtWaitQueues, parseQueues } from "../src/quiesce.js";
 import type { ScenarioOutcome } from "../src/scenario.js";
 import { missingOutcome } from "../src/scenario.js";
 import { resolveSelector, SelectorError } from "../src/scenarios/index.js";
@@ -88,16 +88,27 @@ describe("frame helpers", () => {
     expect(() => loadRunnerConfig({ ALLOCATION_URL: "not a url" })).toThrow();
   });
 
-  it("queue parsing accepts management and camelCase names and ignores dead letters", () => {
-    const q = parseQueues([
-      { name: "admitcard.generate", messages_ready: 0, messages_unacknowledged: 2 },
-      { name: "admitcard.generate.dlq", messages_ready: 7, messages_unacknowledged: 0 },
-      { name: "scoring.jobs", messagesReady: 3 },
-      { name: "lookup.events", messages: 0 },
-    ]);
+  it("queue parsing takes exactly the /ops/queues contract shape and ignores dead letters", () => {
+    const row = (name: string, ready: number, unacked: number) => ({ name, exists: true, ready, unacked, consumers: 1 });
+    const q = parseQueues({ queues: [
+      row("admitcard.generate", 0, 2),
+      row("admitcard.generate.dlq", 7, 0),
+      row("scoring.jobs", 3, 0),
+      row("lookup.events", 0, 0),
+    ] });
     expect(busyQueues(q).map((x) => x.name)).toEqual(["admitcard.generate", "scoring.jobs"]);
-    expect(parseQueues({ queues: [{ name: "a", ready: 1, unacked: 0 }] })).toEqual([{ name: "a", ready: 1, unacked: 0 }]);
-    expect(parseQueues("garbage")).toEqual([]);
+    expect(() => parseQueues([{ name: "a", messages_ready: 1 }])).toThrow();
+    expect(() => parseQueues({ items: [row("a", 1, 0)] })).toThrow();
+    expect(() => parseQueues("garbage")).toThrow();
+  });
+
+  it("management source counts only the shared wait-tier queues", () => {
+    const q = parseMgmtWaitQueues([
+      { name: "ph.wait.5s", messages_ready: 2, messages_unacknowledged: 0 },
+      { name: "lookup.events", messages_ready: 40, messages_unacknowledged: 0 },
+      { name: "ph.wait.30s" },
+    ]);
+    expect(q).toEqual([{ name: "ph.wait.5s", ready: 2, unacked: 0 }, { name: "ph.wait.30s", ready: 0, unacked: 0 }]);
   });
 
   it("selectors resolve brief levels and reject nonsense", () => {

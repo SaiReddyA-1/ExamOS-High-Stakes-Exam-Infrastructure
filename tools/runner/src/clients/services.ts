@@ -5,6 +5,10 @@ import type {
   AssignmentItem, CardItem, CentreInput, ManifestItem, NormalisationVersion, SelfCheck, ScoreItem, SheetItem,
   ShiftId, UnplacedItem, VerifyResponse,
 } from "../contract-shapes.js";
+import {
+  ClockResponseSchema, QueuesResponseSchema, ResetResponseSchema,
+  type ClockResponse, type QueuesResponse, type ResetResponse,
+} from "@ph/contracts";
 import type { ServiceName } from "../config.js";
 import { createHttpClient, fetchAllPages } from "./http.js";
 import type { HttpClient, RequestOptions } from "./http.js";
@@ -17,11 +21,13 @@ export function opsRoutes(c: HttpClient) {
     health: () => c.get<unknown>("/health", { token: null }),
     selfChecks: () => c.get<SelfCheck[]>("/ops/invariants"),
     trace: (traceId: string) => c.get<unknown>(`/ops/trace/${encodeURIComponent(traceId)}`),
-    queues: () => c.get<unknown>("/ops/queues"),
+    // Exact shapes from @ph/contracts (TASKS.md "Clarified at skeleton merge"); anything else is an error.
+    queues: async (): Promise<QueuesResponse> => QueuesResponseSchema.parse(await c.get<unknown>("/ops/queues")),
     requeueDlq: (queue: string) => c.post<unknown>(`/ops/dlq/${encodeURIComponent(queue)}/requeue`),
     replayOutbox: () => c.post<unknown>("/ops/outbox/replay"),
-    reset: () => c.post<unknown>("/control/reset"),
-    clock: (body: { advanceMs: number } | { setTo: string }) => c.post<unknown>("/control/clock", body),
+    reset: async (): Promise<ResetResponse> => ResetResponseSchema.parse(await c.post<unknown>("/control/reset")),
+    clock: async (body: { advanceMs: number } | { setTo: string } | { reset: true }): Promise<ClockResponse> =>
+      ClockResponseSchema.parse(await c.post<unknown>("/control/clock", body)),
     setFaults: (faults: Record<string, unknown>) => c.put<unknown>("/control/faults", faults),
     getFaults: () => c.get<Record<string, unknown>>("/control/faults"),
   };

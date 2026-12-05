@@ -41,9 +41,12 @@ function handle(path: string, method: string, query: URLSearchParams, role: stri
   if (route === "/ops/queues") {
     const busy = component === "allocation" && fake.busyPolls > 0;
     if (busy) fake.busyPolls--;
-    return { status: 200, body: [{ name: `${component}.events`, messages_ready: busy ? 5 : 0, messages_unacknowledged: 0 }, { name: `${component}.events.dlq`, messages_ready: 3, messages_unacknowledged: 0 }] };
+    return { status: 200, body: { queues: [
+      { name: `${component}.events`, exists: true, ready: busy ? 5 : 0, unacked: 0, consumers: 1 },
+      { name: `${component}.events.dlq`, exists: true, ready: 3, unacked: 0, consumers: 0 },
+    ] } };
   }
-  if (route === "/control/reset" && method === "POST") { fake.resets.push(component ?? ""); return { status: 200, body: { ok: true } }; }
+  if (route === "/control/reset" && method === "POST") { fake.resets.push(component ?? ""); return { status: 200, body: { reset: true, tables: 0 } }; }
   if (route === "/ops/invariants") return { status: 200, body: [] };
   if (component === "allocation" && route === "/admin/allocation/assignments") {
     // pages of 2 to prove the runner follows nextCursor

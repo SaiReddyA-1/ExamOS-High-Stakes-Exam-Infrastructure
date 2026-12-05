@@ -1,10 +1,14 @@
 // Wait until the system is quiet: every work queue has 0 ready and 0 unacked messages
 // on two polls in a row. Sources: GET /ops/queues of every reachable service and, when
-// configured, the RabbitMQ management API for the whole vhost (covers the shared wait
-// queues that no single service owns). Dead-letter queues are not counted: a message
-// there has stopped moving on purpose.
+// configured, the RabbitMQ management API for the shared wait-tier queues (`ph.wait.*`)
+// that no single service owns. Other queues come only from their own service: every
+// process declares every queue at boot, so a queue of a service that is not running can
+// hold messages that nothing will consume, and must not keep the wait going. Dead-letter
+// queues are not counted: a message there has stopped moving on purpose.
+import { QueuesResponseSchema, WAIT_TIERS, type QueuesResponse } from "@ph/contracts";
+import { z } from "zod";
 import type { ServiceClients } from "./clients/services.js";
-import { UnreachableError } from "./clients/http.js";
+import { HttpStatusError, UnreachableError } from "./clients/http.js";
 import type { Log } from "./log.js";
 import { realNow, sleep } from "./time.js";
 
@@ -14,24 +18,25 @@ export class QuiesceError extends Error {
   override name = "QuiesceError";
 }
 
-const num = (...values: unknown[]): number | undefined => {
-  for (const v of values) if (typeof v === "number" && Number.isFinite(v)) return v;
-  return undefined;
-};
+// GET /ops/queues, exactly { queues: [{ name, exists, ready, unacked, consumers }] }.
+export function parseQueues(body: QueuesResponse | unknown): QueueDepth[] {
+  return QueuesResponseSchema.parse(body).queues.map(({ name, ready, unacked }) => ({ name, ready, unacked }));
+}
 
-// Accepts the management API field names and camelCase, as an array or under queues/items.
-export function parseQueues(body: unknown): QueueDepth[] {
-  const list = Array.isArray(body) ? body
-    : Array.isArray((body as { queues?: unknown })?.queues) ? (body as { queues: unknown[] }).queues
-    : Array.isArray((body as { items?: unknown })?.items) ? (body as { items: unknown[] }).items
-    : [];
-  return list.flatMap((q) => {
-    const r = q as Record<string, unknown>;
-    if (typeof r.name !== "string") return [];
-    const unacked = num(r.messages_unacknowledged, r.messagesUnacknowledged, r.unacked) ?? 0;
-    const ready = num(r.messages_ready, r.messagesReady, r.ready) ?? Math.max(0, (num(r.messages, r.depth) ?? 0) - unacked);
-    return [{ name: r.name, ready, unacked }];
-  });
+// The management API's own shape for GET /api/queues/<vhost>?columns=name,messages_ready,messages_unacknowledged.
+// A queue with no statistics yet has no message fields: counted as 0.
+const MgmtQueuesSchema = z.array(z.object({
+  name: z.string(),
+  messages_ready: z.number().int().nonnegative().default(0),
+  messages_unacknowledged: z.number().int().nonnegative().default(0),
+}));
+
+const WAIT_QUEUES = new Set<string>(WAIT_TIERS.map((t) => t.name));
+
+export function parseMgmtWaitQueues(body: unknown): QueueDepth[] {
+  return MgmtQueuesSchema.parse(body)
+    .filter((q) => WAIT_QUEUES.has(q.name))
+    .map((q) => ({ name: q.name, ready: q.messages_ready, unacked: q.messages_unacknowledged }));
 }
 
 export const isDeadLetter = (name: string) => name.endsWith(".dlq");
@@ -55,7 +60,7 @@ export function createMgmtSource(mgmtUrl: string, amqpUrl: string, timeoutMs: nu
         headers: { authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(timeoutMs),
       }).catch((err: unknown) => { throw new UnreachableError("rabbitmq-management", err instanceof Error ? err.message : String(err)); });
       if (!res.ok) throw new UnreachableError("rabbitmq-management", `status ${res.status}`);
-      return parseQueues(await res.json());
+      return parseMgmtWaitQueues(await res.json());
     },
   };
 }
@@ -73,6 +78,10 @@ async function readAll(deps: QuiesceDeps): Promise<{ answered: number; busy: Que
   const sources: Promise<QueueDepth[]>[] = Object.values(deps.services).map(async (svc) => parseQueues(await svc.queues()));
   if (deps.mgmt) sources.push(deps.mgmt.read());
   const settled = await Promise.allSettled(sources);
+  // A stopped service is a valid scenario state; a service that answers with the wrong shape is a bug.
+  const down = (err: unknown) => err instanceof UnreachableError || (err instanceof HttpStatusError && err.status >= 502 && err.status <= 504);
+  const broken = settled.find((s): s is PromiseRejectedResult => s.status === "rejected" && !down(s.reason));
+  if (broken) throw broken.reason;
   const ok = settled.filter((s): s is PromiseFulfilledResult<QueueDepth[]> => s.status === "fulfilled");
   return { answered: ok.length, busy: busyQueues(ok.flatMap((s) => s.value)) };
 }
