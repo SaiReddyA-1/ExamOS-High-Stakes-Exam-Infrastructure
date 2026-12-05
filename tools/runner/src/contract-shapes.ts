@@ -9,7 +9,9 @@ export const INVARIANT_IDS: readonly InvariantId[] = ["INV1", "INV2", "INV3", "I
 
 export type EvidenceSource = "simulator-ledger" | "public-api" | "runner-oracle" | "object-store" | "service-self-check";
 
-export interface Evidence { source: EvidenceSource; check: string; checked: number; violations: number; sample: unknown[] }
+// expectedRows: how many rows the runner knows this check must see (from what the scenario did).
+// checked 0 with expectedRows above 0 means the work never happened or was not read: a FAIL.
+export interface Evidence { source: EvidenceSource; check: string; checked: number; violations: number; sample: unknown[]; expectedRows?: number }
 
 export interface InvariantResult {
   id: InvariantId;
@@ -17,6 +19,7 @@ export interface InvariantResult {
   status: "PASS" | "FAIL" | "NA";
   evidence: Evidence[];
   naReason?: string;
+  failReason?: string;
 }
 
 export interface SelfCheck { id: InvariantId; name: string; ok: boolean; checked: number; violations: number; sample: unknown[] }

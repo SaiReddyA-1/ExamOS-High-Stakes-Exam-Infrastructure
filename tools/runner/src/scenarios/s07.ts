@@ -61,6 +61,8 @@ export const s07: Scenario = {
 
     await attendAll(ctx, "centre-s07", a.candidateIds, "S1");
     await attendAll(ctx, "centre-s07", b.candidateIds, "S2");
+    // Everyone marked present must end with one released sheet and one score; INV4 counts against this list.
+    for (const [spec, shiftId] of [[a, "S1"], [b, "S2"]] as const) for (const candidateId of spec.candidateIds) ctx.world.mustScore.push({ candidateId, shiftId });
     await ctx.quiesce();
 
     const evidence = await finish(ctx, {

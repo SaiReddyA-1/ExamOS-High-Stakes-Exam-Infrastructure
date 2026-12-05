@@ -72,7 +72,7 @@ export interface ScenarioOutcome {
 export function judge(mustHold: readonly InvariantId[], invariants: readonly InvariantResult[], runError: string | null): { result: ScenarioResult; reasons: string[] } {
   const reasons: string[] = [];
   if (runError) reasons.push(runError);
-  for (const inv of invariants) if (inv.status === "FAIL") reasons.push(`${inv.id} FAIL`);
+  for (const inv of invariants) if (inv.status === "FAIL") reasons.push(inv.failReason ? `${inv.id} FAIL: ${inv.failReason}` : `${inv.id} FAIL`);
   for (const id of mustHold) {
     const inv = invariants.find((i) => i.id === id);
     if (!inv) reasons.push(`${id} was not checked`);

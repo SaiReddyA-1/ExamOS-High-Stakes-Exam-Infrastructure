@@ -65,6 +65,7 @@ export interface World {
   revisions: number[];         // revision numbers the scenario built, oldest first
   manualAnswers: Record<string, string>;   // sheetId to answers keyed by a reviewer (no readable image)
   normalisationOverrides: Record<number, Partial<Record<ShiftId, { mean: string; sd: string }>>>;
+  mustScore: { candidateId: string; shiftId: ShiftId }[];   // present candidates whose sheet must be released and scored (INV4)
   cardsExpectedFor: string[];  // candidates that must hold exactly one valid admit card
   expectedDeadLetters: Record<string, number>;   // dead-letter queue name to the count the scenario causes on purpose
   probe: { a: ProbeCandidate; b: ProbeCandidate } | null;
@@ -76,7 +77,7 @@ export interface World {
 export function newWorld(): World {
   return {
     capacities: {}, candidateIds: [], applicants: {}, allocationRuns: [], payers: [], uploads: [], keys: [], revisions: [],
-    manualAnswers: {}, normalisationOverrides: {}, cardsExpectedFor: [], expectedDeadLetters: {},
+    manualAnswers: {}, normalisationOverrides: {}, mustScore: [], cardsExpectedFor: [], expectedDeadLetters: {},
     probe: null, qrTokens: [], oldQrTokens: [], notes: {},
   };
 }

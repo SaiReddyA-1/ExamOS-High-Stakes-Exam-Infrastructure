@@ -45,6 +45,11 @@ export const NOT_EXERCISED = "not exercised by this scenario";
 export function decide(def: InvariantDef, out: CheckOutput): InvariantResult {
   const base = { id: def.id, name: def.name, evidence: out.evidence };
   if (out.evidence.some((e) => e.violations > 0)) return { ...base, status: "FAIL" };
+  // The general rule: a check that saw zero rows where the runner knows rows were expected checked nothing.
+  const hollow = out.evidence.filter((e) => e.expectedRows !== undefined && e.expectedRows > 0 && e.checked === 0);
+  if (hollow.length > 0) {
+    return { ...base, status: "FAIL", failReason: `checked 0 where ${hollow.map((e) => `${e.expectedRows}`).join(", ")} row(s) were expected: ${hollow.map((e) => e.check).join("; ")}` };
+  }
   const ran = (s: EvidenceSource) => out.evidence.some((e) => e.source === s && e.checked > 0);
   const missing = def.outside.filter((s) => !ran(s));
   const anyRan = out.evidence.some((e) => e.checked > 0);
@@ -64,8 +69,8 @@ function naReason(out: CheckOutput, missing: EvidenceSource[], anyRan: boolean):
   return [...parts, ...(out.notes ?? [])].join("; ");
 }
 
-export function evidence(source: EvidenceSource, check: string, checked: number, violations: unknown[]): Evidence {
-  return { source, check, checked, violations: violations.length, sample: violations.slice(0, 5) };
+export function evidence(source: EvidenceSource, check: string, checked: number, violations: unknown[], expectedRows?: number): Evidence {
+  return { source, check, checked, violations: violations.length, sample: violations.slice(0, 5), ...(expectedRows !== undefined ? { expectedRows } : {}) };
 }
 
 export function errorText(err: unknown): string {
