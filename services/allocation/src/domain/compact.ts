@@ -37,10 +37,30 @@ export function appliedAtMicros(text: string): number {
   return Date.parse(`${text.slice(0, 23)}Z`) * 1000 + Number(text.slice(23, 26));
 }
 
-/** Microseconds back to the fixed-width text the hash uses. */
+const MICROS_PER_DAY = 86_400_000_000;
+
+/** Microseconds back to the fixed-width text the hash uses (calendar arithmetic, no clock or Date). */
 export function appliedAtText(micros: number): string {
-  const ms = Math.floor(micros / 1000);
-  return `${new Date(ms).toISOString().slice(0, -1)}${String(micros - ms * 1000).padStart(3, "0")}Z`;
+  const days = Math.floor(micros / MICROS_PER_DAY);
+  let rest = micros - days * MICROS_PER_DAY;
+  // Days since 1970-01-01 to a civil date (proleptic Gregorian, H. Hinnant's algorithm).
+  const z = days + 719468;
+  const era = Math.floor(z / 146097);
+  const doe = z - era * 146097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const m = mp < 10 ? mp + 3 : mp - 9;
+  const y = yoe + era * 400 + (m <= 2 ? 1 : 0);
+  const h = Math.floor(rest / 3_600_000_000);
+  rest -= h * 3_600_000_000;
+  const min = Math.floor(rest / 60_000_000);
+  rest -= min * 60_000_000;
+  const s = Math.floor(rest / 1_000_000);
+  const us = rest - s * 1_000_000;
+  const p = (n: number, w: number) => String(n).padStart(w, "0");
+  return `${p(y, 4)}-${p(m, 2)}-${p(d, 2)}T${p(h, 2)}:${p(min, 2)}:${p(s, 2)}.${p(us, 6)}Z`;
 }
 
 function grow<T extends Uint8Array | Uint16Array | Float64Array>(a: T, size: number): T {

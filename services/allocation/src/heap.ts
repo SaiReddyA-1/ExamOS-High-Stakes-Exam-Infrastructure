@@ -8,9 +8,9 @@ const MAX_SAMPLING_MS = 30 * 60_000;
 /** Samples heapUsed every 100 ms and at the end; stop() returns the peak in whole megabytes. */
 export function trackHeapPeak(): HeapPeak {
   let peak = process.memoryUsage().heapUsed;
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   const timer = setInterval(() => {
-    if (Date.now() - startedAt > MAX_SAMPLING_MS) clearInterval(timer); // a job that threw never calls stop()
+    if (performance.now() - startedAt > MAX_SAMPLING_MS) clearInterval(timer); // a job that threw never calls stop()
     peak = Math.max(peak, process.memoryUsage().heapUsed);
   }, 100);
   timer.unref();
