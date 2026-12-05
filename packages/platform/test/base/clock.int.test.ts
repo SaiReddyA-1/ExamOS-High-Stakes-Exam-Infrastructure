@@ -57,6 +57,35 @@ describe("clock", () => {
     expect(((await reset.json()) as { offsetMs: number }).offsetMs).toBe(0);
   });
 
+  it("keeps the offset when the Redis key disappears (Redis restarted without persistence) and writes it back", async () => {
+    const { out } = startChild();
+    const hour = 3_600_000;
+    await postJson(`${app.base}/control/clock`, { advanceMs: hour });
+    await waitFor(async () => lastOf(out)?.offset === hour, 3000, 20);
+
+    const probe = new Redis(app.config.REDIS_URL, { lazyConnect: true });
+    await probe.connect();
+    try {
+      await probe.del("ph:clock:offset_ms");
+      // Several poll rounds later: every process still has the offset, and one of them restored the key.
+      await new Promise((r) => setTimeout(r, 800));
+      expect(clock.offset()).toBe(hour);
+      expect(lastOf(out)?.offset).toBe(hour);
+      expect(Number(await probe.get("ph:clock:offset_ms"))).toBe(hour);
+
+      // Only /control/clock and /control/reset move it back to 0, and 0 is then kept.
+      await postJson(`${app.base}/control/clock`, { reset: true });
+      await waitFor(async () => lastOf(out)?.offset === 0, 3000, 20);
+      expect(await probe.get("ph:clock:offset_ms")).toBe("0");
+      await probe.del("ph:clock:offset_ms");
+      await new Promise((r) => setTimeout(r, 600));
+      expect(clock.offset()).toBe(0);
+      expect(await probe.get("ph:clock:offset_ms")).toBeNull();
+    } finally {
+      probe.disconnect();
+    }
+  });
+
   it("rejects a malformed clock request", async () => {
     expect((await postJson(`${app.base}/control/clock`, { advanceMs: "soon" })).status).toBe(400);
     expect((await postJson(`${app.base}/control/clock`, {})).status).toBe(400);

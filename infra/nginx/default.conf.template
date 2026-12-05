@@ -2,6 +2,14 @@
 # keeps serving even when a service container is down.
 resolver 127.0.0.11 valid=5s ipv6=off;
 
+# Edge rate limit per client IP (audit F2, L3) on the two public routes that take a date of birth as the
+# secret: result lookup (and QR verify under the same prefix) and login. The services keep their own
+# per-candidate failed-attempt limit; this one stops spraying across many ids and sheds load early with a
+# fast JSON 429. PUBLIC_RATE_LIMIT and PUBLIC_RATE_BURST come from the container environment.
+limit_req_zone $binary_remote_addr zone=public_per_ip:10m rate=${PUBLIC_RATE_LIMIT};
+limit_req_status 429;
+limit_req_log_level warn;
+
 server {
     listen 80;
     server_name _;
@@ -15,6 +23,14 @@ server {
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_connect_timeout 2s;
     proxy_read_timeout 60s;
+
+    location = /api/registration/auth/login {
+        limit_req zone=public_per_ip burst=${PUBLIC_RATE_BURST} nodelay;
+        error_page 429 = @rate_limited;
+        set $up http://registration:4001;
+        proxy_pass $up/auth/login$is_args$args;
+        error_page 502 503 504 = @upstream_down;
+    }
 
     location ~ ^/api/registration(?:/(?<registration_rest>.*))?$ {
         set $up http://registration:4001;
@@ -52,6 +68,15 @@ server {
         error_page 502 503 504 = @upstream_down;
     }
 
+    # Before the general lookup location: nginx uses the first regex location that matches.
+    location ~ ^/api/lookup/public/(?<lookup_public_rest>.*)$ {
+        limit_req zone=public_per_ip burst=${PUBLIC_RATE_BURST} nodelay;
+        error_page 429 = @rate_limited;
+        set $up http://lookup:4007;
+        proxy_pass $up/public/$lookup_public_rest$is_args$args;
+        error_page 502 503 504 = @upstream_down;
+    }
+
     location ~ ^/api/lookup(?:/(?<lookup_rest>.*))?$ {
         set $up http://lookup:4007;
         proxy_pass $up/$lookup_rest$is_args$args;
@@ -67,6 +92,12 @@ server {
     location /api/ {
         default_type application/json;
         return 404 '{"error":{"code":"NOT_FOUND","message":"unknown service"}}';
+    }
+
+    location @rate_limited {
+        default_type application/json;
+        add_header Retry-After 1 always;
+        return 429 '{"error":{"code":"RATE_LIMITED","message":"too many requests, try again shortly"}}';
     }
 
     location @upstream_down {
