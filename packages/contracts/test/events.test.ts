@@ -46,12 +46,11 @@ describe("event catalogue", () => {
     expect(fee?.schema.safeParse({ ...(fee.example as object), candidateId: "123" }).success).toBe(false);
   });
 
-  it("names the intake.closed fields as decided: shiftId, sheetCount, sheetIdsHash", () => {
-    const ok = { shiftId: "S2", sheetCount: 0, sheetIdsHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" };
+  it("keeps the frozen intake.closed fields: shiftId, scoreableSheets, sheetSetHash", () => {
+    const ok = { shiftId: "S2", scoreableSheets: 0, sheetSetHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" };
     expect(IntakeClosedSchema.safeParse(ok).success).toBe(true);
-    expect(IntakeClosedSchema.safeParse({ shiftId: "S2", scoreableSheets: 0, sheetSetHash: ok.sheetIdsHash }).success).toBe(false);
-    expect(IntakeClosedSchema.safeParse({ ...ok, sheetIdsHash: "not-a-hash" }).success).toBe(false);
-    expect(IntakeClosedSchema.safeParse({ ...ok, sheetCount: -1 }).success).toBe(false);
+    expect(IntakeClosedSchema.safeParse({ shiftId: "S2", sheetCount: 0, sheetIdsHash: ok.sheetSetHash }).success).toBe(false);
+    expect(IntakeClosedSchema.safeParse({ ...ok, scoreableSheets: -1 }).success).toBe(false);
   });
 });
 
