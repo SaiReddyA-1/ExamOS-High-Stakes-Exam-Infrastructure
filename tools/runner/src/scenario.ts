@@ -72,7 +72,8 @@ export interface ScenarioOutcome {
 export function judge(mustHold: readonly InvariantId[], invariants: readonly InvariantResult[], runError: string | null): { result: ScenarioResult; reasons: string[] } {
   const reasons: string[] = [];
   if (runError) reasons.push(runError);
-  for (const inv of invariants) if (inv.status === "FAIL") reasons.push(`${inv.id} FAIL`);
+  for (const inv of invariants) if (inv.status === "FAIL") reasons.push(inv.failReason ? `${inv.id} FAIL: ${inv.failReason}` : `${inv.id} FAIL`);
+  for (const inv of invariants) if (inv.status === "BLOCKED") reasons.push(`${inv.id} blocked: ${inv.blockedReason ?? "a check could not run"}`);
   for (const id of mustHold) {
     const inv = invariants.find((i) => i.id === id);
     if (!inv) reasons.push(`${id} was not checked`);
@@ -107,7 +108,7 @@ async function prepare(env: RunnerEnv, seed: number): Promise<string | null> {
   } catch (err) {
     return `queues not quiet before reset: ${err instanceof Error ? err.message : String(err)}`;
   }
-  const r = await resetAll(env.api, env.sims, seed);
+  const r = await resetAll(env.api, env.sims, seed, env.mgmt, env.s3);
   // A component that answered and failed to reset is fatal; an unreachable one is logged
   // (wave 1 stacks run only the services a scenario needs).
   const fatal = r.failed.filter((f) => !f.reason.includes("unreachable"));

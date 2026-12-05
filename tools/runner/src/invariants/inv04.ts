@@ -88,7 +88,7 @@ export function evaluateSheetsVsManifest(scan: ScanState): Evidence {
   return evidence("public-api", "sheets export: one sheet per stored manifest entry, no image twice", scan.sheets.length, bad);
 }
 
-export function evaluateReleasedPerCandidate(sheets: readonly SheetRow[]): Evidence {
+export function evaluateReleasedPerCandidate(sheets: readonly SheetRow[], expectedRows?: number): Evidence {
   const seen = new Map<string, string>();
   const bad: unknown[] = [];
   const released = sheets.filter((s) => s.status === "released");
@@ -98,13 +98,20 @@ export function evaluateReleasedPerCandidate(sheets: readonly SheetRow[]): Evide
     if (other !== undefined) bad.push({ candidateId: s.candidateId, sheets: [other, s.sheetId], problem: "two released sheets for one candidate" });
     else seen.set(s.candidateId, s.sheetId);
   }
-  return evidence("public-api", "one released sheet per candidate", released.length, bad);
+  return evidence("public-api", "one released sheet per candidate", released.length, bad, expectedRows);
 }
 
 // No (sheet, key version) scored twice; at each shift's latest key version every released
 // sheet has exactly one score and nothing else is scored.
-export function evaluateScores(sheets: readonly SheetRow[], scores: readonly ScoreRow[], latestKey: Partial<Record<ShiftId, number>>): Evidence {
+// `mustScore` is the runner's own list of candidates that must end with one released sheet and one score
+// (present candidates whose sheet was uploaded); when given it is the population, `keyedShifts` are the
+// shifts the runner published a key for (a missing key at the service is then a violation, not a skip).
+export function evaluateScores(
+  sheets: readonly SheetRow[], scores: readonly ScoreRow[], latestKey: Partial<Record<ShiftId, number>>,
+  mustScore: readonly { candidateId: string; shiftId: ShiftId }[] = [], keyedShifts: readonly ShiftId[] = [],
+): Evidence {
   const bad: unknown[] = [];
+  for (const shift of keyedShifts) if (latestKey[shift] === undefined) bad.push({ shiftId: shift, problem: "the runner published a key for this shift but scoring reports none" });
   const pairs = new Map<string, number>();
   for (const s of scores) pairs.set(`${s.sheetId}|${s.keyVersion}`, (pairs.get(`${s.sheetId}|${s.keyVersion}`) ?? 0) + 1);
   for (const [k, n] of pairs) if (n > 1) bad.push({ sheetKey: k, scores: n, problem: "scored twice at one key version" });
@@ -122,7 +129,27 @@ export function evaluateScores(sheets: readonly SheetRow[], scores: readonly Sco
     if (missing.length > 0) bad.push({ shiftId: shift, keyVersion: v, problem: "released sheets with no score at the latest key", count: missing.length, sheets: missing.slice(0, 3) });
     if (extra.length > 0) bad.push({ shiftId: shift, keyVersion: v, problem: "scores for sheets that are not released", count: extra.length, sheets: extra.slice(0, 3) });
   }
-  return evidence("public-api", "scores export: one score per released sheet at the latest key, none twice", Math.max(checked, scores.length), bad);
+  let population = Math.max(checked, scores.length);
+  if (mustScore.length > 0) {
+    const releasedBy = new Map<string, SheetRow[]>();
+    for (const s of sheets) if (s.status === "released" && s.candidateId !== null) releasedBy.set(s.candidateId, [...(releasedBy.get(s.candidateId) ?? []), s]);
+    let seen = 0;
+    const noSheet: string[] = [];
+    const noScore: string[] = [];
+    for (const m of mustScore) {
+      const rel = releasedBy.get(m.candidateId) ?? [];
+      if (rel.length !== 1) { noSheet.push(m.candidateId); continue; }
+      const v = latestKey[m.shiftId];
+      if (v === undefined) continue;
+      const mine = scores.filter((s) => s.sheetId === (rel[0] as SheetRow).sheetId && s.keyVersion === v);
+      if (mine.length !== 1) noScore.push(m.candidateId);
+      else seen++;
+    }
+    if (noSheet.length > 0) bad.push({ problem: "present candidates without exactly one released sheet", count: noSheet.length, candidates: noSheet.slice(0, 3) });
+    if (noScore.length > 0) bad.push({ problem: "present candidates without exactly one score at the latest key", count: noScore.length, candidates: noScore.slice(0, 3) });
+    population = seen;
+  }
+  return evidence("public-api", "scores export: one score per released sheet at the latest key, none twice", population, bad, mustScore.length > 0 ? mustScore.length : undefined);
 }
 
 export async function readScanState(env: CheckEnv): Promise<ScanState> {
@@ -163,10 +190,10 @@ export async function checkInv4(env: CheckEnv): Promise<CheckOutput> {
     } catch (err) {
       blockers.push(`hub ledger: ${errorText(err)}`);
     }
-    ev.push(evaluateRequestedBatches(env.world.uploads, scan), evaluateSheetsVsManifest(scan), evaluateReleasedPerCandidate(scan.sheets));
+    ev.push(evaluateRequestedBatches(env.world.uploads, scan), evaluateSheetsVsManifest(scan), evaluateReleasedPerCandidate(scan.sheets, env.world.mustScore.length > 0 ? env.world.mustScore.length : undefined));
     try {
       const scores = z.array(scoringApi.ScoreExportItemSchema).parse(await env.api.scoring.scores());
-      ev.push(evaluateScores(scan.sheets, scores, await latestKeyVersions(env)));
+      ev.push(evaluateScores(scan.sheets, scores, await latestKeyVersions(env), env.world.mustScore, [...new Set(env.world.keys.map((k) => k.shiftId))]));
     } catch (err) {
       blockers.push(`scoring exports: ${errorText(err)}`);
     }

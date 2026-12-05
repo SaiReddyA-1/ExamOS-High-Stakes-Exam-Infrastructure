@@ -8,6 +8,7 @@ export interface AllocationRunRecord {
   storedHash: string;          // resultHash the service reported (run status or allocation.completed)
   exportHash: string;          // assignmentHash the runner computed from the export right after the run
   inputHash?: string;
+  inputEpoch?: number;         // the runner's own count of input changes when the run started (G11)
 }
 
 export interface ProbeCandidate {
@@ -63,8 +64,12 @@ export interface World {
   uploads: UploadRecord[];
   keys: KeyRecord[];
   revisions: number[];         // revision numbers the scenario built, oldest first
+  snapshotHashes: Record<number, string>;   // sha256 of each snapshot file when its revision was approved (G10)
+  inputEpoch: number;          // bumped whenever the runner registers applicants or seeds centres
+  finalRevisions: number[];    // the revisions built after final keys (kind final or correction): every entry must be normalised and ranked
   manualAnswers: Record<string, string>;   // sheetId to answers keyed by a reviewer (no readable image)
   normalisationOverrides: Record<number, Partial<Record<ShiftId, { mean: string; sd: string }>>>;
+  mustScore: { candidateId: string; shiftId: ShiftId }[];   // present candidates whose sheet must be released and scored (INV4)
   cardsExpectedFor: string[];  // candidates that must hold exactly one valid admit card
   expectedDeadLetters: Record<string, number>;   // dead-letter queue name to the count the scenario causes on purpose
   probe: { a: ProbeCandidate; b: ProbeCandidate } | null;
@@ -75,8 +80,8 @@ export interface World {
 
 export function newWorld(): World {
   return {
-    capacities: {}, candidateIds: [], applicants: {}, allocationRuns: [], payers: [], uploads: [], keys: [], revisions: [],
-    manualAnswers: {}, normalisationOverrides: {}, cardsExpectedFor: [], expectedDeadLetters: {},
+    capacities: {}, candidateIds: [], applicants: {}, allocationRuns: [], payers: [], uploads: [], keys: [], revisions: [], finalRevisions: [], snapshotHashes: {}, inputEpoch: 0,
+    manualAnswers: {}, normalisationOverrides: {}, mustScore: [], cardsExpectedFor: [], expectedDeadLetters: {},
     probe: null, qrTokens: [], oldQrTokens: [], notes: {},
   };
 }

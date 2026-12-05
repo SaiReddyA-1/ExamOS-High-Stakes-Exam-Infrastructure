@@ -11,7 +11,7 @@ export interface RunnerReport {
   scale: Scale;
   passed: number;
   total: number;
-  invariantTotals: { hold: number; fail: number; na: number };
+  invariantTotals: { hold: number; fail: number; na: number; blocked: number };
   scenarios: ScenarioOutcome[];
 }
 

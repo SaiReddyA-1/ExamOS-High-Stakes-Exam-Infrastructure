@@ -2,7 +2,8 @@
 // - FAIL: any check from any source found a violation (shown whatever the scenario).
 // - PASS: no violation, at least one check ran over a non-empty population, every outside
 //   source listed for the invariant ran over a non-empty population, and nothing blocked a check.
-// - NA otherwise, with the reason printed.
+// - BLOCKED: a check crashed or could not run (service unreachable, route missing); it fails the scenario.
+// - NA otherwise (not exercised, or not written yet), with the reason printed.
 import type { ServiceClients } from "../clients/services.js";
 import type { SimulatorClients } from "../clients/simulators.js";
 import type { ServiceName } from "../config.js";
@@ -45,11 +46,18 @@ export const NOT_EXERCISED = "not exercised by this scenario";
 export function decide(def: InvariantDef, out: CheckOutput): InvariantResult {
   const base = { id: def.id, name: def.name, evidence: out.evidence };
   if (out.evidence.some((e) => e.violations > 0)) return { ...base, status: "FAIL" };
+  // The general rule: a check that saw zero rows where the runner knows rows were expected checked nothing.
+  const hollow = out.evidence.filter((e) => e.expectedRows !== undefined && e.expectedRows > 0 && e.checked === 0);
+  if (hollow.length > 0) {
+    return { ...base, status: "FAIL", failReason: `checked 0 where ${hollow.map((e) => `${e.expectedRows}`).join(", ")} row(s) were expected: ${hollow.map((e) => e.check).join("; ")}` };
+  }
   const ran = (s: EvidenceSource) => out.evidence.some((e) => e.source === s && e.checked > 0);
   const missing = def.outside.filter((s) => !ran(s));
   const anyRan = out.evidence.some((e) => e.checked > 0);
-  if (!out.pending && out.blockers.length === 0 && missing.length === 0 && anyRan) return { ...base, status: "PASS" };
-  return { ...base, status: "NA", naReason: naReason(out, missing, anyRan) };
+  const notes = out.notes && out.notes.length > 0 ? { notes: out.notes } : {};
+  if (!out.pending && out.blockers.length === 0 && missing.length === 0 && anyRan) return { ...base, ...notes, status: "PASS" };
+  if (!out.pending && out.blockers.length > 0) return { ...base, ...notes, status: "BLOCKED", blockedReason: [...out.blockers, ...(out.notes ?? [])].join("; ") };
+  return { ...base, ...notes, status: "NA", naReason: naReason(out, missing, anyRan) };
 }
 
 function naReason(out: CheckOutput, missing: EvidenceSource[], anyRan: boolean): string {
@@ -64,8 +72,8 @@ function naReason(out: CheckOutput, missing: EvidenceSource[], anyRan: boolean):
   return [...parts, ...(out.notes ?? [])].join("; ");
 }
 
-export function evidence(source: EvidenceSource, check: string, checked: number, violations: unknown[]): Evidence {
-  return { source, check, checked, violations: violations.length, sample: violations.slice(0, 5) };
+export function evidence(source: EvidenceSource, check: string, checked: number, violations: unknown[], expectedRows?: number): Evidence {
+  return { source, check, checked, violations: violations.length, sample: violations.slice(0, 5), ...(expectedRows !== undefined ? { expectedRows } : {}) };
 }
 
 export function errorText(err: unknown): string {

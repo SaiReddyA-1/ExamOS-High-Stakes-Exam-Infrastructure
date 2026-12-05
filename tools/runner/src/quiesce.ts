@@ -47,14 +47,17 @@ export function parseMgmtWaitQueues(body: unknown): QueueDepth[] {
 
 export const isDeadLetter = (name: string) => name.endsWith(".dlq");
 
-// A queue that reports `consumers: 0` is not counted (TASKS.md integration decision 8): nothing can drain
-// it, so waiting would only end in "not quiet". Lost work there is caught by the invariant checks and the
-// backlog check. Sources without a consumer count (outbox, wait tiers) are always counted.
-export function busyQueues(depths: readonly QueueDepth[]): QueueDepth[] {
-  return depths.filter((q) => !isDeadLetter(q.name) && q.consumers !== 0 && (q.ready > 0 || q.unacked > 0));
+// A queue with messages and no consumer is NOT ignored: work waiting for workers that are gone (every copy
+// killed, channels not reconnected) is the dead worker pool the wait exists to catch, and it fails the
+// scenario when the timeout ends. Only queues named in `expectedIdle` (a stub service's queues, set with
+// QUIESCE_IDLE_QUEUES) are skipped. Sources without a consumer count (outbox, wait tiers) are always counted.
+export function busyQueues(depths: readonly QueueDepth[], expectedIdle: readonly string[] = []): QueueDepth[] {
+  return depths.filter((q) => !isDeadLetter(q.name) && !expectedIdle.includes(q.name) && (q.ready > 0 || q.unacked > 0));
 }
 
-export interface MgmtSource { read(): Promise<QueueDepth[]> }
+export const noConsumer = (q: QueueDepth) => q.consumers === 0;
+
+export interface MgmtSource { read(): Promise<QueueDepth[]>; purge(names: readonly string[]): Promise<void> }
 
 // RABBITMQ_MGMT_URL carries credentials (http://user:pass@host:port); fetch refuses them
 // in the URL, so they move to a Basic header. The vhost is the path of RABBITMQ_URL.
@@ -71,6 +74,15 @@ export function createMgmtSource(mgmtUrl: string, amqpUrl: string, timeoutMs: nu
       if (!res.ok) throw new UnreachableError("rabbitmq-management", `status ${res.status}`);
       return parseMgmtWaitQueues(await res.json());
     },
+    // Empty the named queues (the wait tiers) so a retry from the last scenario cannot arrive in the next one.
+    async purge(names) {
+      for (const name of names) {
+        const res = await fetch(`${base}/api/queues/${encodeURIComponent(vhost)}/${encodeURIComponent(name)}/contents`, {
+          method: "DELETE", headers: { authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(timeoutMs),
+        }).catch((err: unknown) => { throw new Error(`management purge of ${name} failed: ${err instanceof Error ? err.message : String(err)}`); });
+        if (!res.ok && res.status !== 404) throw new Error(`management purge of ${name} failed: status ${res.status}`);
+      }
+    },
   };
 }
 
@@ -81,18 +93,21 @@ interface QuiesceDeps {
   timeoutMs: number;
   stableMs: number;
   intervalMs?: number;
+  expectedIdle?: readonly string[];
 }
 
 async function readAll(deps: QuiesceDeps): Promise<{ answered: number; busy: QueueDepth[] }> {
   const sources: Promise<QueueDepth[]>[] = Object.entries(deps.services).map(async ([name, svc]) => parseQueues(await svc.queues(), name));
-  if (deps.mgmt) sources.push(deps.mgmt.read());
+  // A configured management API that fails is an error, never "a stopped component": the wait tier queues
+  // would go unobserved and a delayed retry would be invisible.
+  if (deps.mgmt) sources.push(deps.mgmt.read().catch((err: unknown) => { throw new QuiesceError(`management API failed: ${err instanceof Error ? err.message : String(err)}`); }));
   const settled = await Promise.allSettled(sources);
   // A stopped service is a valid scenario state; a service that answers with the wrong shape is a bug.
   const down = (err: unknown) => err instanceof UnreachableError || (err instanceof HttpStatusError && err.status >= 502 && err.status <= 504);
   const broken = settled.find((s): s is PromiseRejectedResult => s.status === "rejected" && !down(s.reason));
   if (broken) throw broken.reason;
   const ok = settled.filter((s): s is PromiseFulfilledResult<QueueDepth[]> => s.status === "fulfilled");
-  return { answered: ok.length, busy: busyQueues(ok.flatMap((s) => s.value)) };
+  return { answered: ok.length, busy: busyQueues(ok.flatMap((s) => s.value), deps.expectedIdle) };
 }
 
 export async function quiesce(deps: QuiesceDeps): Promise<{ polls: number; ms: number }> {
@@ -117,7 +132,7 @@ export async function quiesce(deps: QuiesceDeps): Promise<{ polls: number; ms: n
     }
     if (now - start > deps.timeoutMs) {
       if (!everAnswered) throw new QuiesceError("no queue source reachable (no service /ops/queues and no management API)");
-      const top = lastBusy.slice(0, 5).map((q) => `${q.name} ready ${q.ready} unacked ${q.unacked}`).join("; ");
+      const top = lastBusy.slice(0, 5).map((q) => `${q.name} ready ${q.ready} unacked ${q.unacked}${noConsumer(q) ? " with no consumer (workers down?)" : ""}`).join("; ");
       throw new QuiesceError(`queues not quiet after ${deps.timeoutMs} ms: ${top}`);
     }
     if (polls % 20 === 0) deps.log("waiting for queues", { busy: lastBusy.length });

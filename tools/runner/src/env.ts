@@ -55,7 +55,7 @@ export function createRunnerEnv(config: RunnerConfig, log: Log): RunnerEnv {
     config, api, sims, s3, tokens, log, mgmt,
     clock: createRunnerClock(api),
     chaos: () => (chaos ??= createChaos({ slot: config.slot, socketPath: config.dockerSocket, project: config.composeProject, log })),
-    quiesce: () => quiesce({ services: api, mgmt, log, timeoutMs: config.quiesceTimeoutMs, stableMs: config.quiesceStableMs }),
+    quiesce: () => quiesce({ services: api, mgmt, log, timeoutMs: config.quiesceTimeoutMs, stableMs: config.quiesceStableMs, expectedIdle: config.quiesceIdleQueues }),
     close: () => s3.close(),
   };
 }

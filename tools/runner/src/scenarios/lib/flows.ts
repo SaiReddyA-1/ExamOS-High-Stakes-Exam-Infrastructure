@@ -34,6 +34,7 @@ export interface RegisterOptions extends ApplicantOptions {
 }
 
 export async function registerApplicants(ctx: Ctx, tag: string, count: number, opts: RegisterOptions = {}): Promise<Registered[]> {
+  ctx.world.inputEpoch++;
   const from = opts.from ?? 1;
   const people = Array.from({ length: count }, (_, k) => {
     const a = makeApplicant(ctx.rng, from + k, opts);
@@ -63,7 +64,9 @@ export async function waitConfirmed(ctx: Ctx, ids: readonly string[], timeoutMs 
 export async function examOrder(ctx: Ctx, candidateId: string, timeoutMs = 60_000): Promise<Order> {
   return ctx.waitFor(async () => {
     const res = paymentsApi.MyOrdersResponseSchema.parse(await ctx.api.payments.myOrders({ token: ctx.tokens.candidate(candidateId) }));
-    return res.orders.find((o) => o.purpose === "exam_fee");
+    const fees = res.orders.filter((o) => o.purpose === "exam_fee");
+    if (fees.length > 1) throw new Error(`${candidateId} has ${fees.length} exam fee orders, expected exactly one`);
+    return fees[0];
   }, timeoutMs, `exam fee order of ${candidateId}`);
 }
 
@@ -91,6 +94,7 @@ export async function waitPaid(ctx: Ctx, orderIds: readonly string[], timeoutMs 
 // ---------- allocation and admit cards ----------
 
 export async function seedCentres(ctx: Ctx, centres: CentreInput[]): Promise<void> {
+  ctx.world.inputEpoch++;
   await ctx.api.allocation.putCentres(allocationApi.PutCentresRequestSchema.parse({ centres }).centres);
   rememberCentres(ctx.world, centres);
 }
@@ -108,7 +112,7 @@ export async function runAllocation(ctx: Ctx, timeoutMs = 600_000): Promise<{ ru
     return r.status === "completed" ? r : null;
   }, timeoutMs, `allocation run ${runId}`);
   const exportHash = assignmentHash(await activeAssignments(ctx));
-  ctx.world.allocationRuns.push({ runId, kind: "full", storedHash: run.resultHash ?? "", exportHash, ...(run.inputHash ? { inputHash: run.inputHash } : {}) });
+  ctx.world.allocationRuns.push({ runId, kind: "full", storedHash: run.resultHash ?? "", exportHash, inputEpoch: ctx.world.inputEpoch, ...(run.inputHash ? { inputHash: run.inputHash } : {}) });
   return { run, exportHash };
 }
 
@@ -227,6 +231,7 @@ export async function revisions(ctx: Ctx): Promise<Revision[]> {
 export async function waitDraft(ctx: Ctx, kind: Revision["kind"], known: ReadonlySet<number>, timeoutMs: number): Promise<number> {
   const r = await ctx.waitFor(async () => (await revisions(ctx)).find((x) => x.kind === kind && !known.has(x.revisionNo)), timeoutMs, `a ${kind} draft revision`);
   ctx.world.revisions.push(r.revisionNo);
+  if (kind !== "provisional") ctx.world.finalRevisions.push(r.revisionNo);
   return r.revisionNo;
 }
 

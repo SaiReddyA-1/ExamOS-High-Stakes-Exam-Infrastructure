@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { OPTIONS, pick, shuffle } from "@ph/testkit";
 import type { ShiftId } from "@ph/testkit";
-import { scanningApi } from "@ph/contracts";
+import { scanningApi, SNAPSHOT_BUCKET, snapshotKey } from "@ph/contracts";
 import { z } from "zod";
 import { cachedAnswers, keyIndex, questionDeltas } from "../invariants/marks.js";
 import { hasEntries, loadSnapshots } from "../invariants/snapshots.js";
@@ -59,6 +59,10 @@ async function publishAndPass(ctx: Ctx, revisionNo: number): Promise<string> {
   const publishAt = isoPlusMs(now, LEAD_MS);
   await approveRevision(ctx, revisionNo, publishAt);
   await ctx.clock.advance(LEAD_MS + 60_000);
+  // The bytes of the snapshot as published; INV7 compares the file with this at the end (G10).
+  const bytes = await ctx.s3.get(SNAPSHOT_BUCKET, snapshotKey(revisionNo));
+  if (!bytes) throw new Error(`snapshot of approved revision ${revisionNo} is not in the object store`);
+  ctx.world.snapshotHashes[revisionNo] = createHash("sha256").update(bytes).digest("hex");
   return publishAt;
 }
 
@@ -106,10 +110,15 @@ export const s10: Scenario = {
 
     const known = new Set((await revisions(ctx)).map((r) => r.revisionNo));
     let r2: number;
+    let finalDraft = "pipeline";
     try {
       r2 = await waitDraft(ctx, "final", known, 240_000);
     } catch (err) {
       if (!(err instanceof TimeoutError)) throw err;
+      finalDraft = "manual after timeout";
+      // The manual build hides a broken chain (final keys, rescore, normalise, build): it counts only when
+      // the degraded mode was chosen on purpose (PLAN B.4 rule 2) and written to STATUS.md.
+      expect(ctx.config.allowManualFinalDraft, "no final draft came from the pipeline in 240 s; the runner built one by hand (set RUNNER_ALLOW_MANUAL_FINAL=1 only for the documented degraded mode)");
       r2 = await buildRevision(ctx, "final", "Final result on the final keys, normalised");
     }
     await publishAndPass(ctx, r2);
@@ -139,8 +148,8 @@ export const s10: Scenario = {
 
     const evidence = await finish(ctx, {
       sheets: 3 * n, revisions: `${r1}, ${r2}`, changedQuestions: changes.map((c) => `${c.questionNo}${c.dropped ? " dropped" : ""}`).join(", "),
-      affectedInShift1: affected, explainedAllFour: fullyExplained,
+      affectedInShift1: affected, explainedAllFour: fullyExplained, finalDraft,
     });
-    return { faults: ["key revision: 3 answers changed, 1 dropped on shift 1"], evidence };
+    return { faults: ["key revision: 3 answers changed, 1 dropped on shift 1", `final draft: ${finalDraft}`], evidence };
   },
 };

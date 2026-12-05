@@ -85,7 +85,7 @@ async function lookupHistory(env: CheckEnv, latest: readonly SnapshotEntry[], ap
       return null;
     }
     const code = (res.body as { error?: { code?: string } } | null)?.error?.code;
-    if (res.status === 404 && code === "ROUTE_NOT_FOUND") { notes.push("lookup history not checked: lookup has no result route yet"); return null; }
+    if (res.status === 404 && code === "ROUTE_NOT_FOUND") { blockers.push("lookup history not checked: the lookup result route answered ROUTE_NOT_FOUND"); return null; }
     const body = lookupApi.LookupResponseSchema.parse(res.body);
     checked++;
     const due = approved.filter((r) => r.publishAt !== null && Date.parse(r.publishAt) <= Date.parse(body.now)).map((r) => r.revisionNo);
@@ -109,6 +109,18 @@ async function sampleAnswers(env: CheckEnv, world: World, entries: readonly Snap
   return out;
 }
 
+// A published revision never changes: the file's hash at the end equals the hash taken when it was approved.
+export function evaluateSnapshotHashes(approvedHashes: Readonly<Record<number, string>>, now: readonly { revisionNo: number; sha256: string }[]): Evidence {
+  const bad: unknown[] = [];
+  const byNo = new Map(now.map((s) => [s.revisionNo, s.sha256]));
+  for (const [no, hash] of Object.entries(approvedHashes)) {
+    const current = byNo.get(Number(no));
+    if (current === undefined) bad.push({ revisionNo: Number(no), problem: "snapshot of an approved revision could not be read again" });
+    else if (current !== hash) bad.push({ revisionNo: Number(no), problem: "snapshot file was rewritten after the revision was approved" });
+  }
+  return evidence("object-store", "approved revision snapshots are byte for byte what they were when approved", Object.keys(approvedHashes).length, bad);
+}
+
 export async function checkInv7(env: CheckEnv): Promise<CheckOutput> {
   const blockers: string[] = [];
   const notes: string[] = [];
@@ -121,6 +133,7 @@ export async function checkInv7(env: CheckEnv): Promise<CheckOutput> {
     blockers.push(`scoring revisions: ${errorText(err)}`);
   }
   const snaps = (await loadSnapshots(env.s3, env.world)).filter(hasEntries);
+  if (Object.keys(env.world.snapshotHashes).length > 0) ev.push(evaluateSnapshotHashes(env.world.snapshotHashes, snaps));
   const answers = await sampleAnswers(env, env.world, snaps.flatMap((s) => s.entries));
   for (let i = 1; i < snaps.length; i++) {
     const p = snaps[i - 1] as (typeof snaps)[number];

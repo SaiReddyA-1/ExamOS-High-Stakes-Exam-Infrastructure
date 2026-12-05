@@ -7,6 +7,8 @@ import type { RunnerConfig } from "./config.js";
 
 export interface ReadOnlyS3 {
   exists(bucket: string, key: string): Promise<boolean>;
+  size(bucket: string, key: string): Promise<number | null>;   // ContentLength of a HEAD, null when missing
+  clearBucket(bucket: string): Promise<number>;                // the runner empties scenario buckets on reset (never the sheet images)
   sha256(bucket: string, key: string): Promise<string | null>;
   get(bucket: string, key: string): Promise<Buffer | null>;
   anonymousStatus(bucket: string, key: string): Promise<number>;
@@ -54,6 +56,37 @@ export function createReadOnlyS3(cfg: RunnerConfig["s3"]): ReadOnlyS3 {
         if (isMissing(err)) return false;
         throw err;
       }
+    },
+    async size(bucket, key) {
+      const { s3, sdk } = await get();
+      try {
+        const head = await s3.send(new sdk.HeadObjectCommand({ Bucket: bucketName(bucket), Key: key }));
+        return head.ContentLength ?? 0;
+      } catch (err) {
+        if (isMissing(err)) return null;
+        throw err;
+      }
+    },
+    async clearBucket(bucket) {
+      const { s3, sdk } = await get();
+      let removed = 0;
+      let token: string | undefined;
+      do {
+        let page;
+        try {
+          page = await s3.send(new sdk.ListObjectsV2Command({ Bucket: bucketName(bucket), ContinuationToken: token }));
+        } catch (err) {
+          if ((err as { name?: string }).name === "NoSuchBucket" || isMissing(err)) return removed;
+          throw err;
+        }
+        const keys = (page.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []));
+        if (keys.length > 0) {
+          await s3.send(new sdk.DeleteObjectsCommand({ Bucket: bucketName(bucket), Delete: { Objects: keys, Quiet: true } }));
+          removed += keys.length;
+        }
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+      return removed;
     },
     async sha256(bucket, key) {
       const bytes = await getBytes(bucket, key);

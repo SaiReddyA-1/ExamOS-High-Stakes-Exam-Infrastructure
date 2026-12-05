@@ -49,7 +49,8 @@ export function evaluateAccessibility(applicants: Readonly<Record<string, Applic
 function sameInputGroups(runs: readonly AllocationRunRecord[]): AllocationRunRecord[][] {
   const groups = new Map<string, AllocationRunRecord[]>();
   for (const r of runs.filter((x) => x.kind === "full")) {
-    const k = r.inputHash ?? "same-input";
+    // Grouped by what the runner did (its input epoch), not by the service's own input hash.
+    const k = r.inputEpoch !== undefined ? `epoch-${r.inputEpoch}` : r.inputHash ?? "same-input";
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   return [...groups.values()];
@@ -61,6 +62,8 @@ export function evaluateHashes(runs: readonly AllocationRunRecord[], currentActi
   for (const group of sameInputGroups(runs)) {
     const hashes = new Set(group.map((r) => r.exportHash));
     if (hashes.size > 1) bad.push({ runs: group.map((r) => r.runId), problem: "full runs on the same input gave different results", hashes: [...hashes] });
+    const inputs = new Set(group.filter((r) => r.inputEpoch !== undefined).map((r) => r.inputHash ?? ""));
+    if (inputs.size > 1) bad.push({ runs: group.map((r) => r.runId), problem: "the service reported different input hashes for runs on the same input", hashes: [...inputs] });
   }
   const last = runs[runs.length - 1];
   if (last && last.storedHash !== currentActiveHash) bad.push({ runId: last.runId, problem: "current active assignments differ from the last run's stored hash", currentActiveHash });

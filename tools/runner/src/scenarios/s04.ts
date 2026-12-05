@@ -7,13 +7,14 @@
 import type { CentreInput } from "@ph/testkit";
 import { uuidFrom } from "@ph/testkit";
 import type { Ctx, Scenario } from "../scenario.js";
-import { sleep } from "../time.js";
+import { realNow, sleep } from "../time.js";
 import { finish } from "./lib/finish.js";
 import { activeAssignments, cardRun, registerApplicants, runAllocation, seedCentres, startCardRun, waitCardRun, waitConfirmed } from "./lib/flows.js";
 
 const CARDS: Record<string, number> = { small: 3000, medium: 10_000, full: 30_000 };
 const WORKER = "admitcard-worker";
 const CRASH = "admitcard.after_upload";
+const RUN_DEADLINE_MS = 15 * 60_000;   // a run that never completes fails the scenario instead of hanging the runner
 const PEAK_MARGIN = 50;   // two copies with prefetch 4, plus management-API staleness
 
 function roomyCentres(ctx: Ctx, n: number): CentreInput[] {
@@ -66,7 +67,9 @@ export const s04: Scenario = {
     let killedAt: number | null = null;
     let crashRestarted = false;
     let progress = await cardRun(ctx, runId);
+    const deadline = realNow() + RUN_DEADLINE_MS;
     while (progress.status !== "completed") {
+      if (realNow() > deadline) throw new Error(`the card run did not complete within ${RUN_DEADLINE_MS / 1000} s (${progress.done} of ${progress.total} done)`);
       peak = Math.max(peak, await generateDepth(ctx));
       if (!crashRestarted && (await crashFired(ctx))) {
         crashRestarted = true;

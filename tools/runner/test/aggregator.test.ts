@@ -37,9 +37,9 @@ describe("decide: PASS, FAIL, NA", () => {
     expect(decide(inv2, { evidence: [ev("public-api", 10), ev("runner-oracle", 0)], blockers: [] }).status).toBe("NA");
   });
 
-  it("a blocked check is NA with the reason, even with clean evidence", () => {
+  it("a blocked check is BLOCKED with the reason, even with clean evidence", () => {
     const r = decide(inv2, { evidence: [ev("public-api", 10), ev("runner-oracle", 10)], blockers: ["scoring unreachable"] });
-    expect(r).toMatchObject({ status: "NA", naReason: "scoring unreachable" });
+    expect(r).toMatchObject({ status: "BLOCKED", blockedReason: "scoring unreachable" });
   });
 
   it("a check not written yet is NA and says so", () => {
@@ -68,10 +68,10 @@ describe("self-check collector", () => {
     expect(r.status).toBe("FAIL");
   });
 
-  it("a check that throws gives NA with the reason, not PASS", async () => {
+  it("a check that throws gives BLOCKED with the reason, not PASS", async () => {
     const env = { world: newWorld(), selfChecks: indexSelfChecks([]) } as unknown as CheckEnv;
     const r = await checkInvariant(inv2, env, async () => { throw new Error("boom"); });
-    expect(r).toMatchObject({ status: "NA", naReason: "check crashed: boom" });
+    expect(r).toMatchObject({ status: "BLOCKED", blockedReason: "check crashed: boom" });
   });
 });
 

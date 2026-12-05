@@ -36,14 +36,24 @@ export function evaluateCardCoverage(expected: readonly string[], cards: readonl
   return evidence("runner-oracle", "every candidate the scenario seated holds exactly one valid card (no gaps)", expected.length, bad);
 }
 
-async function evaluatePdfs(env: CheckEnv, cards: readonly CardRow[]): Promise<Evidence> {
+// Keys restart with the ids at every reset, so a file from an earlier run would satisfy a bare "exists".
+// The runner empties the card bucket on reset (see reset.ts); a zero-byte object also fails.
+export function evaluatePdfSizes(cards: readonly CardRow[], sizes: readonly (number | null)[]): Evidence {
   const bad: unknown[] = [];
+  cards.forEach((c, j) => {
+    const size = sizes[j];
+    if (size === null || size === undefined) bad.push({ candidateId: c.candidateId, version: c.version, objectKey: c.objectKey, problem: "PDF missing" });
+    else if (size === 0) bad.push({ candidateId: c.candidateId, version: c.version, objectKey: c.objectKey, problem: "PDF is empty" });
+  });
+  return evidence("object-store", "every card's PDF exists in the object store and is not empty", cards.length, bad, cards.length);
+}
+
+async function evaluatePdfs(env: CheckEnv, cards: readonly CardRow[]): Promise<Evidence> {
+  const sizes: (number | null)[] = [];
   for (let i = 0; i < cards.length; i += 32) {
-    const chunk = cards.slice(i, i + 32);
-    const found = await Promise.all(chunk.map((c) => env.s3.exists(CARD_BUCKET, c.objectKey)));
-    chunk.forEach((c, j) => { if (!found[j]) bad.push({ candidateId: c.candidateId, version: c.version, objectKey: c.objectKey, problem: "PDF missing" }); });
+    sizes.push(...(await Promise.all(cards.slice(i, i + 32).map((c) => env.s3.size(CARD_BUCKET, c.objectKey)))));
   }
-  return evidence("object-store", "every card's PDF exists in the object store", cards.length, bad);
+  return evaluatePdfSizes(cards, sizes);
 }
 
 async function evaluateOldTokens(env: CheckEnv, tokens: readonly string[], notes: string[], blockers: string[]): Promise<Evidence | null> {
@@ -53,7 +63,7 @@ async function evaluateOldTokens(env: CheckEnv, tokens: readonly string[], notes
     try {
       const res = await env.api.lookup.verify(t);
       const code = (res.body as { error?: { code?: string } } | null)?.error?.code;
-      if (res.status === 404 && code === "ROUTE_NOT_FOUND") { notes.push("old QR tokens not checked: lookup has no verify route yet"); return null; }
+      if (res.status === 404 && code === "ROUTE_NOT_FOUND") { blockers.push("old QR tokens not checked: the lookup verify route answered ROUTE_NOT_FOUND"); return null; }
       checked++;
       const body = lookupApi.VerifyResponseSchema.safeParse(res.body);
       if (res.status === 200 && (!body.success || body.data.valid)) bad.push({ token: t.slice(0, 8), problem: "old token still verifies as valid" });

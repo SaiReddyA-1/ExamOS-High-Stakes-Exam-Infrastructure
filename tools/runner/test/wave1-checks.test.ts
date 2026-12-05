@@ -40,7 +40,7 @@ describe("INV1 gateway ledger", () => {
 
   it("one settled charge per order is clean", () => {
     expect(evaluateSettledPerOrder(clean)).toMatchObject({ source: "simulator-ledger", checked: 2, violations: 0 });
-    expect(evaluatePayers([{ candidateId: "C0000001", orderId: "o1", expectPaid: true, declinedFirst: false }], clean).violations).toBe(0);
+    expect(evaluatePayers([{ candidateId: "C0000001", orderId: "o1", expectPaid: true, declinedFirst: false }, { candidateId: "C0000002", orderId: "o2", expectPaid: true, declinedFirst: true }], clean).violations).toBe(0);
   });
   it("two settled charges on one order is a violation; a refunded surplus is not", () => {
     expect(evaluateSettledPerOrder([...clean, charge("o1", "a9")]).violations).toBe(1);
@@ -51,7 +51,7 @@ describe("INV1 gateway ledger", () => {
     expect(evaluateRefunds([...clean, refund("t-zz")]).violations).toBe(1);
   });
   it("a paid order with no settled charge is a violation", () => {
-    expect(evaluatePayers([{ candidateId: "C0000002", orderId: "o9", expectPaid: true, declinedFirst: false }], clean).violations).toBe(1);
+    expect(evaluatePayers([{ candidateId: "C0000001", orderId: "o1", expectPaid: true, declinedFirst: false }, { candidateId: "C0000002", orderId: "o2", expectPaid: true, declinedFirst: true }, { candidateId: "C0000003", orderId: "o9", expectPaid: true, declinedFirst: false }], clean).violations).toBe(1);
   });
   it("platform totals that differ from the gateway are a violation", () => {
     const summary = { orders: { created: 0, pending: 0, paid: 2, waived: 0 }, attempts: { pending: 0, succeeded: 2, failed: 1, surplus: 0 }, charges: { count: 2, amountPaise: 100000 }, refunds: { count: 0, amountPaise: 0 } };

@@ -69,6 +69,18 @@ export function evaluatePayers(payers: readonly PayerRecord[], ledger: readonly 
     const want = p.expectPaid ? 1 : 0;
     if (n !== want) bad.push({ candidateId: p.candidateId, orderId: p.orderId, settledCharges: n, expected: want });
   }
+  // Each applicant pays once: settled charges are grouped by candidate, and a settled charge on an order the
+  // runner never recorded is a violation (a second order for the same applicant would show up here).
+  if (payers.length > 0) {
+    const owner = new Map(payers.map((p) => [p.orderId, p.candidateId]));
+    const perCandidate = new Map<string, number>();
+    for (const [orderRef, charges] of settled) {
+      const who = owner.get(orderRef);
+      if (who === undefined) { bad.push({ orderRef, settledCharges: charges.length, problem: "settled charge on an order the runner did not record" }); continue; }
+      perCandidate.set(who, (perCandidate.get(who) ?? 0) + charges.length);
+    }
+    for (const [candidateId, n] of perCandidate) if (n > 1) bad.push({ candidateId, settledCharges: n, problem: "applicant charged more than once across orders" });
+  }
   return evidence("simulator-ledger", "orders the runner paid: exactly one settled charge each (unpaid: none)", payers.length, bad);
 }
 

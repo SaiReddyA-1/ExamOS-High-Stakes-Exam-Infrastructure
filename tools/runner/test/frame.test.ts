@@ -35,7 +35,7 @@ describe("scoreboard", () => {
   it("never prints 10/10 and counts n/a honestly", () => {
     const text = formatScoreboard([outcome({})], { selector: "1", seed: 42, scale: "small", verbose: false });
     expect(text).not.toMatch(/10\/10/);
-    expect(countStatuses(ten(["INV2"], ["INV3"]))).toEqual({ hold: 1, fail: 1, na: 8 });
+    expect(countStatuses(ten(["INV2"], ["INV3"]))).toEqual({ hold: 1, fail: 1, na: 8, blocked: 0 });
   });
 
   it("explains a failed row and prints the summary with the reproduce command", () => {
@@ -102,13 +102,14 @@ describe("frame helpers", () => {
     expect(() => parseQueues("garbage")).toThrow();
   });
 
-  it("ignores a queue with no consumer, since nothing can drain it", () => {
+  it("counts a queue with no consumer unless it is named expected idle", () => {
     const q = parseQueues({ queues: [
       { name: "lookup.events", exists: true, ready: 40, unacked: 0, consumers: 0 },
       { name: "scoring.jobs", exists: true, ready: 2, unacked: 0, consumers: 1 },
       { name: "notifications.events", exists: false, ready: 0, unacked: 0, consumers: 0 },
     ] });
-    expect(busyQueues(q).map((x) => x.name)).toEqual(["scoring.jobs"]);
+    expect(busyQueues(q).map((x) => x.name)).toEqual(["lookup.events", "scoring.jobs"]);
+    expect(busyQueues(q, ["lookup.events"]).map((x) => x.name)).toEqual(["scoring.jobs"]);
     expect(busyQueues(parseMgmtWaitQueues([{ name: "ph.wait.5s", messages_ready: 3 }])).map((x) => x.name)).toEqual(["ph.wait.5s"]);
   });
 
