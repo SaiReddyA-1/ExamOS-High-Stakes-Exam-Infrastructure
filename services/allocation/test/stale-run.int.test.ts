@@ -1,7 +1,7 @@
 // Audit C2: a run stuck in running is failed by the sweeper and the one-active-run index is freed.
 // A run whose row a live worker holds locked is left alone.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "@ph/platform";
+import { clock, configureOutbox, createDb, currentTraceId } from "@ph/platform";
 import { call, pool, reset } from "./helpers.js";
 import { sweepStaleRuns } from "../src/usecases/sweep-runs.js";
 
@@ -14,6 +14,7 @@ const insertRunning = (id: string, ageSeconds: number) =>
   );
 
 beforeAll(async () => {
+  configureOutbox({ serviceName: "allocation-test", now: () => clock.now(), currentTraceId });
   await reset();
 });
 

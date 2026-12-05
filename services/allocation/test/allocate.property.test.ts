@@ -4,7 +4,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { mulberry32, shuffle } from "@ph/testkit";
 import { allocate } from "../src/domain/allocate.js";
-import { resultHash } from "../src/domain/hash.js";
+import { inputHash, resultHash } from "../src/domain/hash.js";
+import { allocate as allocateObjects } from "./reference/allocate-objects.js";
+import { inputHash as inputHashObjects } from "./reference/hash-objects.js";
 import type { AllocationInput, ApplicantIn, SeatIn, SeatType, ShiftId } from "../src/domain/types.js";
 
 const DISTRICTS = ["D1", "D2", "D3", "D4", "D9"];
@@ -127,6 +129,17 @@ describe("allocate: properties", () => {
         expect(allocate(input, w.seed)).toEqual(a);
         expect(resultHash(allocate(permuted, w.seed).assignments)).toBe(resultHash(a.assignments));
         expect(allocate(permuted, w.seed)).toEqual(a);
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  it("the compact engine gives exactly the result and hashes of the plain object reference", () => {
+    fc.assert(
+      fc.property(world, (w) => {
+        const input = build(w);
+        expect(allocate(input, w.seed)).toEqual(allocateObjects(input, w.seed));
+        expect(inputHash(input, w.seed)).toBe(inputHashObjects(input, w.seed));
       }),
       { numRuns: 1000 },
     );

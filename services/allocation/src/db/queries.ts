@@ -3,7 +3,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { ActiveSeat } from "../domain/diff.js";
-import type { AllocationInput, ApplicantIn, CentreIn, SeatIn, SeatType, ShiftId, UnplacedReason } from "../domain/types.js";
+import { InputBuilder, type CompactInput } from "../domain/compact.js";
+import type { SeatType, ShiftId, UnplacedReason } from "../domain/types.js";
 
 /** The database or a transaction. */
 export type Exec = Pick<NodePgDatabase, "execute">;
@@ -35,8 +36,8 @@ export function constraintOf(err: unknown): string | undefined {
   return undefined;
 }
 
-/** Fixed-width UTC text, so the pure function can order application times as plain strings. */
-const APPLIED_AT_UTC = sql`to_char(applied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+/** Applicants are read in key order batches of this size, so no query result holds them all. */
+export const LOAD_BATCH = 10_000;
 
 interface ApplicantRow {
   candidate_id: string;
@@ -45,40 +46,47 @@ interface ApplicantRow {
   p3: string;
   need_ground: boolean;
   need_scribe: boolean;
-  applied_at: string;
+  at: string;
 }
 
-/** Everything the rule reads: all applicants, active centres, their open seats. */
-export async function loadInput(ex: Exec): Promise<AllocationInput> {
-  const a = await rows<ApplicantRow>(
-    ex,
-    sql`select candidate_id, district_prefs[1] as p1, district_prefs[2] as p2, district_prefs[3] as p3,
-               need_ground, need_scribe, ${APPLIED_AT_UTC} as applied_at
-        from applicants`,
-  );
-  const applicants: ApplicantIn[] = a.map((r) => ({
-    candidateId: r.candidate_id,
-    districtPrefs: [r.p1, r.p2, r.p3],
-    needGround: r.need_ground,
-    needScribe: r.need_scribe,
-    appliedAt: r.applied_at,
-  }));
+/**
+ * Everything the rule reads, in the compact form: all applicants (keyset batches over the primary
+ * key, straight into typed arrays), active centres, and the open seat numbers of each centre, shift
+ * and seat type as one array each (aggregated in PostgreSQL, so no row per seat reaches Node).
+ */
+export async function loadCompactInput(ex: Exec): Promise<CompactInput> {
+  const b = new InputBuilder();
+  let last = "";
+  for (;;) {
+    const a = await rows<ApplicantRow>(
+      ex,
+      sql`select candidate_id, district_prefs[1] as p1, district_prefs[2] as p2, district_prefs[3] as p3,
+                 need_ground, need_scribe, (extract(epoch from applied_at) * 1000000)::bigint as at
+          from applicants where candidate_id > ${last} order by candidate_id limit ${LOAD_BATCH}`,
+    );
+    for (const r of a) b.addApplicant(r.candidate_id, r.p1, r.p2, r.p3, r.need_ground, r.need_scribe, Number(r.at));
+    if (a.length < LOAD_BATCH) break;
+    last = (a[a.length - 1] as ApplicantRow).candidate_id;
+  }
   const c = await rows<{ centre_id: string; district: string }>(ex, sql`select centre_id, district from centres where status = 'active'`);
-  const centres: CentreIn[] = c.map((r) => ({ centreId: r.centre_id, district: r.district }));
-  const s = await rows<{ centre_id: string; shift_id: ShiftId; seat_no: number; seat_type: SeatType }>(
+  for (const r of c) b.addCentre(r.centre_id, r.district);
+  const s = await rows<{ centre_id: string; shift_id: ShiftId; seat_type: SeatType; seat_nos: number[] }>(
     ex,
-    sql`select s.centre_id, s.shift_id, s.seat_no, s.seat_type
+    sql`select s.centre_id, s.shift_id, s.seat_type, array_agg(s.seat_no order by s.seat_no) as seat_nos
         from seats s join centres c on c.centre_id = s.centre_id
-        where s.status = 'open' and c.status = 'active'`,
+        where s.status = 'open' and c.status = 'active'
+        group by s.centre_id, s.shift_id, s.seat_type`,
   );
-  const seats: SeatIn[] = s.map((r) => ({ centreId: r.centre_id, shiftId: r.shift_id, seatNo: r.seat_no, seatType: r.seat_type }));
-  return { applicants, centres, seats };
+  for (const r of s) b.addSeats(r.centre_id, r.shift_id, r.seat_type, r.seat_nos);
+  return b.build();
 }
 
-export async function loadActiveSeats(ex: Exec): Promise<ActiveSeat[]> {
+/** One batch of active seats after the given candidate id, in key order (keyset paging, no big result). */
+export async function loadActiveSeatsAfter(ex: Exec, after: string, limit = LOAD_BATCH): Promise<ActiveSeat[]> {
   const r = await rows<{ candidate_id: string; centre_id: string; shift_id: ShiftId; seat_no: number }>(
     ex,
-    sql`select candidate_id, centre_id, shift_id, seat_no from assignments where status = 'active'`,
+    sql`select candidate_id, centre_id, shift_id, seat_no from assignments
+        where status = 'active' and candidate_id > ${after} order by candidate_id limit ${limit}`,
   );
   return r.map((x) => ({ candidateId: x.candidate_id, centreId: x.centre_id, shiftId: x.shift_id, seatNo: x.seat_no }));
 }

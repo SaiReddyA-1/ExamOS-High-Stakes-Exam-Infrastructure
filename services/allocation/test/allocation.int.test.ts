@@ -8,10 +8,11 @@ import {
 
 const N = 20_000;
 const SEED = 42;
-// 30 centres x 3 shifts x 223 seats = 20,070 seats: 18,630 general for about 18,800 general
-// candidates, 1,080 ground for about 1,000, 360 scribe for about 200. Too tight on purpose, so
-// some general candidates are unplaced and the unplaced path is exercised.
-const CAP = { general: 207, ground: 12, scribe: 4 };
+// 30 centres x 3 shifts x 206 seats = 18,540 seats for 20,000 applicants: 17,100 general for about
+// 18,800 general candidates, 1,080 ground for about 1,000, 360 scribe for about 200. Too tight on
+// purpose, so some general candidates are unplaced and the unplaced path is exercised. The leftover
+// ground and scribe seats go to general candidates (decision D-30), so every seat ends up used.
+const CAP = { general: 190, ground: 12, scribe: 4 };
 const centres = centresPerDistrict(CAP);
 
 let seeded: Seeded[] = [];
@@ -35,7 +36,7 @@ describe("scenario 2 at 20,000", () => {
     const r = await call<{ centres: unknown[] }>("PUT", "/admin/centres", { centres });
     expect(r.status).toBe(200);
     expect(r.body.centres).toHaveLength(30);
-    expect(await count("select count(*) from seats")).toBe(30 * 3 * 223);
+    expect(await count("select count(*) from seats")).toBe(30 * 3 * 206);
   });
 
   it("runs once, places or lists every applicant, and stores matching hashes", async () => {
@@ -47,6 +48,8 @@ describe("scenario 2 at 20,000", () => {
     expect(first.status).toBe("completed");
     expect(first.assigned + first.unplaced).toBe(N);
     expect(first.unplaced).toBeGreaterThan(0);
+    // Nobody is unplaced while a seat is free: every seat is taken (every need was met).
+    expect(first.assigned).toBe(30 * 3 * 206);
     expect(first.written).toBe(first.assigned);
     firstExport = (await exportAll<ExportItem>("/admin/allocation/assignments")).items;
     expect(hashOf(firstExport)).toBe(first.resultHash);
@@ -177,11 +180,10 @@ describe("database refuses what the invariants forbid", () => {
 
   it("a second active seat for one candidate fails with uq_assignments_active_candidate", async () => {
     const holder = firstExport[1] as ExportItem;
-    const free = (await pool.query<{ centre_id: string; shift_id: string; seat_no: number; seat_type: string }>(
-      `select s.centre_id, s.shift_id, s.seat_no, s.seat_type from seats s
-       where not exists (select 1 from assignments a where a.status = 'active' and a.centre_id = s.centre_id and a.shift_id = s.shift_id and a.seat_no = s.seat_no)
-       limit 1`,
-    )).rows[0];
+    // Every seat is taken (D-30), so free one by ending another candidate's seat first.
+    const freed = firstExport[5] as ExportItem;
+    await pool.query("update assignments set status = 'superseded' where candidate_id = $1 and status = 'active'", [freed.candidateId]);
+    const free = { centre_id: freed.centreId, shift_id: freed.shiftId, seat_no: freed.seatNo, seat_type: freed.seatType };
     expect(free).toBeDefined();
     const name = await constraintOfInsert(insert, [holder.candidateId, 99, free?.centre_id, free?.shift_id, free?.seat_no, free?.seat_type, holder.runId]);
     expect(name).toBe("uq_assignments_active_candidate");
