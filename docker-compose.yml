@@ -230,6 +230,12 @@ services:
       SERVICE_NAME: scanning
       PORT: "4005"
       DATABASE_URL: postgres://scanning:dev-only-scanning@postgres:5432/scanning
+      HUB_API_KEY: dev-only-hub-key
+      CENTRE_API_KEY: dev-only-centre-key
+      INGEST_BACKLOG_LIMIT: "5000"
+      MAX_SHEET_BYTES: "8388608"
+      # A hub manifest is about 150 bytes per sheet, so a batch of thousands needs more than the 1mb default.
+      JSON_BODY_LIMIT: 8mb
     ports:
       - "4005:4005"
     depends_on: *infra-ready
@@ -243,6 +249,7 @@ services:
       <<: *node-env
       SERVICE_NAME: ingest-worker
       DATABASE_URL: postgres://scanning:dev-only-scanning@postgres:5432/scanning
+      INGEST_PREFETCH: "8"
     depends_on: *infra-ready
     # on-failure: a copy that crashes (a poison message, a crash point) comes back, so the poison message is
     # counted to its dead-letter queue and the queue never stops. `docker kill` is a manual stop: that copy
@@ -395,6 +402,7 @@ services:
       <<: *node-env
       SERVICE_NAME: sim-hub
       PORT: "4104"
+      HUB_API_KEY: dev-only-hub-key
     ports:
       - "4104:4104"
     healthcheck: *http-health
@@ -447,6 +455,7 @@ services:
       <<: *node-env
       SERVICE_NAME: runner
       STAFF_USERS: *staff-users
+      CENTRE_API_KEY: dev-only-centre-key
 
   seed:
     <<: *node
@@ -456,6 +465,7 @@ services:
       <<: *node-env
       SERVICE_NAME: seed
       STAFF_USERS: *staff-users
+      CENTRE_API_KEY: dev-only-centre-key
 
   loadtest:
     image: grafana/k6:latest
