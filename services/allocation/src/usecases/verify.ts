@@ -2,6 +2,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { conflict, logger } from "@ph/platform";
 import { allocateCompact, unplacedById } from "../domain/allocate.js";
 import { inputHashCompact, resultHashCompact } from "../domain/hash.js";
+import { trackHeapPeak } from "../heap.js";
 import { activeHash, latestCompletedRun, loadCompactInput, loadUnplaced } from "../db/queries.js";
 
 /**
@@ -13,6 +14,7 @@ import { activeHash, latestCompletedRun, loadCompactInput, loadUnplaced } from "
  * It proves "the stored state is what this code produces", not that the rule itself is right.
  */
 export async function verifyAllocation(db: NodePgDatabase) {
+  const heap = trackHeapPeak();
   const out = await db.transaction(
     async (tx) => {
       const run = await latestCompletedRun(tx);
@@ -31,7 +33,7 @@ export async function verifyAllocation(db: NodePgDatabase) {
   const recomputedUnplaced = unplacedById(recomputed);
   const unplacedMatch = recomputedUnplaced.length === stored.size && recomputedUnplaced.every((u) => stored.get(u.candidateId) === u.reason);
   const match = recomputedHash === run.result_hash && active.hash === run.result_hash && inputUnchanged && unplacedMatch;
-  logger.info({ runId: run.run_id, match, inputUnchanged, unplacedMatch }, "allocation verified");
+  logger.info({ runId: run.run_id, match, inputUnchanged, unplacedMatch, heapPeakMb: heap.stop() }, "allocation verified");
   return {
     match,
     storedHash: run.result_hash,

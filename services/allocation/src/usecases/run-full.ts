@@ -9,6 +9,7 @@ import { compareText } from "../domain/allocate.js";
 import { inputHashCompact, resultHashCompact } from "../domain/hash.js";
 import { EXAM_SCHEDULE } from "../domain/schedule.js";
 import type { AssignmentOut, UnplacedOut } from "../domain/types.js";
+import { trackHeapPeak } from "../heap.js";
 import { ALLOCATION_LOCK_KEY, BATCH_ROWS, chunks, loadActiveSeatsAfter, loadCompactInput, loadUnplaced, rows } from "../db/queries.js";
 
 /** PLAN E.2: allocation.jobs gets 3 attempts, then the dead-letter queue and a failed run. */
@@ -254,6 +255,7 @@ async function computeAndWrite(db: NodePgDatabase, runId: string, producer: stri
     const run = await lockRun(tx, runId);
     if (!run) return "noop";
     const t0 = clock.realNow();
+    const heap = trackHeapPeak();
     const input = await loadCompactInput(tx);
     const t1 = clock.realNow();
     const ih = inputHashCompact(input, run.seed);
@@ -262,6 +264,7 @@ async function computeAndWrite(db: NodePgDatabase, runId: string, producer: stri
     const t2 = clock.realNow();
     const prior = await priorResultHash(tx, runId, ih);
     if (prior !== undefined && prior !== rh) {
+      heap.stop();
       await failRun(tx, runId, `same input hash ${ih} gave result ${rh}, earlier run gave ${prior}`);
       return "nondeterministic";
     }
@@ -274,7 +277,7 @@ async function computeAndWrite(db: NodePgDatabase, runId: string, producer: stri
     await crashPoint("allocation.run.before_commit");
     logger.info(
       { runId, applicants: input.n, assigned: result.assigned, unplaced: result.unplaced, ...counts, events,
-        dryRun: run.dryRun, loadMs: t1 - t0, computeMs: t2 - t1, writeMs: t3 - t2, eventsMs: t4 - t3, totalMs: t4 - t0 },
+        dryRun: run.dryRun, loadMs: t1 - t0, computeMs: t2 - t1, writeMs: t3 - t2, eventsMs: t4 - t3, totalMs: t4 - t0, heapPeakMb: heap.stop() },
       "allocation run completed",
     );
     return "completed";
