@@ -201,6 +201,7 @@ services:
       SERVICE_NAME: admitcard
       PORT: "4004"
       DATABASE_URL: postgres://admitcard:dev-only-admitcard@postgres:5432/admitcard
+      PUBLIC_BASE_URL: http://localhost:8080
     ports:
       - "4004:4004"
     depends_on: *infra-ready
@@ -214,6 +215,11 @@ services:
       <<: *node-env
       SERVICE_NAME: admitcard-worker
       DATABASE_URL: postgres://admitcard:dev-only-admitcard@postgres:5432/admitcard
+      # The QR code on a card points at <PUBLIC_BASE_URL>/verify/<token> (the web entry point).
+      PUBLIC_BASE_URL: http://localhost:8080
+      ADMITCARD_PREFETCH: "4"
+      ADMITCARD_SWEEP_STALE_SECONDS: "120"
+      ADMITCARD_SWEEP_INTERVAL_MS: "15000"
     depends_on: *infra-ready
     deploy:
       replicas: 2
