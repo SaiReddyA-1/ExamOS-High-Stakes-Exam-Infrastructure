@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import express from "express";
 import { z } from "zod";
-import { CandidateIdSchema, ShiftIdSchema, encodeSheet } from "@ph/contracts";
+import { CandidateIdSchema, ShiftIdSchema, encodeSheet, simulatorsApi } from "@ph/contracts";
 import { clock, initPlatform, loadConfig, logger } from "@ph/platform";
 import { chance, makeAnswers, mulberry32, seedFrom } from "@ph/testkit";
 
@@ -54,16 +54,7 @@ interface Plan {
   declared: boolean;
   truncatedDone: boolean;
 }
-interface LedgerEntry {
-  seq: number;
-  batchRef: string;
-  sheetRef: string;
-  sha256: string;
-  outcome: "declared" | "sent" | "truncated" | "rejected" | "retry" | "broken";
-  size: number;
-  httpStatus: number | null;
-  at: string;
-}
+type LedgerEntry = simulatorsApi.HubLedgerEntry;
 
 const plans = new Map<string, Plan>();
 const ledger: LedgerEntry[] = [];

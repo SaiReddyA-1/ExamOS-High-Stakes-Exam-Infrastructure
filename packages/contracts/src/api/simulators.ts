@@ -45,3 +45,24 @@ export const GatewayFaultsSchema = z
   })
   .strict();
 export type GatewayFaults = z.infer<typeof GatewayFaultsSchema>;
+
+// Scanning hub simulator (port 4104), GET /control/ledger. Same ledger rule: items in the order they happened, `seq` from 1.
+/**
+ * `declared`: every manifest entry once, when the hub posts the batch. `sent`, `truncated` and `rejected` are real PUTs
+ * (`truncated` sent fewer bytes than declared). `retry`: a 503 answered with Retry-After. `broken`: an entry not sent because the hub stopped on command.
+ */
+export const HubLedgerEntrySchema = z.object({
+  seq: z.number().int().positive(),
+  batchRef: z.string().min(1),
+  sheetRef: z.string().min(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  outcome: z.enum(["declared", "sent", "truncated", "rejected", "retry", "broken"]),
+  /** declared size of the sheet in bytes */
+  size: z.number().int().nonnegative(),
+  /** HTTP status of the PUT; null for declared and broken */
+  httpStatus: z.number().int().nullable(),
+  at: IsoSchema,
+});
+export type HubLedgerEntry = z.infer<typeof HubLedgerEntrySchema>;
+export const HubLedgerSchema = z.object({ items: z.array(HubLedgerEntrySchema) });
+export type HubLedger = z.infer<typeof HubLedgerSchema>;
