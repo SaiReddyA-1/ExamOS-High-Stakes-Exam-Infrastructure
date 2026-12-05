@@ -1,6 +1,6 @@
 {
-  "id": "e131f524-5fcf-458e-96a6-129ff5d79e9c",
-  "prevId": "135cdcf0-9658-4c2e-b6ab-8c1d2479ce12",
+  "id": "4b182d10-ca38-4da1-85aa-e07536b62d69",
+  "prevId": "d16c478a-2ffd-4a5b-b6c0-4b3f235d5403",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -454,9 +454,15 @@
         }
       },
       "indexes": {
-        "ix_outbox_unpublished": {
-          "name": "ix_outbox_unpublished",
+        "ix_outbox_relay_order": {
+          "name": "ix_outbox_relay_order",
           "columns": [
+            {
+              "expression": "coalesce(priority, 5) desc",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "seq",
               "isExpression": false,

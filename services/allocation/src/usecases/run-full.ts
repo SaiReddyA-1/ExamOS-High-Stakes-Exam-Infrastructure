@@ -3,7 +3,7 @@
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EVENTS_EXCHANGE, routingKeyFor, SeatAssignedSchema } from "@ph/contracts";
-import { clock, crashPoint, currentTraceId, emit, logger, PermanentError, type Tx } from "@ph/platform";
+import { clock, crashPoint, currentTraceId, emit, isInfrastructureError, logger, PermanentError, type Tx } from "@ph/platform";
 import { allocate } from "../domain/allocate.js";
 import { diffResult } from "../domain/diff.js";
 import { inputHash, resultHash } from "../domain/hash.js";
@@ -248,6 +248,9 @@ export async function executeFullRun(db: NodePgDatabase, runId: string, producer
   try {
     await computeAndWrite(db, runId, producer);
   } catch (err) {
+    // A database or broker outage is not the run's fault: the wrapper retries it without using an
+    // attempt, and the claim counter above still bounds a run that keeps dying.
+    if (isInfrastructureError(err)) throw err;
     const reason = err instanceof Error ? err.message : String(err);
     if (err instanceof PermanentError || claim.attempts >= MAX_RUN_ATTEMPTS) {
       await failRun(db, runId, reason.slice(0, 500));

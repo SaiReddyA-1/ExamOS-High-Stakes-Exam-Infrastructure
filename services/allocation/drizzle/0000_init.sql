@@ -125,5 +125,5 @@ CREATE UNIQUE INDEX "uq_assignments_active_seat" ON "assignments" USING btree ("
 CREATE UNIQUE INDEX "uq_assignments_active_candidate" ON "assignments" USING btree ("candidate_id") WHERE status = 'active';--> statement-breakpoint
 CREATE INDEX "ix_assignments_run" ON "assignments" USING btree ("run_id");--> statement-breakpoint
 CREATE INDEX "ix_centres_district" ON "centres" USING btree ("district");--> statement-breakpoint
-CREATE INDEX "ix_outbox_unpublished" ON "outbox" USING btree ("seq") WHERE published_at is null;--> statement-breakpoint
+CREATE INDEX "ix_outbox_relay_order" ON "outbox" USING btree (coalesce(priority, 5) desc,"seq") WHERE published_at is null;--> statement-breakpoint
 CREATE INDEX "ix_outbox_trace_id" ON "outbox" USING btree ("trace_id");
