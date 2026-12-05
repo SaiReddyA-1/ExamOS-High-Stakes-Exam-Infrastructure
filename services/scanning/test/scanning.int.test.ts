@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { encodeSheet } from "@ph/contracts";
 import { buildBusDeps, createDb, initPlatform, loadConfig, storage } from "@ph/platform";
 import { makeAnswers } from "@ph/testkit";
+import { sql } from "drizzle-orm";
+import { scanningChecks } from "../src/invariants.js";
 import { BUCKET, loadScanningConfig } from "../src/config.js";
 import { sheetSetHash } from "../src/domain/manifest.js";
 import { ingestSheet } from "../src/usecases/ingest-sheet.js";
@@ -261,8 +263,6 @@ describe("attendance and intake", () => {
   });
 
   it("closes intake only when nothing is open, once, with the hash of the released sheet ids", async () => {
-    await controller("POST", "/control/reset");
-    await hubCall("POST", "/control/reset");
     const candidates = ids(8000, 10);
     await hubCall("POST", "/control/hub/upload", { hubId: "HUB-I", batchRef: "I1", shiftId: "S2", candidateIds: candidates, seed: 4 });
     await waitFor("ingest", async () => (await unread()) === 0);
@@ -309,15 +309,19 @@ describe("exports and self-checks", () => {
   });
 
   it("can fail: a candidate with two scoreable sheets is reported", async () => {
-    await pool.query(`drop index uq_sheets_candidate_scoreable`);
-    try {
-      await pool.query(`update sheets set candidate_id = (select candidate_id from sheets where status = 'released' limit 1) where sheet_id = (select sheet_id from sheets where status = 'released' offset 1 limit 1)`);
-      const checks = (await controller("GET", "/ops/invariants")).body as { id: string; ok: boolean; violations: number }[];
-      expect(checks.find((c) => c.id === "INV4")?.ok).toBe(false);
-    } finally {
-      await controller("POST", "/control/reset");
-      await pool.query(`create unique index uq_sheets_candidate_scoreable on sheets (candidate_id) where status in ('read', 'awaiting_attendance', 'released')`);
-    }
+    // Inside a transaction that is rolled back, so nothing is left behind and the real index stays.
+    const sentinel = new Error("rollback");
+    let result: { id: string; ok: boolean }[] = [];
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`drop index uq_sheets_candidate_scoreable`);
+      await tx.execute(sql`update sheets set candidate_id = (select candidate_id from sheets where status = 'released' limit 1)
+        where sheet_id = (select sheet_id from sheets where status = 'released' offset 1 limit 1)`);
+      result = await scanningChecks(tx as unknown as typeof db);
+      throw sentinel;
+    }).catch((err: unknown) => {
+      if (err !== sentinel) throw err;
+    });
+    expect(result.find((c) => c.id === "INV4")?.ok).toBe(false);
   });
 });
 
