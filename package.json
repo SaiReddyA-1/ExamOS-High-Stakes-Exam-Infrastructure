@@ -1,0 +1,33 @@
+{
+  "name": "parikshahub",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "simulators",
+    "tools/runner",
+    "web"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:unit": "npm run test:unit --workspaces --if-present",
+    "test:int": "npm run test:int --workspaces --if-present",
+    "test:scenarios": "vitest run --passWithNoTests tests/scenarios.test.ts",
+    "test:property": "vitest run --passWithNoTests tests/property",
+    "test": "npm run test:unit && npm run test:int && npm run test:scenarios && npm run test:property",
+    "lint:dashes": "node tools/scripts/check-dashes.mjs",
+    "lint:clock": "node tools/scripts/check-clock.mjs",
+    "check": "npm run typecheck && npm run lint:dashes && npm run lint:clock && npm run test:unit"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "tsx": "4.23.15",
+    "vitest": "5.1.2",
+    "@types/node": "24.19.4"
+  }
+}

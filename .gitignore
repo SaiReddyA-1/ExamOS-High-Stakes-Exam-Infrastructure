@@ -1,0 +1,8 @@
+node_modules
+.tmp
+dist
+*.log
+.env
+runner-report.json
+AGENTS.md
+docs/LEARNING.md

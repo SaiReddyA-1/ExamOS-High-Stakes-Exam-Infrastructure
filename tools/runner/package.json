@@ -1,0 +1,20 @@
+{
+  "name": "@ph/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test:unit": "vitest run --passWithNoTests --exclude \"**/node_modules/**\" --exclude \"**/*.int.test.ts\"",
+    "test:int": "vitest run --passWithNoTests --exclude \"**/node_modules/**\" .int.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ph/platform": "*",
+    "@ph/contracts": "*",
+    "@ph/testkit": "*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {}
+}
