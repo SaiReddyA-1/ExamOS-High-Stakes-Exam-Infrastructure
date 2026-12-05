@@ -33,7 +33,7 @@ interface WriteCounts {
 export async function claimRun(db: NodePgDatabase, runId: string): Promise<{ attempts: number } | null> {
   const r = await rows<{ attempts: number }>(
     db,
-    sql`update runs set status = 'running', attempts = attempts + 1
+    sql`update runs set status = 'running', attempts = attempts + 1, claimed_at = now()
         where run_id = ${runId} and status in ('queued', 'running')
           and run_id in (select run_id from runs where run_id = ${runId} for update skip locked)
         returning attempts`,
