@@ -1,0 +1,149 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub payments
+  version: 1.0.0
+  description: Fee orders, payment attempts, gateway callbacks and reconciliation. Money is integer paise. Errors are { error: { code, message, traceId } }.
+servers:
+  - url: http://localhost:4002
+paths:
+  /health:
+    get:
+      summary: Liveness
+      responses:
+        "200": { description: ok }
+  /me/orders:
+    get:
+      summary: The caller's own orders with their attempts
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders: { type: array, items: { $ref: "#/components/schemas/Order" } }
+  /orders/{orderId}:
+    get:
+      summary: One order. A candidate gets 404 for an order that is not theirs.
+      security: [{ bearer: [] }]
+      parameters:
+        - { in: path, name: orderId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { description: not found or not yours }
+  /orders/{orderId}/pay:
+    post:
+      summary: Pay an order
+      description: A paid order calls nothing. A pending attempt is reused (the gateway is idempotent on the attempt id). A new attempt only when every earlier attempt was confirmed failed by the gateway status query. A gateway timeout leaves the attempt pending and answers pending.
+      security: [{ bearer: [] }]
+      parameters:
+        - { in: path, name: orderId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: status of this attempt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [paid, pending, failed] }
+                  attemptId: { type: string }
+        "404": { description: not found or not yours }
+        "409": { description: waived order, or an earlier attempt is not settled as failed }
+  /gateway/callback:
+    post:
+      summary: Gateway callback (public, signed)
+      description: X-Gateway-Signature is the hex HMAC-SHA256 of the raw body. The event id is the dedupe key. 400 when the attempt, order or amount do not match what is stored; 401 on a bad signature.
+      parameters:
+        - { in: header, name: X-Gateway-Signature, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId, attemptRef, orderRef, status, amountPaise, gatewayTxnId]
+              properties:
+                eventId: { type: string }
+                attemptRef: { type: string }
+                orderRef: { type: string }
+                status: { type: string, enum: [succeeded, failed] }
+                amountPaise: { type: integer }
+                gatewayTxnId: { type: string, nullable: true }
+      responses:
+        "200":
+          description: received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { received: { type: boolean }, duplicate: { type: boolean } }
+        "400": { description: mismatch or unknown attempt }
+        "401": { description: bad signature }
+  /admin/discrepancies:
+    get:
+      summary: Disagreements between gateway evidence and stored state (controller)
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        orderId: { type: string }
+                        attemptId: { type: string, nullable: true }
+                        seen: { type: string, enum: [callback, status_query] }
+                        claimedStatus: { type: string }
+                        at: { type: string, format: date-time }
+                        resolved: { type: boolean }
+  /admin/summary:
+    get:
+      summary: Counts and sums for the invariant check (controller)
+      description: charges counts every charge ledger entry including surplus ones; refunds counts refund entries; feePaidOverOne lists candidate ids with more than one fee.paid event (should be empty).
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders: { type: object }
+                  attempts: { type: object }
+                  charges: { type: object, properties: { count: { type: integer }, amountPaise: { type: integer } } }
+                  refunds: { type: object, properties: { count: { type: integer }, amountPaise: { type: integer } } }
+                  feePaidOverOne: { type: array, items: { type: string } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Order:
+      type: object
+      properties:
+        orderId: { type: string, format: uuid }
+        purpose: { type: string, enum: [exam_fee, objection_fee] }
+        amountPaise: { type: integer }
+        status: { type: string, enum: [created, pending, paid, waived] }
+        attempts:
+          type: array
+          items:
+            type: object
+            properties:
+              attemptId: { type: string }
+              status: { type: string, enum: [pending, succeeded, failed, surplus] }
+              createdAt: { type: string, format: date-time }

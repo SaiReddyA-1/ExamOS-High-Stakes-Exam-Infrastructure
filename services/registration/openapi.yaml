@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub registration
+  version: 1.0.0
+  description: Applications, login, candidate photo. Errors are { error: { code, message, traceId } }.
+servers:
+  - url: http://localhost:4001
+paths:
+  /health:
+    get:
+      summary: Liveness
+      responses:
+        "200": { description: ok }
+  /auth/login:
+    post:
+      summary: Log in as staff (username and password) or as a candidate (candidate id and date of birth)
+      description: Public. 401 with one body for an unknown id and a wrong secret. 429 after 5 failed attempts for one id in 15 minutes, or too many from one address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { $ref: "#/components/schemas/StaffLogin" }
+                - { $ref: "#/components/schemas/CandidateLogin" }
+      responses:
+        "200":
+          description: token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { description: invalid body }
+        "401": { description: wrong id or secret }
+        "429": { description: too many failed attempts }
+  /applications:
+    post:
+      summary: Submit an application
+      description: Public. The Idempotency-Key header makes a retry return the same candidate. The same key with a different body gives 409 IDEMPOTENCY_KEY_REUSED. Emits application.submitted. A default photo is stored as version 1.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateApplication" }
+      responses:
+        "201":
+          description: created or replayed (header Idempotent-Replayed on a replay)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreateApplicationResponse" }
+        "400": { description: missing key or invalid body }
+        "409": { description: key reused with a different body }
+  /me/application:
+    get:
+      summary: The caller's own application
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyApplication" }
+        "401": { description: no or bad token }
+        "403": { description: not a candidate }
+        "404": { description: not found }
+  /me/photo:
+    put:
+      summary: Replace the photo (raw PNG or JPEG, at most 200 KB)
+      description: The type is decided by the first bytes. Emits photo.updated.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+      responses:
+        "200":
+          description: new version
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { photoVersion: { type: integer } }
+        "400": { description: no body }
+        "413": { description: larger than 200 KB }
+        "415": { description: not a PNG or JPEG }
+  /control/bulk-applicants:
+    post:
+      summary: Create confirmed synthetic applicants (CONTROL_API=on, role controller)
+      description: Emits application.confirmed for each. Idempotent per seed and position (a repeated seed adds nothing).
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count, seed, groundPercent, scribePercent, districts, posts]
+              properties:
+                count: { type: integer, minimum: 1 }
+                seed: { type: integer }
+                groundPercent: { type: number }
+                scribePercent: { type: number }
+                districts: { type: array, items: { type: string } }
+                posts: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: how many were created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { created: { type: integer } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    StaffLogin:
+      type: object
+      required: [username, password]
+      properties: { username: { type: string }, password: { type: string } }
+    CandidateLogin:
+      type: object
+      required: [candidateId, dob]
+      properties: { candidateId: { type: string, example: C0000042 }, dob: { type: string, example: "1995-04-12" } }
+    LoginResponse:
+      type: object
+      properties: { token: { type: string }, role: { type: string, enum: [candidate, controller, reviewer, helpdesk, department] } }
+    CreateApplication:
+      type: object
+      required: [name, dob, phone, whatsappOptIn, districtPrefs, needs, postPrefs, feeCategory]
+      properties:
+        name: { type: string }
+        dob: { type: string, example: "1995-04-12" }
+        phone: { type: string }
+        whatsappOptIn: { type: boolean }
+        districtPrefs: { type: array, minItems: 3, maxItems: 3, items: { type: string } }
+        needs:
+          type: object
+          properties: { groundFloor: { type: boolean }, scribe: { type: boolean } }
+        postPrefs: { type: array, items: { type: string } }
+        feeCategory: { type: string, enum: [general, waived] }
+    CreateApplicationResponse:
+      type: object
+      properties: { candidateId: { type: string }, token: { type: string } }
+    MyApplication:
+      type: object
+      properties:
+        candidateId: { type: string }
+        name: { type: string }
+        dob: { type: string }
+        phone: { type: string }
+        whatsappOptIn: { type: boolean }
+        districtPrefs: { type: array, items: { type: string } }
+        needs: { type: object }
+        postPrefs: { type: array, items: { type: string } }
+        feeCategory: { type: string }
+        status: { type: string, enum: [submitted, confirmed] }
+        appliedAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        photoVersion: { type: integer, nullable: true }
