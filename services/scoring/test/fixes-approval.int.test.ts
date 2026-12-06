@@ -30,6 +30,14 @@ describe("item 1: diff against the last approved revision, approve in order on t
     expect(entries).toHaveLength(6);
     // Revision 1 was never approved, so the public has seen nothing: no change to explain.
     for (const e of entries) expect([e.changed, e.explanation], e.candidateId).toEqual([false, null]);
+    // A final revision: every entry normalised, versioned and ranked, on the latest final key (runner INV5).
+    for (const e of entries) {
+      expect(e.normalised, e.candidateId).not.toBeNull();
+      expect(e.normalisationVersion, e.candidateId).not.toBeNull();
+      expect(e.rank, e.candidateId).not.toBeNull();
+      expect(e.keyVersion, e.candidateId).toBe(2);
+    }
+    expect(entries.map((e) => e.rank).sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("refuses an approval built on an older key, then approves the one on the latest keys", async () => {
