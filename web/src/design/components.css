@@ -670,3 +670,103 @@
   overflow-wrap: normal;
   white-space: nowrap;
 }
+
+/* scroll regions: edge shadows show there is more, a hint line names the gesture */
+.table-wrap {
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right center / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(24, 33, 43, 0.18), transparent) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(24, 33, 43, 0.18), transparent) right center / 10px 100% no-repeat scroll,
+    var(--surface);
+}
+.scroll-hint {
+  display: none;
+  margin: 0;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+@media (max-width: 639px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+
+/* stacked rows: add class "table-stack" to a .table and data-label="Column name" to every td.
+   Below 640 px each row becomes a labelled key-value block; from 640 px it is an ordinary table. */
+@media (max-width: 639px) {
+  .table-wrap-stack {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+  }
+  .table-stack caption {
+    display: block;
+    padding: 0 0 8px;
+    border-bottom: 0;
+  }
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .table-stack tr {
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 4px 16px;
+  }
+  .table-stack td {
+    display: grid;
+    grid-template-columns: minmax(96px, 36%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .table-stack td:first-child {
+    border-top: 0;
+  }
+  .table-stack td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+  }
+  .table-stack td:not([data-label])::before {
+    content: none;
+  }
+  .table-stack td:not([data-label]) {
+    display: block;
+  }
+  .table-stack .num {
+    text-align: left;
+  }
+  .table-stack .mono-cell,
+  .table-stack .monoid,
+  .table-stack .monoid-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-stack tbody tr:hover {
+    background: var(--surface);
+  }
+}

@@ -169,10 +169,20 @@ export function Stepper({ steps, label }: { steps: Step[]; label: string }) {
 
 /* ---------- Table wrapper: scrolls inside a focusable region ---------- */
 
-export function TableWrap({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * Wide tables scroll inside a focusable region with edge shadows and a hint line.
+ * Pass `stack` and give the table class "table-stack" plus data-label on each td: below 640 px every row becomes a
+ * labelled block instead of scrolling sideways.
+ */
+export function TableWrap({ label, children, stack }: { label: string; children: ReactNode; stack?: boolean }) {
   return (
-    <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
+    <div className={`table-wrap${stack ? " table-wrap-stack" : ""}`} role="region" aria-label={label} tabIndex={0}>
       {children}
+      {stack ? null : (
+        <p className="scroll-hint" aria-hidden="true">
+          Scroll sideways to see all columns
+        </p>
+      )}
     </div>
   );
 }
