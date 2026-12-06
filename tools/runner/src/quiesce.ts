@@ -96,19 +96,32 @@ interface QuiesceDeps {
   expectedIdle?: readonly string[];
 }
 
-async function readAll(deps: QuiesceDeps): Promise<{ answered: number; busy: QueueDepth[] }> {
-  const sources: Promise<QueueDepth[]>[] = Object.entries(deps.services).map(async ([name, svc]) => parseQueues(await svc.queues(), name));
+// How many polls in a row one source may fail with an error before the wait gives up. A failed poll never
+// counts as quiet: it only spares the scenario from one overloaded moment (G1-lite S2 r4 died on one 500 from
+// payments /ops/queues when the broker's management API missed its window).
+export const SOURCE_FAILURE_LIMIT = 5;
+
+interface ReadResult { answered: number; busy: QueueDepth[]; failed: Map<string, unknown> }
+
+async function readAll(deps: QuiesceDeps): Promise<ReadResult> {
+  const named: [string, Promise<QueueDepth[]>][] = Object.entries(deps.services).map(([name, svc]) => [name, (async () => parseQueues(await svc.queues(), name))()]);
   // A configured management API that fails is an error, never "a stopped component": the wait tier queues
   // would go unobserved and a delayed retry would be invisible.
-  if (deps.mgmt) sources.push(deps.mgmt.read().catch((err: unknown) => { throw new QuiesceError(`management API failed: ${err instanceof Error ? err.message : String(err)}`); }));
-  const settled = await Promise.allSettled(sources);
-  // A stopped service is a valid scenario state; a service that answers with the wrong shape is a bug.
+  if (deps.mgmt) named.push(["rabbitmq-management", deps.mgmt.read().catch((err: unknown) => { throw new QuiesceError(`management API failed: ${err instanceof Error ? err.message : String(err)}`); })]);
+  const settled = await Promise.allSettled(named.map(([, p]) => p));
+  // A stopped service is a valid scenario state; a service that answers with an error or the wrong shape is not.
   const down = (err: unknown) => err instanceof UnreachableError || (err instanceof HttpStatusError && err.status >= 502 && err.status <= 504);
-  const broken = settled.find((s): s is PromiseRejectedResult => s.status === "rejected" && !down(s.reason));
-  if (broken) throw broken.reason;
+  const failed = new Map<string, unknown>();
+  settled.forEach((s, i) => {
+    if (s.status === "rejected" && !down(s.reason)) failed.set((named[i] as [string, unknown])[0], s.reason);
+  });
+  // A wrong shape is a bug in the contract, not load: fail at once.
+  for (const err of failed.values()) if (err instanceof z.ZodError) throw err;
   const ok = settled.filter((s): s is PromiseFulfilledResult<QueueDepth[]> => s.status === "fulfilled");
-  return { answered: ok.length, busy: busyQueues(ok.flatMap((s) => s.value), deps.expectedIdle) };
+  return { answered: ok.length, busy: busyQueues(ok.flatMap((s) => s.value), deps.expectedIdle), failed };
 }
+
+const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 export async function quiesce(deps: QuiesceDeps): Promise<{ polls: number; ms: number }> {
   const start = realNow();
@@ -117,11 +130,19 @@ export async function quiesce(deps: QuiesceDeps): Promise<{ polls: number; ms: n
   let quietPolls = 0;
   let lastBusy: QueueDepth[] = [];
   let everAnswered = false;
+  const failStreak = new Map<string, number>();
   for (let polls = 1; ; polls++) {
-    const { answered, busy } = await readAll(deps);
+    const { answered, busy, failed } = await readAll(deps);
     everAnswered ||= answered > 0;
+    for (const name of [...failStreak.keys()]) if (!failed.has(name)) failStreak.delete(name);
+    for (const [name, err] of failed) {
+      const streak = (failStreak.get(name) ?? 0) + 1;
+      failStreak.set(name, streak);
+      if (streak >= SOURCE_FAILURE_LIMIT) throw new QuiesceError(`${name} queue depths failed ${streak} polls in a row: ${reasonOf(err)}`);
+      deps.log("queue source failed, trying again", { source: name, streak, reason: reasonOf(err).slice(0, 200) });
+    }
     const now = realNow();
-    if (answered > 0 && busy.length === 0) {
+    if (failed.size === 0 && answered > 0 && busy.length === 0) {
       quietSince ??= now;
       quietPolls++;
       if (quietPolls >= 2 && now - quietSince >= deps.stableMs) return { polls, ms: now - start };
@@ -133,9 +154,10 @@ export async function quiesce(deps: QuiesceDeps): Promise<{ polls: number; ms: n
     if (now - start > deps.timeoutMs) {
       if (!everAnswered) throw new QuiesceError("no queue source reachable (no service /ops/queues and no management API)");
       const top = lastBusy.slice(0, 5).map((q) => `${q.name} ready ${q.ready} unacked ${q.unacked}${noConsumer(q) ? " with no consumer (workers down?)" : ""}`).join("; ");
-      throw new QuiesceError(`queues not quiet after ${deps.timeoutMs} ms: ${top}`);
+      const failing = failed.size > 0 ? `; queue depths failing: ${[...failed].map(([name, err]) => `${name} (${reasonOf(err).slice(0, 200)})`).join("; ")}` : "";
+      throw new QuiesceError(`queues not quiet after ${deps.timeoutMs} ms: ${top}${failing}`);
     }
     if (polls % 20 === 0) deps.log("waiting for queues", { busy: lastBusy.length });
-    await sleep(interval);
+    await sleep(failed.size > 0 ? interval * 2 ** Math.min(Math.max(...failStreak.values()), 4) : interval);
   }
 }

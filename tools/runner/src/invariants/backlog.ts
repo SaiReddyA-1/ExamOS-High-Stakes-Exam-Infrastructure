@@ -5,7 +5,8 @@
 import { QueuesResponseSchema } from "@ph/contracts";
 import { z } from "zod";
 import type { ServiceClients } from "../clients/services.js";
-import { UnreachableError } from "../clients/http.js";
+import { HttpStatusError, UnreachableError } from "../clients/http.js";
+import { sleep } from "../time.js";
 import type { ServiceName } from "../config.js";
 import type { Evidence } from "../contract-shapes.js";
 import { evidence } from "./types.js";
@@ -19,13 +20,26 @@ export interface ServiceBacklog {
   outboxUnpublished: number | null;   // null: not reported by this service yet
 }
 
+// An error answer (a 500 when the broker's management API missed its window) is asked again twice, a second
+// and two seconds later; a third error is thrown. An unreachable service is reported as such, not retried.
+async function readQueues(client: ServiceClients[ServiceName], delays: readonly number[] = [1000, 2000]): Promise<unknown> {
+  for (let i = 0; ; i++) {
+    try {
+      return await client.http.get<unknown>("/ops/queues");
+    } catch (err) {
+      if (!(err instanceof HttpStatusError) || err.status < 500 || i >= delays.length) throw err;
+      await sleep(delays[i] as number);
+    }
+  }
+}
+
 export async function readBacklog(api: ServiceClients): Promise<{ backlogs: ServiceBacklog[]; unreachable: ServiceName[] }> {
   const backlogs: ServiceBacklog[] = [];
   const unreachable: ServiceName[] = [];
   for (const [service, client] of Object.entries(api) as [ServiceName, ServiceClients[ServiceName]][]) {
     let raw: unknown;
     try {
-      raw = await client.http.get<unknown>("/ops/queues");
+      raw = await readQueues(client);
     } catch (err) {
       if (err instanceof UnreachableError) { unreachable.push(service); continue; }
       throw err;

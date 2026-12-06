@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { SERVICE_NAMES } from "../src/config.js";
 import { loadRunnerConfig } from "../src/config.js";
+import { HttpStatusError } from "../src/clients/http.js";
+import { checkInv3 } from "../src/invariants/inv03.js";
 import { checkInv10 } from "../src/invariants/inv10.js";
+import { quiesce, SOURCE_FAILURE_LIMIT } from "../src/quiesce.js";
 import { isPendingRoute } from "../src/invariants/types.js";
 import type { CheckEnv } from "../src/invariants/types.js";
 import { applicationKey } from "../src/scenarios/lib/flows.js";
@@ -110,5 +113,64 @@ describe("later-wave routes (RUNNER_PENDING_ROUTES)", () => {
     const verify = out.evidence.find((e) => e.check.startsWith("QR verify"));
     expect(verify?.checked).toBe(1);
     expect(verify?.violations).toBe(1);
+  });
+});
+
+describe("quiesce under an overloaded stack", () => {
+  const quietQueues = { queues: [{ name: "payments.events", exists: true, ready: 0, unacked: 0, consumers: 1 }] };
+  const opts = { mgmt: null, timeoutMs: 60_000, stableMs: 0, intervalMs: 1, log: () => undefined };
+  const err500 = () => new HttpStatusError("payments GET /ops/queues", 500, { error: { code: "INTERNAL" } });
+
+  it("one 500 from a service's /ops/queues is tried again, and that poll never counts as quiet", async () => {
+    let calls = 0;
+    const services = { payments: { queues: async () => { calls++; if (calls === 1) throw err500(); return quietQueues; } } } as never;
+    const out = await quiesce({ services, ...opts });
+    expect(calls).toBeGreaterThanOrEqual(3);   // the failed poll, then two quiet polls in a row
+    expect(out.polls).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a source that keeps failing ends the wait with a clear error naming it", async () => {
+    let calls = 0;
+    const services = { payments: { queues: async () => { calls++; throw err500(); } } } as never;
+    await expect(quiesce({ services, ...opts })).rejects.toThrow(/payments queue depths failed 5 polls in a row/);
+    expect(calls).toBe(SOURCE_FAILURE_LIMIT);
+  });
+
+  it("a stopped service (unreachable) is still skipped, but an error answer is never read as quiet", async () => {
+    let calls = 0;
+    const services = {
+      payments: { queues: async () => { calls++; throw err500(); } },
+      registration: { queues: async () => quietQueues },
+    } as never;
+    await expect(quiesce({ services, ...opts })).rejects.toThrow(/payments/);
+    expect(calls).toBe(SOURCE_FAILURE_LIMIT);
+  });
+});
+
+describe("INV3 coverage needs an allocation", () => {
+  const env = (active: unknown[], unplaced: unknown[], runs = 0): CheckEnv => {
+    const world = newWorld();
+    world.candidateIds.push("C0000001", "C0000002");
+    for (let i = 0; i < runs; i++) world.allocationRuns.push({ runId: `r${i}`, kind: "full", storedHash: "h", exportHash: "h", inputEpoch: 1 });
+    return { api: { allocation: { assignments: async () => active, unplaced: async () => unplaced } }, world } as unknown as CheckEnv;
+  };
+  const seat = { candidateId: "C0000001", centreId: "c", shiftId: "S1", seatNo: 1, seatType: "general", status: "active" };
+
+  it("registered candidates and no allocation at all: not exercised, no false violations", async () => {
+    const out = await checkInv3(env([], []));
+    expect(out.evidence.find((e) => e.check.startsWith("one active seat"))).toBeUndefined();
+    expect(out.empty).toContain("allocation never ran");
+  });
+
+  it("an allocation that left someone out is still a violation, even if the runner did not record the run", async () => {
+    const out = await checkInv3(env([seat], []));
+    const cov = out.evidence.find((e) => e.check.startsWith("one active seat"));
+    expect(cov?.checked).toBe(2);
+    expect(cov?.violations).toBe(1);
+  });
+
+  it("a recorded run with an empty export is checked (everyone missing)", async () => {
+    const out = await checkInv3(env([], [], 1));
+    expect(out.evidence.find((e) => e.check.startsWith("one active seat"))?.violations).toBe(2);
   });
 });

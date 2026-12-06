@@ -79,15 +79,22 @@ export async function checkInv3(env: CheckEnv): Promise<CheckOutput> {
   } catch (err) {
     return { evidence: [], blockers: [`allocation export: ${errorText(err)}`] };
   }
+  // Coverage asks "did allocation give everyone a seat or an unplaced row", so it needs an allocation: a run the
+  // runner recorded, or rows in the export (a run that finished after the runner stopped waiting). Before any
+  // allocation every candidate would be reported "neither", which blames allocation for a scenario that stopped
+  // earlier (G1-lite S2 r3 and r4: 20,000 false violations after a quiesce error). That stop already fails the run.
+  const allocated = env.world.allocationRuns.length > 0 || active.length > 0 || unplaced.length > 0;
+  const coverage = env.world.candidateIds.length > 0 && allocated;
   const out: CheckOutput = {
     evidence: [
       // Without seeded candidates every exported row would look like a stranger (the invariants command).
-      ...(env.world.candidateIds.length > 0 ? [evaluateCoverage(env.world.candidateIds, active, unplaced)] : []),
+      ...(coverage ? [evaluateCoverage(env.world.candidateIds, active, unplaced)] : []),
       evaluateHashes(env.world.allocationRuns, assignmentHash(active)),
       evaluateAccessibility(env.world.applicants, active),
     ],
     blockers: [],
   };
-  if (env.world.candidateIds.length === 0 && env.world.allocationRuns.length === 0) out.empty = "no seeded candidates or recorded allocation runs in ctx.world";
+  if (env.world.candidateIds.length > 0 && !allocated) out.empty = "candidates were registered but allocation never ran in this scenario";
+  else if (env.world.candidateIds.length === 0 && env.world.allocationRuns.length === 0) out.empty = "no seeded candidates or recorded allocation runs in ctx.world";
   return out;
 }
