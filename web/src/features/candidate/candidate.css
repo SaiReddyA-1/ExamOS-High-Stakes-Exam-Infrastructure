@@ -364,3 +364,8 @@
 .panel {
   min-width: 0;
 }
+
+/* visually hidden text inside a scrolling table must be clipped by the table region, not widen the page */
+.table-wrap {
+  position: relative;
+}
