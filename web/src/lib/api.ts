@@ -1,3 +1,4 @@
+import { browserNowMs } from "./clock";
 import type { LoginRequest, LoginResponse, LookupRequest, LookupResponse, MyStatus, VerifyResponse } from "./types";
 export type { MyStatus, TimelineItem } from "./types";
 
@@ -62,6 +63,13 @@ export interface ApiResult<T> {
   serverTime: number | null;
 }
 
+let serverOffsetMs: number | null = null;
+
+/** The server's current time in ms (from the last response's Date header), or null before any answer. */
+export function serverNowMs(): number | null {
+  return serverOffsetMs === null ? null : browserNowMs() + serverOffsetMs;
+}
+
 export async function requestMeta<T>(service: Service, path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
   const sentTrace = newTraceId();
   const headers: Record<string, string> = { accept: "application/json", "x-trace-id": sentTrace };
@@ -108,6 +116,7 @@ export async function requestMeta<T>(service: Service, path: string, opts: Reque
   }
   const dateHeader = res.headers.get("date");
   const parsed = dateHeader ? Date.parse(dateHeader) : NaN;
+  if (!Number.isNaN(parsed)) serverOffsetMs = parsed - browserNowMs();
   return { data: json as T, traceId, serverTime: Number.isNaN(parsed) ? null : parsed };
 }
 

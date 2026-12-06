@@ -26,8 +26,23 @@ export function fmtPublishAt(iso: string): string {
   return `${timeOnly.format(t)} on ${dateOnly.format(t)} (IST)`;
 }
 
+/** The one placeholder word for a value that does not exist yet. */
+export const NOT_YET = "Not yet";
+
 export function fmtMarks(v: string | null | undefined): string {
-  return v ?? "None";
+  return v ?? NOT_YET;
+}
+
+/** "7 Mar 2001" */
+export function fmtDate(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return iso;
+  return dateOnly.format(t);
+}
+
+/** "14:05 IST" from epoch milliseconds, 24 hour. */
+export function fmtClockIst(ms: number): string {
+  return `${timeOnly.format(ms)} IST`;
 }
 
 export function fmtInt(n: number): string {
