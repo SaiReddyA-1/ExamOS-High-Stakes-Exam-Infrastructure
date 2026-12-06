@@ -22,7 +22,7 @@ Contents
 | Unit | Pure functions, no infrastructure | 873 tests in 36 files, all passing | `npm run check` (with type check and both lints) |
 | Property | The allocation rule on random worlds | 1,000 worlds per property | part of the allocation unit tests |
 | Integration | Real PostgreSQL, RabbitMQ, Redis and SeaweedFS, services as host processes or containers | 9 suites with 209 tests, plus a 3-test scale suite, each green on a freshly reset environment | `npm run test:int` per workspace |
-| Scenario | The full Docker Compose stack, every invariant judged from outside | 5 scenarios written; scenarios 1, 2 and 4 PASS on seed 1 | `docker compose run --rm runner scenario <n> --seed <s>` |
+| Scenario | The full Docker Compose stack, every invariant judged from outside | 5 scenarios written; scenarios 1, 2, 4, 7 and 10 PASS on seed 1; seed 2: scenario 1 PASS, scenario 2 FAIL; seed 42 not run | `docker compose run --rm runner scenario <n> --seed <s>` |
 
 The rule I follow: a pure decision (the payment confirm state machine, the allocation rule, scoring, the retry classifier, the runner's own verdicts) is proven exhaustively by unit and property tests; a mechanism that depends on infrastructure (outbox, inbox, retries, crash recovery, constraints) is proven by integration tests that break the infrastructure; a guarantee to a stakeholder is proven by a scenario that attacks it on the full stack and checks it from outside.
 
@@ -103,12 +103,12 @@ On top of that, I count a scenario as passing for the project only after it pass
 
 ### Two declared scope cuts
 
-Until notifications and objections exist, two compose settings narrow the runner, and both are printed on every run:
+Until objections exist, two compose settings narrow the runner, and both are printed on every run:
 
-- `RUNNER_PENDING_ROUTES`: a probe of a listed route (notifications, and the objection routes in scoring) that answers "route not found" becomes a printed note instead of a blocker. A listed route that does answer is judged as usual, and an unlisted missing route still blocks.
-- `QUIESCE_IDLE_QUEUES`: the queues of the notifications stub are not waited on.
+- `RUNNER_PENDING_ROUTES`: a probe of a listed route (the objection routes in scoring; notifications has left the list now that the service is merged) that answers "route not found" becomes a printed note instead of a blocker. A listed route that does answer is judged as usual, and an unlisted missing route still blocks.
+- `QUIESCE_IDLE_QUEUES`: now empty, so every queue, including notifications, is waited on.
 
-Both are removed when those services land. Lookup has left both lists: its routes are probed like any other and its queues must drain.
+Both are removed when the objection routes land. Lookup has left both lists: its routes are probed like any other and its queues must drain.
 
 ## The ten invariants and their outside evidence
 
@@ -122,7 +122,7 @@ Both are removed when those services land. Lookup has left both lists: its route
 | INV6 Published only when fully scored, never early | Lookup hammered with correct credentials before `publishAt`; completeness recomputed from exports at approval | Not written: lookup is built and its own suite shows nothing visible before the minute, but the runner check is still a stub that reports NA |
 | INV7 No silent change | Every approved snapshot's hash equals the hash taken at approval; every changed entry has an explanation; lookup history shows every revision | Written, including the lookup history part |
 | INV8 Replaced card invalid everywhere | One valid card per candidate in the export; every PDF exists with non-zero size; every old QR token answers invalid | Written (old-token part waits for reissue) |
-| INV9 Everyone notified, never twice on a channel | SMS and WhatsApp simulator ledgers | Waits for notifications |
+| INV9 Everyone notified, never twice on a channel | SMS and WhatsApp simulator ledgers | Notifications is merged; the runner check is still a stub that reports NA |
 | INV10 Nobody sees another's data | Candidate A requests every candidate-scoped route for B on every service and expects 404; A's own pages must not contain B's id, name, phone or date of birth; QR fields against an allow-list; anonymous object store reads refused | Written; PASS in scenario 1 (with the pending notifications and objection routes noted) |
 
 ## The five scenarios
@@ -133,13 +133,13 @@ Both are removed when those services land. Lookup has left both lists: its route
 | 2 | Allocation, needs met, rerun identical | Tight capacity: general seats for 90% of general demand, enough ground and scribe seats; about 5% ground-floor and 1% scribe needs; run, rerun, verify, recompute the hash from the export, check nobody is unplaced beside a usable free seat | 5,000 applicants registered through the real path (`--scale medium`: 20,000; 900,000 timing run through synthetic load) | INV2, INV3 | PASS on seed 1, full stack: 4,980 seated, 20 unplaced, every need met, rerun hash identical |
 | 4 | Admit cards, worker killed | A crash point between PDF upload and database commit, plus a real `SIGKILL` of one worker container at 40% | 3,000 cards | INV8 | PASS on seed 1, full stack: the crash point fired, the worker was killed at 40%, 3,000 cards with no gap or duplicate, every PDF present |
 | 7 | Upload breaks and resumes, batch twice | Hub A stops at 40% and resumes; hub B sends the same batch twice at once, then again (at least 3 sends per sheet, counted from the hub ledger) | 2 batches of 400 | INV4 | Written; flow covered by the scanning suite; two full-stack runs on seed 1 failed on harness problems (below); not passing yet |
-| 10 | Revised key: 3 changed, 1 dropped | Three shifts scored on provisional keys and published as revision 1; final keys change 3 answers and drop 1 question on shift 1; the pipeline rescores, normalises and builds revision 2 (a manual build fallback is recorded and fails the scenario unless explicitly allowed) | 500 sheets per shift | INV4, INV5, INV7 | Written; flow covered by the scoring suite; not yet run through the runner on the full stack |
+| 10 | Revised key: 3 changed, 1 dropped | Three shifts scored on provisional keys and published as revision 1; final keys change 3 answers and drop 1 question on shift 1; the pipeline rescores, normalises and builds revision 2 (a manual build fallback is recorded and fails the scenario unless explicitly allowed) | 500 sheets per shift | INV4, INV5, INV7 | Written; flow covered by the scoring suite; PASS through the runner on the full stack on seed 1 (latest run 6 Dec 2026 05:51Z, after two FAILs the same morning) |
 
 What scenario 2 found on the way to its pass: registration of 20,000 applicants worked, but the runner's quiet-wait gave up after 180 s while `registration.events` still held about 9,200 messages. The consumer was not stuck (every `fee.paid` was applied on its first attempt); it drains at about 40 events per second on the laptop and about 8 per second while applications are still being written, because its pool of 5 connections sits idle in transaction while the process is CPU bound. INV3 then reported FAIL only because allocation never ran. The fix scales the wait after a bulk registration with the number of applicants, and the default scale became 5,000 (20,000 at `--scale medium`). One more run failed when a 3 s management API timeout aborted the quiet-wait; then the scenario passed.
 
 What scenario 4 found on the way to its pass: its first two runs failed before reaching the card run, on the same drift that failed scenarios 1 and 2 (below), and on 37,715 orphaned events in `lookup.events` left by an earlier scenario 2 run whose worker pool kept registering after the scenario had failed. A third run covered only 1,343 of 3,000 cards: the quiet-wait trusted stale management statistics while 1,600 `seat.assigned` events still waited for admitcard (INV8 coverage FAIL; no duplicates, every PDF fine). With exact ready counts it passed.
 
-What scenario 7 found so far: run 1 failed because two service resets returned 500 (scoring hit a deadlock in `TRUNCATE`; lookup overflowed its stack deleting 100,000 cached keys after the load test) and leftover demo data then failed INV4 and INV5. Run 2 failed because the runner's hub upload call timed out at its 15 s default while two copies of batch B were still sending, so 247 sheets of B were not stored when the scenario stopped. Both are problems in the test harness and the test-only reset routes, not a lost sheet; the scenario has not passed yet.
+What scenario 7 found on the way to its pass: run 1 failed because two service resets returned 500 (scoring hit a deadlock in `TRUNCATE`; lookup overflowed its stack deleting 100,000 cached keys after the load test) and leftover demo data then failed INV4 and INV5. Run 2 failed because the runner's hub upload call timed out at its 15 s default while two copies of batch B were still sending, so 247 sheets of B were not stored when the scenario stopped. Both are problems in the test harness and the test-only reset routes, not a lost sheet. Run 3 also failed; after further fixes run 4 passed on seed 1, and a later run on the final commit passed again.
 
 ## Fault injection tools
 
@@ -167,13 +167,13 @@ I append every test run to an append-only ledger (a JSONL file kept next to the 
 8. **Scenario 1 PASS** (seed 1, full stack, 104.6 s): INV1 and INV10 PASS, 8 invariants NA (not exercised), nothing BLOCKED. Scenario 2 then failed on the 180 s quiet-wait described above.
 9. **Scenarios 2 and 4 PASS on seed 1** after the quiet-wait fixes described under [the five scenarios](#the-five-scenarios), and scenario 1 passed again on the same build.
 10. **Lookup.** One repository check failed because the clock lint found `Date` in lookup code and tests; after the fix, 20 unit and 18 integration tests passed. The first load test (one replica through nginx) met its targets only up to about 250 requests per second, so it is recorded as FAIL; nginx then got a kept-alive upstream pool and lookup 3 replicas; the rerun moved the knee up but still misses the top stage of the target, so it is recorded as FAIL too. The figures are in the README.
-11. **Scenario 7 FAIL twice** on seed 1, both on harness problems described above.
+11. **Scenario 7 FAIL three times, then PASS** on seed 1; the failures were harness problems described above.
 12. **Latest check:** `npm run check` exit 0 with 873 unit tests in 36 files after the lookup merge.
 
 ## What the tests do not prove yet
 
-- Scenarios 7 and 10 have not passed on the full stack, and no scenario has passed three seeds in a row.
-- INV6 and INV9 have no outside check in the runner yet: lookup is built but its runner check is still a stub, and notifications is not merged. INV10 is checked only over the routes that exist.
+- Scenarios 1, 2, 4, 7 and 10 pass on seed 1 only. Seed 2 has scenario 1 PASS and scenario 2 FAIL; seed 42 has not been run. The three-seed gate is not met.
+- INV6 and INV9 have no outside check in the runner yet: lookup is built but its runner check is still a stub, and INV9's outside check against the simulator ledgers is not written although notifications is merged. INV10 is checked only over the routes that exist.
 - No restart chaos scenario (broker, database or a service restarted mid-flow on the full stack); the platform suite covers broker restarts and process kills at the mechanism level only.
 - The load test covers lookup only (`tools/loadtest`: result lookup and card status); nothing says where registration or the upload path starts to shed, and lookup itself has no early refusal of its own.
 - The issues listed as open in the README (limiter, callback replay window, card job terminal state, absent correction, intake snapshot, summary overflow, allocation rerun movement) have no failing test committed yet; each fix will come with one.

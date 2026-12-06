@@ -4,7 +4,7 @@
 
 A government recruitment exam has no second chance: a candidate charged twice, an answer sheet lost between the exam hall and the scanner, or a mark that changes without explanation is a public failure. ExamOS runs the exam lifecycle (registration, fee payment, seat allocation, admit cards, answer sheet scanning, scoring and result revisions) as an event-driven system of independent services, and it proves its guarantees by attacking them: a scenario runner injects gateway timeouts, duplicate callbacks, killed workers and broken uploads, then checks every invariant against evidence the services cannot fake.
 
-> Status: working end to end. Seven services (registration, payments, allocation, admit cards, scanning, scoring, lookup), the platform layer, two full simulators, the scenario runner and the web app (public, candidate, controller, reviewer and a live proof page) are built and integrated. Scenarios 1, 2 and 4 pass against the full Docker stack on seed 1. Notifications (SMS and WhatsApp with receipts and fallback) is built on a separate branch and not merged yet; department webhooks and the three-seed gate are next. [Honest status](#honest-status) lists exactly what passes and what is still open.
+> Status: working end to end. Seven services (registration, payments, allocation, admit cards, scanning, scoring, lookup), the platform layer, two full simulators, the scenario runner and the web app (public, candidate, controller, reviewer and a live proof page) are built and integrated. Scenarios 1, 2, 4, 7 and 10 pass against the full Docker stack on seed 1. On seed 2, scenario 1 passes and scenario 2 fails; seed 42 has not been run, so the three-seed gate is not met. Notifications (SMS and WhatsApp with receipts and fallback) is merged and wired into the compose stack; department webhooks, the runner's outside check for INV9 and the three-seed gate are still open. Live deployment: not deployed (the organisers asked for none). Walkthrough video: link in the submission form. [Honest status](#honest-status) lists exactly what passes and what is still open.
 
 Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Architecture](#architecture) . [One candidate, step by step](#one-candidate-through-the-system) . [Design principles](#key-design-principles) . [Decisions](#key-decisions) . [Numbers](#numbers-measured) . [Testing](#how-it-is-tested) . [Status](#honest-status) . [Run it](#run-it) . [Repository map](#repository-map) . [Roadmap](#roadmap)
 
@@ -66,7 +66,7 @@ Each invariant is enforced first by the database where a rule can be a constrain
 | INV6 | A result is published only when every sheet is scored on the final key, and nobody sees it early | Approval runs a completeness gate and stores its evidence; `publishAt` must be at least 60 s ahead; lookup shows a revision only once its snapshot is loaded and the clock has passed `publishAt`, and its cache keys carry the revision number | Both gates built (scoring and lookup); lookup's own suite shows nothing early for 1,000 candidates; the runner's outside check is not written yet |
 | INV7 | A published result never changes silently: every revision is numbered, carries a reason, and explains each changed mark | Revisions diffed against the last approved one; approval only in order and on the latest keys; snapshot hash taken at approval and checked later | Built in scoring and lookup (every revision with its reason and explanations) |
 | INV8 | A replaced or withdrawn admit card is invalid everywhere, including its QR code | One valid card per candidate (partial unique index); supersede and the `admitcard.invalidated` event in one transaction; public QR check | Built; scenario 4 PASS on seed 1; lookup's QR status never turns an old card valid again; reissue on photo change and centre cancellation not built yet |
-| INV9 | Every candidate is reached on at least one channel, never twice on one channel | Unique delivery per notification and channel, write-ahead send, receipt timeout then the other channel | Built on the notifications branch, not merged yet |
+| INV9 | Every candidate is reached on at least one channel, never twice on one channel | Unique delivery per notification and channel, write-ahead send, receipt timeout then the other channel | Notifications service merged and wired into the stack; the runner's outside check against the simulator ledgers is not written yet |
 | INV10 | Nobody sees another candidate's details, photo or answer sheet | Every candidate query filters by the token subject and answers 404 for anything else; explicit response fields; logs carry ids only | Built for every existing route; probe passes in scenario 1 |
 
 ## Architecture
@@ -100,7 +100,7 @@ flowchart LR
     SCAN["scanning: api, ingest worker"]
     SCORE["scoring: api, worker x2"]
     LOOK["lookup: api, projector"]
-    NOTIF["notifications: api, sms, whatsapp and webhook workers (a stub here; the service is on an unmerged branch)"]
+    NOTIF["notifications: api, sms, whatsapp and webhook workers (merged; department webhook delivery still open)"]
   end
 
   subgraph STORES["Shared infrastructure"]
@@ -203,7 +203,7 @@ flowchart LR
     QS["scoring.events"]
     QL["lookup.events"]
     QLC["lookup.critical: result.revision.approved, admitcard.invalidated, centre.cancelled, selection.changed"]
-    QN["notifications.events (declared; its consumer is on the unmerged notifications branch)"]
+    QN["notifications.events (consumed by the notifications service)"]
   end
 
   subgraph JQ["Job queues"]
@@ -302,7 +302,7 @@ sequenceDiagram
 | scoring | answer keys, responses, scores, rescore runs, normalisation versions, revisions, pipeline state | api, worker |
 | lookup | read models: candidates, revisions and result entries, cards and card runs, candidate timeline, department selections and changes, alerts, its own event log and the helpdesk access log | api (3 replicas), projector |
 
-Notifications is a stub in this tree that declares its queues; the working service is on a separate branch and not merged yet.
+Notifications is merged in this tree (api, SMS, WhatsApp and webhook workers); department webhook delivery with sequence numbers is still open.
 
 Every Node process runs from one image (`node:24-slim`, TypeScript through `tsx`) with a different command, capped at a 160 MB heap and a database pool of 5.
 
@@ -330,7 +330,7 @@ What happens to one applicant, with the event at each step. Every event is writt
 11. **Intake close.** The controller closes intake per shift. Scanning refuses while any batch is open, any stored sheet is unread, any review is open or any sheet waits for attendance, then emits `intake.closed` with the count and a hash of the sheet set.
 12. **Revised key.** A new key version emits `key.published` and starts a rescore run in chunks on `scoring.jobs`; the last chunk emits `rescore.completed`. When every shift is scored on its final key and intake is closed, the pipeline normalises in exact decimal arithmetic and builds a revision: marks, ranks, explanations of every change against the last approved revision, and an NDJSON snapshot with its sha256 in `snapshots`.
 13. **Approval.** The controller approves with a `publishAt` at least 60 s ahead. Approval refuses an incomplete, out-of-order or stale revision (409 `REVISION_NOT_APPROVABLE` with the blockers) and emits `result.revision.approved`, which carries only the snapshot key, hash and count.
-14. **Result day.** Lookup's projector consumes `result.revision.approved` on its critical lane, streams the snapshot and loads it only if its sha256 and count match. Every read compares `publishAt` with the clock before any cache is read, so nothing is visible early and every replica flips at the same instant. The candidate sees the mark, the revision history and an explanation of every change; the helpdesk sees a masked timeline, and every look is logged. Result, status, QR and download routes read only lookup's own database, Redis and the object store, never another service, which is what lets them keep serving with scoring stopped (the proof page's invariant summary is the one route that asks the other services). The result message is sent by notifications, which is built on a separate branch and not merged yet.
+14. **Result day.** Lookup's projector consumes `result.revision.approved` on its critical lane, streams the snapshot and loads it only if its sha256 and count match. Every read compares `publishAt` with the clock before any cache is read, so nothing is visible early and every replica flips at the same instant. The candidate sees the mark, the revision history and an explanation of every change; the helpdesk sees a masked timeline, and every look is logged. Result, status, QR and download routes read only lookup's own database, Redis and the object store, never another service, which is what lets them keep serving with scoring stopped (the proof page's invariant summary is the one route that asks the other services). The result message is sent by notifications, which is merged; its outside check in the runner is not written yet.
 
 ## Key design principles
 
@@ -404,16 +404,17 @@ Four layers and a ledger, all in [docs/TESTING.md](docs/TESTING.md).
 | Registration, payments, gateway simulator | Built; integration 11 and 16 passing; scenario 1 PASS on the full stack (seed 1) |
 | Allocation | Built; integration 21 passing; 900,000 dry run passing under the 160 MB cap |
 | Admit cards | Built; integration 11 passing; scenario 4 PASS on the full stack (seed 1): 3,000 cards with a worker killed at 40%, no gaps or duplicates |
-| Scanning and hub simulator | Built; integration 14 passing (includes the scenario 7 flow) |
-| Scoring and the revision pipeline | Built; integration 32 passing (includes the scenario 10 flow) |
-| Scenario runner | Built; scenarios 1, 2, 4, 7 and 10 written; 1, 2 and 4 PASS on the full stack (seed 1); 7 and 10 next |
+| Scanning and hub simulator | Built; integration 14 passing (includes the scenario 7 flow); scenario 7 PASS on the full stack (seed 1) |
+| Scoring and the revision pipeline | Built; integration 32 passing (includes the scenario 10 flow); scenario 10 PASS on the full stack (seed 1) |
+| Scenario runner | Built; scenarios 1, 2, 4, 7 and 10 written; 1, 2, 4, 7 and 10 PASS on the full stack (seed 1); on seed 2 scenario 1 PASS and scenario 2 FAIL; seed 42 not run |
 | Lookup | Built; unit 20 and integration 18 passing; nothing is visible before the publish minute (checked for 1,000 candidates); load test: p95 6 ms at 250 requests per second, saturates near 500 per second through nginx (fix planned: upstream keepalive and 3 replicas) |
 | Web app | Built: public lookup and QR verify, candidate area (8 screens), controller console, reviewer queue, live proof page; axe finds 0 serious or critical issues on 60 states at 1440 and 390; two rounds of independent design review |
-| Notifications | Next: the service is a stub that declares its queues |
+| Notifications | Merged and wired into the compose stack (api, SMS, WhatsApp and webhook workers); the runner's outside check for INV9 is not written; department webhooks with sequence numbers and 72 hours of retry are still open |
+| Live deployment | Not deployed (the organisers asked for none); the stack runs locally with Docker Compose |
 
-A scenario counts as passing in this project only after three different seeds in a row on a freshly started stack. Scenarios 1, 2 and 4 have passed on seed 1 only, so they are not yet claimed as passing by that rule.
+A scenario counts as passing in this project only after three different seeds in a row on a freshly started stack. Scenarios 1, 2, 4, 7 and 10 have passed on seed 1 only. Seed 2 has been run for scenarios 1 (PASS) and 2 (FAIL) only, and seed 42 has not been run, so the three-seed gate is not met and no scenario is claimed as passing by that rule.
 
-Two runner settings narrow the checks on purpose until the next wave lands, and both are printed on every run: `RUNNER_PENDING_ROUTES` (a missing notifications or objection route is a printed note instead of a blocker) and `QUIESCE_IDLE_QUEUES` (the queues of the notifications stub are not waited on). Lookup is out of both lists: its routes are probed and its queues must drain.
+Two runner settings narrow the checks on purpose until the next wave lands, and both are printed on every run: `RUNNER_PENDING_ROUTES` (the objection routes in scoring are a printed note instead of a blocker when missing) and `QUIESCE_IDLE_QUEUES` (now empty, so every queue is waited on). Lookup is out of both lists: its routes are probed and its queues must drain.
 
 Known open issues, found by review and not fixed yet:
 
@@ -478,7 +479,7 @@ services/
   scanning/      hub batches, uploads, ingest worker, review queue, attendance, intake close
   scoring/       keys, rescore chunks, normalisation, revision pipeline, approval
   lookup/        read models fed by events and snapshots, read-time publish gate, cache, projector, rebuild, helpdesk and department reads
-  notifications/ stub that declares its queues (the service is on an unmerged branch)
+  notifications/ api, SMS, WhatsApp and webhook workers, deliveries and receipts
 simulators/      payment gateway and scanning hub (fault switches and ledgers); SMS, WhatsApp and department stubs
 tools/
   runner/        scenario runner: scenarios, outside checks, quiesce, chaos, scoreboard, demo seed
@@ -494,9 +495,9 @@ docs/            design, decisions, testing, events, solution document
 
 In the order I will build it. None of this is claimed above.
 
-1. Scenarios 7 and 10 through the runner on the full stack; then three seeds each, on a fresh stack, for every written scenario.
+1. Seeds 2 and 42 for every written scenario on a fresh stack (seed 2: scenario 1 passes, scenario 2 failed and is being looked at; seed 42 not run).
 2. Fix the open issues above: bigint ledger total, an atomic login limiter (count first, then compare), a signed timestamp on callbacks, a terminal `failed` state for card jobs, release of corrected absent sheets, intake close in one snapshot.
-3. Merge notifications (SMS and WhatsApp workers with a shared per-second limit, write-ahead sends, receipt timeouts and fallback), then signed department webhooks with sequence numbers and 72 hours of retry.
+3. Notifications is merged; still open: the runner's outside check for INV9 and signed department webhooks with sequence numbers and 72 hours of retry.
 4. Lookup: early 503 with `Retry-After` under load, and the runner's outside check for INV6.
 5. Allocation amendments (centre cancellation moves only that centre's candidates) and admit card reissue on photo change at priority 9.
 6. Scenarios 3, 5, 9, 11, 12, 13 and 16, a restart chaos scenario, and property tests of invariants 2 to 4 under random action sequences.
