@@ -32,12 +32,12 @@ export function CandidateNav() {
   );
 }
 
-/** The strip spans the 1040 px container on every tab; the content column below it is one fixed 720 px. */
-export function CandidatePage({ children }: { children: ReactNode; narrow?: boolean }) {
+/** The strip spans the 1040 px container. Dashboards use the full width; forms (`narrow`) keep a 720 px column. */
+export function CandidatePage({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
   return (
     <div className="page">
       <CandidateNav />
-      <div className="cbody">{children}</div>
+      <div className={narrow ? "cbody cbody-narrow" : "cbody"}>{children}</div>
     </div>
   );
 }

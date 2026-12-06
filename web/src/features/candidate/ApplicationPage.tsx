@@ -65,7 +65,7 @@ export function ApplicationPage() {
   const a = q.data;
 
   return (
-    <CandidatePage>
+    <CandidatePage narrow>
       <PageHeading
         title="Your application"
         documentTitle="Application"

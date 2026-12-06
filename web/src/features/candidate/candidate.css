@@ -37,11 +37,14 @@
 }
 .cbody {
   width: 100%;
-  max-width: 720px;
+  max-width: 1040px;
   display: flex;
   flex-direction: column;
   gap: 32px;
   min-width: 0;
+}
+.cbody-narrow {
+  max-width: 720px;
 }
 @media (max-width: 639px) {
   .cnav {
