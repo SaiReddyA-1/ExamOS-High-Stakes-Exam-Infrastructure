@@ -68,11 +68,13 @@ export const s07: Scenario = {
     await waitHubIdle(ctx);
     await waitBatchComplete(ctx, a.hubId, a.batchRef);
 
-    // Hub B sends the same batch twice at once, then once more.
-    if (CONCURRENT_DUPLICATE) await Promise.all([hubUpload(ctx, b), hubUpload(ctx, b)]);
-    else { await hubUpload(ctx, b); await waitHubIdle(ctx); await hubUpload(ctx, b); }
+    // Hub B sends the same batch twice at once, then once more. It resends every file each time instead of only
+    // what scanning reports missing, so every copy of a sheet really arrives (counted from the hub ledger below).
+    const bAgain: UploadSpec = { ...b, resendAll: true };
+    if (CONCURRENT_DUPLICATE) await Promise.all([hubUpload(ctx, bAgain), hubUpload(ctx, bAgain)]);
+    else { await hubUpload(ctx, bAgain); await waitHubIdle(ctx); await hubUpload(ctx, bAgain); }
     await waitHubIdle(ctx);
-    await hubUpload(ctx, b);
+    await hubUpload(ctx, bAgain);
     await waitHubIdle(ctx);
     await waitBatchComplete(ctx, b.hubId, b.batchRef);
 

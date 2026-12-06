@@ -24,7 +24,7 @@ function hub(c: HttpClient) {
   return {
     upload: (body: {
       hubId: string; batchRef: string; shiftId: string; candidateIds: string[]; seed: number;
-      unreadablePercent?: number; corruptRefs?: string[]; breakAfter?: number; concurrency?: number;
+      unreadablePercent?: number; corruptRefs?: string[]; breakAfter?: number; concurrency?: number; resendAll?: boolean;
     }) => c.post<unknown>("/control/hub/upload", body, { timeoutMs: HUB_RUN_TIMEOUT_MS }),
     resume: (body: { hubId: string; batchRef: string }) => c.post<unknown>("/control/hub/resume", body, { timeoutMs: HUB_RUN_TIMEOUT_MS }),
   };

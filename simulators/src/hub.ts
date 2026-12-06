@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CandidateIdSchema, ShiftIdSchema, encodeSheet, simulatorsApi } from "@ph/contracts";
 import { clock, initPlatform, loadConfig, logger } from "@ph/platform";
 import { chance, makeAnswers, mulberry32, seedFrom } from "@ph/testkit";
+import { filesToSend } from "./lib/hub-send.js";
 
 // Scanning hub simulator: the active client of the scanning service. It builds sheet files from a seed, declares
 // a manifest, uploads what is missing, and can break, truncate, repeat and resume on command. Its ledger is the
@@ -31,6 +32,8 @@ const UploadSchema = z.object({
   /** send one file cut short (at the break point, or in the middle of the batch) */
   truncateOne: z.boolean().optional(),
   concurrency: z.number().int().min(1).max(32).default(4),
+  /** send every file of the batch, not only what scanning reports missing (the "same batch twice" fault) */
+  resendAll: z.boolean().default(false),
   slowMs: z.number().int().min(0).optional(),
   paddingBytes: z.number().int().min(0).default(1024),
 });
@@ -165,10 +168,10 @@ interface Summary {
   truncated: number;
 }
 
-async function runPlan(plan: Plan, override: { breakAfter?: number | null; truncateOne?: boolean; slowMs?: number }): Promise<Summary> {
+async function runPlan(plan: Plan, override: { breakAfter?: number | null; truncateOne?: boolean; slowMs?: number; resendAll?: boolean }): Promise<Summary> {
   const req = plan.request;
   const created = await declare(plan);
-  const todo = plan.files.filter((f) => created.missing.includes(f.sheetRef));
+  const todo = filesToSend(plan.files, created.missing, override.resendAll ?? false);
   // null means "do not break" (a resume); undefined means "use the request, then the fault switch"
   const breakAfter = override.breakAfter === null ? undefined : (override.breakAfter ?? req.breakAfter ?? faults.breakAfter);
   const truncate = override.truncateOne ?? req.truncateOne ?? faults.truncateOne ?? false;

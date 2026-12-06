@@ -183,7 +183,7 @@ export async function reviseKey(ctx: Ctx, shiftId: ShiftId, changes: KeyChangeIn
 // ---------- scanning ----------
 
 // breakAfter: fraction of the batch (0 to 1) after which the hub stops, as the hub simulator takes it.
-export interface UploadSpec { hubId: string; batchRef: string; shiftId: ShiftId; candidateIds: string[]; breakAfter?: number; unreadablePercent?: number; corruptRefs?: string[]; concurrency?: number }
+export interface UploadSpec { hubId: string; batchRef: string; shiftId: ShiftId; candidateIds: string[]; breakAfter?: number; unreadablePercent?: number; corruptRefs?: string[]; concurrency?: number; resendAll?: boolean }
 
 export async function hubUpload(ctx: Ctx, spec: UploadSpec): Promise<void> {
   await ctx.sims.hub.upload({ ...spec, seed: ctx.seed });
