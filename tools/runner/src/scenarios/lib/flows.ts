@@ -33,6 +33,12 @@ export interface RegisterOptions extends ApplicantOptions {
   override?: (i: number, a: Applicant) => Applicant;
 }
 
+// Idempotency-Key for applicant i of a scenario: the same on every retry and every run with the same seed,
+// so a retried POST is the same request. Registration takes 8 to 100 of letters, digits and . _ : -.
+export function applicationKey(tag: string, seed: number, index: number): string {
+  return `runner.${tag}.s${seed}.a${index}`;
+}
+
 export async function registerApplicants(ctx: Ctx, tag: string, count: number, opts: RegisterOptions = {}): Promise<Registered[]> {
   ctx.world.inputEpoch++;
   const from = opts.from ?? 1;
@@ -42,7 +48,7 @@ export async function registerApplicants(ctx: Ctx, tag: string, count: number, o
   });
   const out = await pool(people, opts.concurrency ?? APPLY_CONCURRENCY, async (applicant, k) => {
     const body = registrationApi.CreateApplicationRequestSchema.parse(applicant);
-    const res = registrationApi.CreateApplicationResponseSchema.parse(await ctx.api.registration.apply(body, `${tag}-${ctx.seed}-${from + k}`));
+    const res = registrationApi.CreateApplicationResponseSchema.parse(await ctx.api.registration.apply(body, applicationKey(tag, ctx.seed, from + k)));
     return { candidateId: res.candidateId, applicant, index: from + k };
   });
   for (const r of out) ctx.world.applicants[r.candidateId] = { dob: r.applicant.dob, needs: r.applicant.needs, feeCategory: r.applicant.feeCategory };

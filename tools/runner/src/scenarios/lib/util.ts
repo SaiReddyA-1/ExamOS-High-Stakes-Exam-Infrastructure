@@ -36,17 +36,27 @@ export function isoPlusMs(iso: string, ms: number): string {
   return isoFromMs(base + ms);
 }
 
+// After the first failure no worker takes a new item, and the pool rejects only once the calls already in
+// flight have settled: a failed step must not leave work running against the stack into the next scenario.
 export async function pool<T, R>(items: readonly T[], concurrency: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
+  let failed = false;
   async function worker(): Promise<void> {
-    for (;;) {
+    while (!failed) {
       const i = next++;
       if (i >= items.length) return;
-      out[i] = await fn(items[i] as T, i);
+      try {
+        out[i] = await fn(items[i] as T, i);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  const settled = await Promise.allSettled(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  const first = settled.find((s): s is PromiseRejectedResult => s.status === "rejected");
+  if (first) throw first.reason;
   return out;
 }
 
