@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button, Icon, Skeleton, SkeletonRegion, TableWrap, type StatusLook, type Tone } from "../../design";
+import { browserNowMs } from "../../lib/clock";
 import { fmtInt } from "../../lib/format";
 import "./kit.css";
 
@@ -65,7 +66,7 @@ const clock = new Intl.DateTimeFormat("en-GB", {
 });
 export const fmtClock = (ms: number): string => clock.format(ms);
 
-export function fmtAgo(iso: string | null | undefined, now = Date.now()): string {
+export function fmtAgo(iso: string | null | undefined, now = browserNowMs()): string {
   if (!iso) return "never";
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return iso;

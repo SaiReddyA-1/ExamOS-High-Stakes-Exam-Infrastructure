@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, Countdown, EmptyState, ErrorState, Field, Icon, KeyValue, Panel, Skeleton, SkeletonRegion, buttonClass } from "../../design";
 import { requestMeta } from "../../lib/api";
+import { browserNowMs, dateFromMs } from "../../lib/clock";
 import { fmtDateTime, fmtPublishAt } from "../../lib/format";
 import { useAuth } from "../../lib/auth";
 import { approveRevision, scoring, type GateBlocker, type RevisionDetail } from "./api";
@@ -132,10 +133,10 @@ const GATE_LABEL: Record<string, string> = {
 function toIso(local: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
   const t = Date.parse(`${local}:00+05:30`);
-  return Number.isNaN(t) ? null : new Date(t).toISOString();
+  return Number.isNaN(t) ? null : dateFromMs(t).toISOString();
 }
 function defaultLocal(): string {
-  const t = new Date(Date.now() + 10 * 60000 + 30 * 60000 * 11);
+  const t = dateFromMs(browserNowMs() + 10 * 60000 + 30 * 60000 * 11);
   return t.toISOString().slice(0, 16);
 }
 
@@ -160,7 +161,7 @@ export function RevisionDetailPage() {
   const [timeError, setTimeError] = useState<string | undefined>();
 
   const rev = q.data?.data;
-  const serverNow = q.data?.serverTime ?? Date.now();
+  const serverNow = q.data?.serverTime ?? browserNowMs();
   const checks = evidenceChecks(rev?.gateEvidence);
 
   const askApprove = () => {
@@ -290,7 +291,7 @@ export function RevisionDetailPage() {
                 Approved. Candidates see this revision at <strong>{fmtPublishAt(rev.publishAt)}</strong>.
               </p>
               {Date.parse(rev.publishAt) > serverNow ? (
-                <Countdown targetIso={rev.publishAt} serverNowIso={new Date(serverNow).toISOString()} label="Until publication" onZero={() => void q.refetch()} />
+                <Countdown targetIso={rev.publishAt} serverNowIso={dateFromMs(serverNow).toISOString()} label="Until publication" onZero={() => void q.refetch()} />
               ) : (
                 <Banner tone="success" title="Published." />
               )}
