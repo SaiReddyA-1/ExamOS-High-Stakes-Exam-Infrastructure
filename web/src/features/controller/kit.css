@@ -735,3 +735,12 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+.ck-main > *,
+.ck-main .stack {
+  min-width: 0;
+}
+
+.table-wrap {
+  position: relative;
+}
