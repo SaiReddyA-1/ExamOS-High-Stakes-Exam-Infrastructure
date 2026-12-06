@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type MyStatus, type TimelineItem } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -106,6 +106,7 @@ export function deriveSteps(timeline: TimelineItem[]): Step[] {
 
 function StatusSkeleton() {
   return (
+    <div style={{ "--skel-min": "560px" } as CSSProperties}>
     <SkeletonRegion label="Loading your status">
       <div className="panel">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
@@ -123,6 +124,7 @@ function StatusSkeleton() {
         <Skeleton h={18} />
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, EmptyState, ErrorState, Field, KeyValue, Panel, Skeleton, SkeletonRegion } from "../../design";
 import { ApiError } from "../../lib/api";
@@ -225,6 +225,7 @@ export function AllocationPage() {
         {verify.isError ? <ErrorState error={verify.error} title="The verification could not run." onRetry={() => verify.mutate()} /> : null}
 
         {runs.isPending ? (
+          <div style={{ "--skel-min": "380px" } as CSSProperties}>
           <SkeletonRegion label="Loading allocation runs">
             <div className="panel">
               <Skeleton w="20%" h={20} />
@@ -233,6 +234,7 @@ export function AllocationPage() {
               <Skeleton w="50%" h={16} />
             </div>
           </SkeletonRegion>
+          </div>
         ) : runs.isError ? (
           <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
         ) : latest ? (

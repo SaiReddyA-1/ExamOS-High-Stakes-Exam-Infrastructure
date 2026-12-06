@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, EmptyState, ErrorState, Panel, Skeleton, SkeletonRegion } from "../../design";
 import { ApiError } from "../../lib/api";
@@ -64,6 +64,7 @@ export function AdmitCardsPage() {
       </ConsoleHead>
 
       {runs.isPending ? (
+        <div style={{ "--skel-min": "300px" } as CSSProperties}>
         <SkeletonRegion label="Loading admit card runs">
           <div className="panel">
             <Skeleton w="25%" h={20} />
@@ -75,6 +76,7 @@ export function AdmitCardsPage() {
             </div>
           </div>
         </SkeletonRegion>
+        </div>
       ) : runs.isError ? (
         <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
       ) : !latest ? (

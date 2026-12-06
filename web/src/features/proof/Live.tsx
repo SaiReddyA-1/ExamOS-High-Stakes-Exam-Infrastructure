@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon, Panel, Skeleton, SkeletonRegion, StatusBadge, TableWrap } from "../../design";
 import { ApiError, request } from "../../lib/api";
@@ -116,11 +116,13 @@ function ServicePanel({ name, label, onTally }: { name: string; label: string; o
         {look ? <StatusBadge look={LIVE[look.state]} /> : <Skeleton w={96} h={24} />}
       </header>
       {reach.kind === "loading" ? (
+        <div style={{ "--skel-min": "240px" } as CSSProperties}>
         <SkeletonRegion label={`Reading ${label} self-checks`}>
           <Skeleton h={18} />
           <Skeleton w="85%" h={18} />
           <Skeleton w="70%" h={18} />
         </SkeletonRegion>
+        </div>
       ) : reach.kind === "rows" ? (
         reach.rows.length ? (
           <TableWrap label={`${label} self-checks`}>

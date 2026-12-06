@@ -250,7 +250,7 @@ kbd {
 .rv-bubble input:checked + .rv-dot {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-weight: 600;
 }
 /* a blank answer has no letter: a filled dot inside the ring instead */
@@ -259,7 +259,7 @@ kbd {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-primary);
 }
 .rv-bubble input:focus-visible + .rv-dot {
   outline: 2px solid var(--focus);

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "../../lib/api";
@@ -28,6 +29,7 @@ const KIND: Record<RevisionView["kind"], string> = { provisional: "Provisional",
 
 function ResultsSkeleton() {
   return (
+    <div style={{ "--skel-min": "560px" } as CSSProperties}>
     <SkeletonRegion label="Loading your results">
       <div className="panel">
         <Skeleton w="30%" h={14} />
@@ -42,6 +44,7 @@ function ResultsSkeleton() {
         ))}
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

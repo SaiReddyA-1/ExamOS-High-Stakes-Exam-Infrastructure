@@ -332,6 +332,7 @@ export function TestHistory() {
   const q = useLedger();
   if (q.isPending)
     return (
+      <div style={{ "--skel-min": "520px" } as CSSProperties}>
       <SkeletonRegion label="Loading the test history">
         <div className="panel">
           <Skeleton h={14} w="60%" />
@@ -343,6 +344,7 @@ export function TestHistory() {
           <Skeleton h={240} />
         </div>
       </SkeletonRegion>
+      </div>
     );
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="The test history could not load." />;
   return <div className="fade-in"><Content data={q.data} /></div>;

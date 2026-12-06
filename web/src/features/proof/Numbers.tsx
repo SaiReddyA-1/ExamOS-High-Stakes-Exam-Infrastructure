@@ -48,6 +48,7 @@ export function NumbersVsTargets() {
   const q = useRequirements();
   if (q.isPending) {
     return (
+      <div style={{ "--skel-min": "460px" } as CSSProperties}>
       <SkeletonRegion label="Loading the numbers">
         <div className="proof-num-grid">
           {[0, 1, 2, 3].map((i) => (
@@ -60,6 +61,7 @@ export function NumbersVsTargets() {
           ))}
         </div>
       </SkeletonRegion>
+      </div>
     );
   }
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="The measured numbers could not load." />;

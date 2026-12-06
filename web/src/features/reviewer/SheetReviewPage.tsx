@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -289,6 +290,7 @@ function SheetEditor({ sheet }: { sheet: ReviewSheet }) {
 
 function SheetSkeleton() {
   return (
+    <div style={{ "--skel-min": "900px" } as CSSProperties}>
     <SkeletonRegion label="Loading the sheet">
       <div className="rv-layout">
         <div className="panel">
@@ -308,6 +310,7 @@ function SheetSkeleton() {
         </div>
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

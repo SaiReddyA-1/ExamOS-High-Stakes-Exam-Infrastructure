@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ErrorState, Panel, Skeleton, SkeletonRegion, StatusBadge, TableWrap } from "../../design";
 import { fmtDateTime } from "../../lib/format";
 import { VERDICT } from "./verdict";
@@ -118,6 +119,7 @@ function Group({ kind, title, blurb, items }: { kind: string; title: string; blu
 
 function BoardSkeleton() {
   return (
+    <div style={{ "--skel-min": "420px" } as CSSProperties}>
     <SkeletonRegion label="Loading the requirements board">
       <div className="panel">
         <Skeleton w={160} h={24} />
@@ -132,6 +134,7 @@ function BoardSkeleton() {
         ))}
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

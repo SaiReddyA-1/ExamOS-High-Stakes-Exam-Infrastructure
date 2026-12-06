@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, request } from "../../lib/api";
@@ -46,6 +46,7 @@ const PANEL: Record<Shown, { tone: "info" | "success" | "warning" | "danger"; lo
 
 function FeeSkeleton() {
   return (
+    <div style={{ "--skel-min": "360px" } as CSSProperties}>
     <SkeletonRegion label="Loading your fee">
       <div className="panel">
         <Skeleton w="28%" h={20} />
@@ -62,6 +63,7 @@ function FeeSkeleton() {
         ))}
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

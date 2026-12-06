@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useBlocker, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ import { fmtDay } from "./data";
 
 function ApplicationSkeleton() {
   return (
+    <div style={{ "--skel-min": "400px" } as CSSProperties}>
     <SkeletonRegion label="Loading your application">
       <div className="panel">
         <Skeleton w="30%" h={20} />
@@ -47,6 +49,7 @@ function ApplicationSkeleton() {
         </div>
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

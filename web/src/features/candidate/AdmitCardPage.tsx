@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api";
@@ -22,6 +23,7 @@ import { saveBlob, sendBlob } from "./http";
 
 function CardSkeleton() {
   return (
+    <div style={{ "--skel-min": "420px" } as CSSProperties}>
     <SkeletonRegion label="Loading your admit card">
       <div className="panel">
         <Skeleton w="40%" h={24} />
@@ -39,6 +41,7 @@ function CardSkeleton() {
         <Skeleton h={34} />
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, request } from "../../lib/api";
@@ -29,6 +30,7 @@ const OUTCOME: Record<ObjectionView["status"], StatusLook> = {
 
 function Skel() {
   return (
+    <div style={{ "--skel-min": "420px" } as CSSProperties}>
     <SkeletonRegion label="Loading objections">
       <div className="panel">
         <Skeleton w="30%" h={20} />
@@ -42,6 +44,7 @@ function Skel() {
         ))}
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 

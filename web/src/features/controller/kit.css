@@ -435,9 +435,6 @@
 .ck-dialog::backdrop {
   background: rgba(24, 33, 43, 0.5);
 }
-.ck-dialog[open] {
-  animation: rise-in var(--dur-slow) var(--ease-out) both;
-}
 .ck-dialog form {
   display: flex;
   flex-direction: column;
@@ -489,10 +486,10 @@
   animation: rise-in var(--dur-base) var(--ease-out) both;
 }
 .ck-toast-danger {
-  border-left: 4px solid #ff9a93;
+  border-left: 4px solid var(--on-inverse-danger);
 }
 .ck-toast-success {
-  border-left: 4px solid #8fd6ac;
+  border-left: 4px solid var(--on-inverse-success);
 }
 .ck-toast-x {
   margin-left: auto;

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "../../lib/api";
 import { EmptyState, ErrorState, PageHeading, Skeleton, SkeletonRegion, StatusBadge, TableWrap, type StatusLook } from "../../design";
@@ -22,6 +23,7 @@ const DELIVERY: Record<string, StatusLook> = {
 
 function Skel() {
   return (
+    <div style={{ "--skel-min": "300px" } as CSSProperties}>
     <SkeletonRegion label="Loading your messages">
       <div className="panel">
         <Skeleton w="22%" h={20} />
@@ -34,6 +36,7 @@ function Skel() {
         ))}
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 
