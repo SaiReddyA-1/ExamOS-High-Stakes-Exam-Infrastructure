@@ -10,6 +10,20 @@ limit_req_zone $binary_remote_addr zone=public_per_ip:10m rate=${PUBLIC_RATE_LIM
 limit_req_status 429;
 limit_req_log_level warn;
 
+# lookup takes the public read load and runs as several replicas, so it gets a pool of kept-alive upstream
+# connections instead of a new TCP connection per request (the load test found that connect cost was what
+# capped one replica near 800 requests a second). `resolve` re-reads the Docker DNS name on the resolver's
+# 5 s cycle, so every replica that starts or stops joins or leaves the pool, and nginx still starts while
+# lookup is down. The shared zone is what lets the resolved addresses change at run time.
+upstream lookup_pool {
+    zone lookup_pool 64k;
+    server lookup:4007 resolve;
+    keepalive 64;
+    # Below Node's 5 s server keep-alive timeout, so nginx never reuses a connection Node is closing (a POST
+    # that met such a connection would not be retried and would surface as a 503).
+    keepalive_timeout 4s;
+}
+
 server {
     listen 80;
     server_name _;
@@ -72,14 +86,22 @@ server {
     location ~ ^/api/lookup/public/(?<lookup_public_rest>.*)$ {
         limit_req zone=public_per_ip burst=${PUBLIC_RATE_BURST} nodelay;
         error_page 429 = @rate_limited;
-        set $up http://lookup:4007;
-        proxy_pass $up/public/$lookup_public_rest$is_args$args;
+        proxy_http_version 1.1;
+        # An empty Connection header keeps the upstream connection open for the next request. Setting a header
+        # here drops every server-level proxy_set_header, so the two from the server block are repeated.
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_pass http://lookup_pool/public/$lookup_public_rest$is_args$args;
         error_page 502 503 504 = @upstream_down;
     }
 
     location ~ ^/api/lookup(?:/(?<lookup_rest>.*))?$ {
-        set $up http://lookup:4007;
-        proxy_pass $up/$lookup_rest$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_pass http://lookup_pool/$lookup_rest$is_args$args;
         error_page 502 503 504 = @upstream_down;
     }
 

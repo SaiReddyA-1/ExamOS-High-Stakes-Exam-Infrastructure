@@ -101,12 +101,12 @@ On top of that, I count a scenario as passing for the project only after it pass
 
 ### Two declared scope cuts
 
-Until lookup, notifications and objections exist, two compose settings narrow the runner, and both are printed on every run:
+Until notifications and objections exist, two compose settings narrow the runner, and both are printed on every run:
 
 - `RUNNER_PENDING_ROUTES`: a probe of a listed next-wave route that answers "route not found" becomes a printed note instead of a blocker. A listed route that does answer is judged as usual, and an unlisted missing route still blocks.
-- `QUIESCE_IDLE_QUEUES`: the queues of the stub services are not waited on.
+- `QUIESCE_IDLE_QUEUES`: the queues of the notifications stub are not waited on.
 
-Both are removed when those services land.
+Both are removed when those services land. Lookup has left both lists: its routes are probed like any other and its queues must drain.
 
 ## The ten invariants and their outside evidence
 

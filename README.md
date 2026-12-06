@@ -198,7 +198,7 @@ Four layers and a ledger, all in [docs/TESTING.md](docs/TESTING.md).
 
 A scenario counts as passing in this project only after three different seeds in a row on a freshly started stack. Scenarios 1, 2 and 4 have passed on seed 1 only, so they are not yet claimed as passing by that rule.
 
-Two runner settings narrow the checks on purpose until the next wave lands, and both are printed on every run: `RUNNER_PENDING_ROUTES` (a missing lookup, notifications or objection route is a printed note instead of a blocker) and `QUIESCE_IDLE_QUEUES` (the stub queues are not waited on).
+Two runner settings narrow the checks on purpose until the next wave lands, and both are printed on every run: `RUNNER_PENDING_ROUTES` (a missing notifications or objection route is a printed note instead of a blocker) and `QUIESCE_IDLE_QUEUES` (the queues of the notifications stub are not waited on). Lookup is out of both lists: its routes are probed and its queues must drain.
 
 Known open issues, found by review and not fixed yet:
 

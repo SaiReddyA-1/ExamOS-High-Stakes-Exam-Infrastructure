@@ -9,6 +9,8 @@ docker compose -f docker-compose.yml -f tools/loadtest/compose.loadtest.yml run 
 docker compose -f docker-compose.yml -f tools/loadtest/compose.loadtest.yml run --rm loadtest run /scripts/status.js
 ```
 
+lookup runs as 3 replicas (`deploy.replicas` in docker-compose.yml, `LOOKUP_REPLICAS` changes it) behind an nginx upstream pool with kept-alive connections, so no extra file is needed for replicas.
+
 Without the override file the run still works, but the edge limit per client IP (10 requests a second) answers 429 to almost everything, because k6 sends all traffic from one address. The override lifts that limit and puts lookup logging at `warn`.
 
 ## What it does

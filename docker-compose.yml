@@ -44,13 +44,13 @@ x-node-env: &node-env
 # Demo staff logins (dev-only passwords). registration seeds them; runner and seed log in with them.
 x-staff-users: &staff-users '[{"username":"controller","password":"dev-only-controller","role":"controller"},{"username":"reviewer","password":"dev-only-reviewer","role":"reviewer"},{"username":"helpdesk","password":"dev-only-helpdesk","role":"helpdesk"},{"username":"dept1","password":"dev-only-dept1","role":"department","departmentId":"D1"},{"username":"dept2","password":"dev-only-dept2","role":"department","departmentId":"D2"}]'
 
-# Queues the runner may leave full when it waits for a quiet system. lookup and notifications are wave 2
-# stubs (their projector and workers declare the topology but consume nothing), so their queues only grow.
-# Wave 2 removes this list: then every queue must drain.
-x-idle-queues: &idle-queues lookup.events,lookup.critical,notifications.events,notify.sms,notify.whatsapp,notify.webhook
-# Routes of the same wave 2 work (lookup, notifications, objections in scoring): a runner probe that finds one
-# missing notes it instead of blocking the check. Wave 2 removes this list too.
-x-pending-routes: &pending-routes lookup,notifications,scoring:/objections,scoring:/me/objections
+# Queues the runner may leave full when it waits for a quiet system. notifications is still a wave 2 stub
+# (its workers declare the topology but consume nothing), so its queues only grow. lookup is built and its
+# queues must drain. Removed when notifications lands: then every queue must drain.
+x-idle-queues: &idle-queues notifications.events,notify.sms,notify.whatsapp,notify.webhook
+# Routes of the wave 2 work still open (notifications, objections in scoring): a runner probe that finds one
+# missing notes it instead of blocking the check. Removed when those land.
+x-pending-routes: &pending-routes notifications,scoring:/objections,scoring:/me/objections
 
 # scoring api and scoring-worker read the same tunables (services/scoring/src/config.ts).
 x-scoring-env: &scoring-env
@@ -317,8 +317,12 @@ services:
       SERVICE_NAME: lookup
       PORT: "4007"
       DATABASE_URL: postgres://lookup:dev-only-lookup@postgres:5432/lookup
-    ports:
-      - "4007:4007"
+    # Three replicas take the public read load behind nginx's kept-alive pool (infra/nginx). No host port:
+    # one host port can only be held by one container, so lookup is reached through nginx
+    # (http://localhost:8080/api/lookup/) or as http://lookup:4007 inside the compose network.
+    # LOOKUP_REPLICAS=1 runs a single copy on a tight machine.
+    deploy:
+      replicas: ${LOOKUP_REPLICAS:-3}
     depends_on: *infra-ready
     healthcheck: *http-health
     restart: unless-stopped
