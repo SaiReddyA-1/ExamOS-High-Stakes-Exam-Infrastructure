@@ -157,7 +157,7 @@ export function AllocationPage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Seat allocation"
         lead="Runs, verification and how full every centre is. The same seed always gives the same result hash."
       >

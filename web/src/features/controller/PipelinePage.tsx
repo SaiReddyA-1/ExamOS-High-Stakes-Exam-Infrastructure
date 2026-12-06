@@ -123,7 +123,7 @@ export function PipelinePage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Scoring pipeline"
         lead="Publishing an answer key starts a run: rescore every sheet, normalise across shifts, then build a result revision."
       >

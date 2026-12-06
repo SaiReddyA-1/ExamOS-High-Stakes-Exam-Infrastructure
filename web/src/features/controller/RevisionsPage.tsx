@@ -21,7 +21,7 @@ export function RevisionsPage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Result revisions"
         lead="Each revision is a full set of results built from one answer key. Approving one schedules when candidates can see it."
       >

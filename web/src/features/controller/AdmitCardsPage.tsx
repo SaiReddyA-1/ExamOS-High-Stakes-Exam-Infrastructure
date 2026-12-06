@@ -56,7 +56,7 @@ export function AdmitCardsPage() {
 
   return (
     <div className="ck-main ck-fade">
-      <ConsoleHead eyebrow="Controller" title="Admit card runs" lead="Cards are generated in the background after allocation. Progress here follows the run every 2 seconds while it works.">
+      <ConsoleHead title="Admit card runs" lead="Cards are generated in the background after allocation. Progress here follows the run every 2 seconds while it works.">
         <LiveStamp updatedAt={runs.dataUpdatedAt} everySec={running ? 2 : 10} fetching={runs.isFetching} onRefresh={() => void qc.invalidateQueries({ queryKey: ["cards"] })} />
         <Button onClick={() => start.mutate()} loading={start.isPending}>
           Start run
