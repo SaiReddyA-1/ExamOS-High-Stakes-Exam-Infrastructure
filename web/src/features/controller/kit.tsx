@@ -404,10 +404,10 @@ export function TableSkeleton({ rows = 8, cols, label }: { rows?: number; cols: 
   );
 }
 
-export function DataTable({ label, caption, hideCaption, fixed, children }: { label: string; caption: string; hideCaption?: boolean; fixed?: boolean; children: ReactNode }) {
+export function DataTable({ label, caption, hideCaption, fixed, stack, children }: { label: string; caption: string; hideCaption?: boolean; fixed?: boolean; stack?: boolean; children: ReactNode }) {
   return (
-    <TableWrap label={label}>
-      <table className={fixed ? "table ck-table ck-table-fixed" : "table ck-table"}>
+    <TableWrap label={label} {...(stack ? { stack: true } : {})}>
+      <table className={`table ck-table${fixed ? " ck-table-fixed" : ""}${stack ? " table-stack" : ""}`}>
         <caption className={hideCaption ? "sr-only" : undefined}>{caption}</caption>
         {children}
       </table>

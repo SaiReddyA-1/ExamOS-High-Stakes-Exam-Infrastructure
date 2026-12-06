@@ -740,3 +740,15 @@
 .ck-table-fixed tbody tr {
   height: 64px;
 }
+@media (max-width: 639px) {
+  .ck-subrow > td {
+    padding: 12px 16px;
+    min-width: 0;
+  }
+  .ck-table.table-stack tr.ck-subrow {
+    background: var(--bg);
+  }
+  .ck-expand {
+    text-align: left;
+  }
+}
