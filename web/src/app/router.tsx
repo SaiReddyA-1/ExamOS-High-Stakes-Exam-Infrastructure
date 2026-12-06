@@ -1,0 +1,45 @@
+import { createBrowserRouter } from "react-router-dom";
+import { Shell } from "./Shell";
+import { RequireRole } from "./RequireRole";
+import { RouteError } from "./RouteError";
+
+export const router = createBrowserRouter([
+  {
+    element: <Shell />,
+    errorElement: <RouteError />,
+    hydrateFallbackElement: <p className="sr-only" role="status">Loading</p>,
+    children: [
+      { index: true, lazy: async () => ({ Component: (await import("../features/public/LookupPage")).LookupPage }) },
+      { path: "verify/:token", lazy: async () => ({ Component: (await import("../features/public/VerifyPage")).VerifyPage }) },
+      { path: "login", lazy: async () => ({ Component: (await import("../features/public/LoginPage")).LoginPage }) },
+      {
+        path: "me",
+        lazy: async () => {
+          const { StatusPage } = await import("../features/candidate/StatusPage");
+          return {
+            Component: () => (
+              <RequireRole role="candidate">
+                <StatusPage />
+              </RequireRole>
+            ),
+          };
+        },
+      },
+      ...(["admin", "review", "helpdesk", "department"] as const).map((area) => ({
+        path: `${area}/*`,
+        lazy: async () => {
+          const { StaffHome } = await import("../features/public/StaffHome");
+          const role = area === "admin" ? "controller" : area === "review" ? "reviewer" : area;
+          return {
+            Component: () => (
+              <RequireRole role={role}>
+                <StaffHome />
+              </RequireRole>
+            ),
+          };
+        },
+      })),
+      { path: "*", lazy: async () => ({ Component: (await import("../features/public/NotFoundPage")).NotFoundPage }) },
+    ],
+  },
+]);

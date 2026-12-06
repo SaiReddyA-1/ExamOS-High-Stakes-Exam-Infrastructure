@@ -1,0 +1,76 @@
+:root {
+  /* colour */
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --sunken: #edebe4;
+  --inverse: #18212b;
+  --text: #18212b;
+  --muted: #4f5967;
+  --border: #d8d5cb;
+  --border-strong: #7c8490;
+  --primary: #1b4379;
+  --primary-hover: #15345f;
+  --primary-active: #0f2747;
+  --primary-tint: #e5ecf6;
+  --accent: #a8500a;
+  --focus: #0b57d0;
+  --focus-inverse: #a9c7ff;
+  --danger: #a3261f;
+  --danger-hover: #841d17;
+  --on-inverse: #ffffff;
+  --on-inverse-muted: #b8c2ce;
+
+  --success-text: #17603a;
+  --success-tint: #e4f1e8;
+  --success-edge: #2e8554;
+  --warning-text: #7a4a00;
+  --warning-tint: #faefd6;
+  --warning-edge: #a8690a;
+  --danger-text: #9b231c;
+  --danger-tint: #fbe8e6;
+  --danger-edge: #c2362d;
+  --info-text: #1b4e8a;
+  --info-tint: #e4edf8;
+  --info-edge: #3b74b8;
+  --neutral-text: #434d5a;
+  --neutral-tint: #eaecef;
+  --neutral-edge: #7c8490;
+
+  /* type */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* space */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  --space-9: 64px;
+
+  /* shape and depth */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --shadow-sticky: 0 1px 0 #d8d5cb;
+  --shadow-overlay: 0 8px 24px rgba(24, 33, 43, 0.16);
+
+  /* motion */
+  --dur-fast: 120ms;
+  --dur-base: 300ms;
+  --dur-slow: 450ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* control heights */
+  --control-h: 40px;
+  --control-h-dense: 32px;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --control-h: 44px;
+  }
+}

@@ -1,0 +1,316 @@
+/* ---------- login ---------- */
+.login {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(320px, 5fr) 6fr;
+  min-height: calc(100vh - 62px);
+}
+.login-side {
+  background: var(--inverse);
+  color: var(--on-inverse);
+  padding: 64px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  position: relative;
+  overflow: hidden;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.login-tagline {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  max-width: 16em;
+}
+.login-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 34em;
+}
+.login-facts li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid #3a4553;
+}
+.login-fact-k {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--focus-inverse);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.login-fact-v {
+  color: var(--on-inverse-muted);
+  font-size: 15px;
+  line-height: 24px;
+}
+.omr {
+  position: absolute;
+  right: 32px;
+  bottom: 32px;
+  width: 104px;
+  opacity: 0.7;
+}
+.login-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.login-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.seg {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface);
+}
+.seg-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-dense);
+  padding: 0 20px;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
+}
+.seg-item + .seg-item {
+  border-left: 1px solid var(--border-strong);
+}
+.seg-item input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.seg-item:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.seg-on {
+  background: var(--primary);
+  color: #fff;
+}
+.show-toggle {
+  flex: none;
+  min-width: 64px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.show-toggle:hover {
+  background: var(--primary-tint);
+}
+.demo {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.demo summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--primary);
+  min-height: 24px;
+}
+.demo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.demo-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.demo-btn:hover {
+  background: var(--primary-tint);
+}
+@media (max-width: 899px) {
+  .login {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .login-side {
+    padding: 32px 24px;
+    gap: 20px;
+  }
+  .login-tagline {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .login-facts,
+  .omr {
+    display: none;
+  }
+  .login-main {
+    padding: 32px 16px 48px;
+  }
+}
+
+/* ---------- lookup ---------- */
+.lookup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+@media (max-width: 899px) {
+  .lookup-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.result-region {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.marks {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.marks-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 56px;
+  line-height: 60px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.marks-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (max-width: 639px) {
+  .marks-value {
+    font-size: 44px;
+    line-height: 52px;
+  }
+}
+.sealed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- verify ---------- */
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid;
+  border-left-width: 6px;
+  border-radius: var(--radius-lg);
+}
+.verdict svg {
+  flex: none;
+}
+.verdict h1 {
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: -0.015em;
+}
+.verdict-sub {
+  margin-top: 4px;
+  font-size: 16px;
+}
+.verdict-success {
+  background: var(--success-tint);
+  border-color: var(--success-edge);
+  color: var(--success-text);
+}
+.verdict-danger {
+  background: var(--danger-tint);
+  border-color: var(--danger-edge);
+  color: var(--danger-text);
+}
+.verdict-neutral {
+  background: var(--neutral-tint);
+  border-color: var(--neutral-edge);
+  color: var(--neutral-text);
+}
+@media (max-width: 639px) {
+  .verdict {
+    padding: 16px;
+    gap: 12px;
+  }
+  .verdict h1 {
+    font-size: 26px;
+    line-height: 34px;
+  }
+}
+.privacy-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+/* ---------- status page ---------- */
+.status-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.next-for-you {
+  border-left: 3px solid var(--accent);
+}
+.status-id {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: var(--muted);
+}
+.notfound-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+}
