@@ -1,79 +1,21 @@
 /* ---------- login ---------- */
 .login {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(320px, 5fr) 6fr;
-  min-height: calc(100vh - 62px);
-}
-.login-side {
-  background: var(--inverse);
-  color: var(--on-inverse);
-  padding: 64px 48px;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  position: relative;
-  overflow: hidden;
-}
-.login-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 20px;
-  font-weight: 600;
-}
-.login-tagline {
-  font-size: 32px;
-  line-height: 40px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  max-width: 16em;
-}
-.login-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  max-width: 34em;
-}
-.login-facts li {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid #3a4553;
-}
-.login-fact-k {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 24px;
-  color: var(--focus-inverse);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.login-fact-v {
-  color: var(--on-inverse-muted);
-  font-size: 15px;
-  line-height: 24px;
-}
-.omr {
-  position: absolute;
-  right: 32px;
-  bottom: 32px;
-  width: 104px;
-  opacity: 0.7;
-}
-.login-main {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
+  padding-top: 40px;
 }
 .login-card {
   width: 100%;
-  max-width: 440px;
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+.login-line {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.login-apply {
+  font-size: 14px;
+  color: var(--muted);
 }
 .login-note {
   display: inline-flex;
@@ -117,10 +59,11 @@
 }
 .seg-on {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 .show-toggle {
   flex: none;
+  min-height: var(--control-h);
   min-width: 64px;
   padding: 0 12px;
   background: var(--surface);
@@ -130,13 +73,18 @@
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.show-toggle:hover {
-  background: var(--primary-tint);
+@media (hover: hover) and (pointer: fine) {
+  .show-toggle:hover {
+    background: var(--primary-tint);
+  }
 }
 .demo {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
+  padding: 16px;
+  background: var(--sunken);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
 }
 .demo summary {
   cursor: pointer;
@@ -158,33 +106,13 @@
   border-radius: var(--radius-md);
   font-size: 14px;
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.demo-btn:hover {
-  background: var(--primary-tint);
-}
-@media (max-width: 899px) {
-  .login {
-    grid-template-columns: 1fr;
-    min-height: 0;
-  }
-  .login-side {
-    padding: 32px 24px;
-    gap: 20px;
-  }
-  .login-tagline {
-    font-size: 24px;
-    line-height: 32px;
-  }
-  .login-facts,
-  .omr {
-    display: none;
-  }
-  .login-main {
-    padding: 32px 16px 48px;
+@media (hover: hover) and (pointer: fine) {
+  .demo-btn:hover {
+    background: var(--primary-tint);
   }
 }
-
 /* ---------- lookup ---------- */
 .lookup-grid {
   display: grid;
@@ -313,4 +241,9 @@
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--muted);
+}
+
+.show-toggle:active,
+.demo-btn:active {
+  transform: scale(0.97);
 }

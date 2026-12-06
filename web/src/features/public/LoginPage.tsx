@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { ROLE_HOME, useAuth } from "../../lib/auth";
@@ -11,7 +11,7 @@ import {
   EMPTY_DOB,
   Field,
   Icon,
-  Mark,
+  KeyValue,
   PageHeading,
   dobToIso,
   type DobValue,
@@ -28,32 +28,13 @@ const DEMO = [
   { username: "dept2", password: "dev-only-dept2", label: "Department 2" },
 ];
 
-const FACTS: Array<[string, string]> = [
-  ["Sealed", "Results stay hidden for everyone, staff included, until the published minute."],
-  ["Verifiable", "Every admit card carries a QR code that says whether that exact card is still valid."],
-  ["Traceable", "Every request carries a trace id, so any answer can be followed back to its source."],
-];
+const DEMO_ON = import.meta.env["VITE_DEMO_LOGINS"] === "true";
 
-function OmrMotif() {
-  const rows = [1, 3, 0, 2, 1, 0, 3];
-  return (
-    <svg className="omr" viewBox="0 0 120 150" aria-hidden="true" focusable="false">
-      {rows.map((filled, r) =>
-        [0, 1, 2, 3].map((c) => (
-          <circle
-            key={`${r}-${c}`}
-            cx={14 + c * 26}
-            cy={14 + r * 20}
-            r="7"
-            fill={c === filled ? "#a9c7ff" : "none"}
-            stroke="#7c8490"
-            strokeWidth="1.5"
-          />
-        )),
-      )}
-    </svg>
-  );
-}
+const FACTS = [
+  { label: "Sealed", value: "Results stay hidden for everyone, staff included, until the published minute." },
+  { label: "Verifiable", value: "Every admit card carries a QR code that says whether that exact card is still valid." },
+  { label: "Traceable", value: "Every request carries a trace id, so any answer can be followed back to its source." },
+];
 
 export function LoginPage() {
   const { session, signIn } = useAuth();
@@ -146,30 +127,13 @@ export function LoginPage() {
   };
 
   return (
-    <div className="login">
-      <aside className="login-side on-inverse" aria-label="About ExamOS">
-        <div className="login-brand">
-          <Mark size={36} />
-          <span>ExamOS</span>
-        </div>
-        <p className="login-tagline">
+    <div className="page page-narrow login">
+      <div className="login-card">
+        <p className="login-line">
           High-stakes exam infrastructure,
           <br />
           Engineered for proof, not promises.
         </p>
-        <ul className="login-facts">
-          {FACTS.map(([k, v]) => (
-            <li key={k}>
-              <span className="login-fact-k">{k}</span>
-              <span className="login-fact-v">{v}</span>
-            </li>
-          ))}
-        </ul>
-        <OmrMotif />
-      </aside>
-
-      <section className="login-main">
-        <div className="login-card">
           <PageHeading title="Sign in" lead="Candidates sign in with their candidate id and date of birth. Staff use their username." />
 
           <div className="seg" role="radiogroup" aria-label="Account type">
@@ -264,10 +228,10 @@ export function LoginPage() {
             </div>
           </form>
 
-          {mode === "staff" ? (
-            <details className="demo">
+          {mode === "staff" && DEMO_ON ? (
+            <details className="demo" open>
               <summary>Demo accounts</summary>
-              <p className="field-hint">Local demo values only. Choose one to fill the form.</p>
+              <p className="field-hint">For evaluators only. This is a demo build. Choose one to fill the form.</p>
               <ul className="demo-list">
                 {DEMO.map((d) => (
                   <li key={d.username}>
@@ -280,8 +244,15 @@ export function LoginPage() {
               </ul>
             </details>
           ) : null}
-        </div>
-      </section>
+
+        {mode === "candidate" ? (
+          <p className="login-apply">
+            New here? <Link to="/apply">Start application</Link>
+          </p>
+        ) : null}
+
+        <KeyValue items={FACTS} />
+      </div>
     </div>
   );
 }
