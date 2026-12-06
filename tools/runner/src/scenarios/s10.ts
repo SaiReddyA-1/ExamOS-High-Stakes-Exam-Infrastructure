@@ -103,12 +103,15 @@ export const s10: Scenario = {
     await publishAndPass(ctx, r1);
 
     const changes = await chooseChanges(ctx, sheets);
+    // The revisions that exist before the final keys: the pipeline can rescore, normalise and build the final
+    // draft within seconds of the last key, before the quiet-wait below ends (G1, seed 1 r1), so a list taken
+    // after that wait already holds the draft this scenario waits for.
+    const known = new Set((await revisions(ctx)).map((r) => r.revisionNo));
     await reviseKey(ctx, "S1", changes, true, "Final key after objections: 3 answers corrected, 1 question dropped");
     await reviseKey(ctx, "S2", [], true, "Final key: provisional key confirmed");
     await reviseKey(ctx, "S3", [], true, "Final key: provisional key confirmed");
     await ctx.quiesce();
 
-    const known = new Set((await revisions(ctx)).map((r) => r.revisionNo));
     let r2: number;
     let finalDraft = "pipeline";
     try {
