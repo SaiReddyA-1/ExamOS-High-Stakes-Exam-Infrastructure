@@ -10,6 +10,7 @@
   align-items: start;
 }
 .ck-nav {
+  min-width: 0;
   position: sticky;
   top: 76px;
   display: flex;
@@ -331,9 +332,10 @@
   line-height: 22px;
 }
 .ck-stage-count {
-  font-size: 28px;
-  line-height: 34px;
+  font-size: 26px;
+  line-height: 32px;
   font-weight: 500;
+  letter-spacing: -0.02em;
 }
 .ck-stage-note {
   font-size: 13px;
@@ -709,4 +711,27 @@
 .ck-kv-inline > div {
   display: flex;
   flex-direction: column;
+}
+
+.ck-check-warn {
+  border-left-color: var(--warning-edge);
+}
+.ck-check-warn svg {
+  color: var(--warning-text);
+}
+.ck-check-info {
+  border-left-color: var(--info-edge);
+}
+.ck-check-info svg {
+  color: var(--info-text);
+}
+.ck-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+@media (min-width: 1240px) {
+  .ck-stages {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }

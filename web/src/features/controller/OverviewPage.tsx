@@ -68,7 +68,7 @@ function Stage({
 function Gate({ pass, title, evidence }: { pass: boolean | null; title: string; evidence: string }) {
   const state = pass === null ? "unknown" : pass ? "pass" : "fail";
   return (
-    <li className={`ck-check ck-check-${state === "unknown" ? "pass" : state}`} style={state === "unknown" ? { borderLeftColor: "var(--border-strong)" } : undefined}>
+    <li className={`ck-check ck-check-${state === "unknown" ? "info" : state}`}>
       <Icon name={pass === null ? "info" : pass ? "check" : "cross"} size={20} />
       <div>
         <p className="ck-check-title">
@@ -78,6 +78,11 @@ function Gate({ pass, title, evidence }: { pass: boolean | null; title: string; 
       </div>
     </li>
   );
+}
+
+function label(k: string): string {
+  const t = k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 export function OverviewPage() {
@@ -124,7 +129,8 @@ export function OverviewPage() {
         </EmptyState>
       ) : null}
 
-      <ol className="ck-grid-3" aria-label="Pipeline stages">
+      <h2 className="sr-only">Pipeline stages</h2>
+      <ol className="ck-stages" aria-label="Pipeline stages">
         <Stage
           n={1}
           title="Allocation"
@@ -132,8 +138,8 @@ export function OverviewPage() {
           loading={alloc.isPending}
           failed={alloc.isError}
           badge={a ? <StatusTag status={a.status} /> : <StatusTag status="queued" />}
-          count={a ? `${fmtInt(a.assigned)} seated` : "No run"}
-          note={a ? (a.unplaced ? `${fmtInt(a.unplaced)} unplaced` : "Everyone placed") : "Start a run to assign seats."}
+          count={a ? fmtInt(a.assigned) : "No run"}
+          note={a ? `seats assigned, ${a.unplaced ? `${fmtInt(a.unplaced)} unplaced` : "everyone placed"}` : "Start a run to assign seats."}
           to="/admin/allocation"
           linkLabel="Open"
         />
@@ -144,7 +150,8 @@ export function OverviewPage() {
           loading={cards.isPending}
           failed={cards.isError}
           badge={c ? <StatusTag status={c.status} /> : <StatusTag status="queued" />}
-          count={c ? `${fmtInt(c.done)} of ${fmtInt(c.total)}` : "No run"}
+          count={c ? fmtInt(c.done) : "No run"}
+          {...(c ? { note: `cards generated, ${fmtInt(c.pending)} pending` } : {})}
           {...(c ? { progress: { value: c.done, max: c.total, label: "Admit cards generated", tone: c.status === "completed" ? ("success" as const) : ("primary" as const) } } : {})}
           to="/admin/admit-cards"
           linkLabel="Open"
@@ -156,8 +163,8 @@ export function OverviewPage() {
           loading={review.isPending || intake.isPending}
           failed={review.isError && intake.isError}
           badge={openReviews > 0 ? <Badge look={LOOK["open"]!} label={`${fmtInt(openReviews)} to review`} /> : <StatusTag status={closed === SHIFTS.length ? "closed" : "open"} />}
-          count={`${closed} of ${SHIFTS.length} shifts closed`}
-          note={`${fmtInt(scoreable)} sheets ready to score, ${fmtInt(openReviews)} waiting for a reviewer`}
+          count={`${closed} of ${SHIFTS.length}`}
+          note={`shifts closed, ${fmtInt(scoreable)} sheets ready, ${fmtInt(openReviews)} waiting for a reviewer`}
           to="/review"
           linkLabel="Open review queue"
         />
@@ -168,8 +175,8 @@ export function OverviewPage() {
           loading={pipe.isPending}
           failed={pipe.isError}
           badge={failedPipe ? <StatusTag status="failed" /> : runningPipe ? <StatusTag status="running" /> : <StatusTag status={pipe.data?.items.length ? "completed" : "queued"} />}
-          count={`${fmtInt(pipe.data?.items.length ?? 0)} runs`}
-          note={failedPipe ? `${failedPipe} failed, retry from the pipeline page` : runningPipe ? `${runningPipe} running now` : "No run in progress."}
+          count={fmtInt(pipe.data?.items.length ?? 0)}
+          note={failedPipe ? `runs, ${failedPipe} failed: retry from the pipeline page` : runningPipe ? `runs, ${runningPipe} running now` : "runs, none in progress"}
           to="/admin/pipeline"
           linkLabel="Open"
         />
@@ -236,7 +243,7 @@ export function OverviewPage() {
           ) : (
             <ul className="ck-checklist" aria-label="Open alerts">
               {top.map((x) => (
-                <li key={x.eventId} className={`ck-check ck-check-${x.severity === "critical" ? "fail" : "pass"}`} style={x.severity === "warning" ? { borderLeftColor: "var(--warning-edge)" } : undefined}>
+                <li key={x.eventId} className={`ck-check ck-check-${x.severity === "critical" ? "fail" : x.severity === "warning" ? "warn" : "info"}`}>
                   <Icon name={x.severity === "info" ? "info" : "alert"} size={20} />
                   <div>
                     <p className="ck-check-title">
@@ -258,7 +265,7 @@ export function OverviewPage() {
           <dl className="ck-stats">
             {Object.entries(overview.data.counts).slice(0, 8).map(([k, v]) => (
               <div key={k} className="ck-stat">
-                <dt>{k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ")}</dt>
+                <dt>{label(k)}</dt>
                 <dd>
                   <span className="ck-stat-value mono">{fmtInt(v)}</span>
                 </dd>

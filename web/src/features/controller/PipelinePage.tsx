@@ -70,7 +70,7 @@ function RunRow({ run, open, onToggle, onRetry, retrying }: { run: PipelineRun; 
         <td className="mono-cell">{run.id.slice(0, 8)}</td>
         <td>
           {failed ? (
-            <Button variant="secondary" dense loading={retrying} onClick={onRetry} aria-label={`Retry the failed step of ${run.trigger}`}>
+            <Button variant="secondary" dense loading={retrying} onClick={onRetry} aria-label={`Retry failed step of ${run.trigger}`}>
               Retry failed step
             </Button>
           ) : (

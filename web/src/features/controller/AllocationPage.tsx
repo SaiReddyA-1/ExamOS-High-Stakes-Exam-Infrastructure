@@ -188,7 +188,7 @@ export function AllocationPage() {
         {verify.data ? (
           verify.data.match ? (
             <Banner tone="success" title="Identical: the result hash matches." role="status">
-              <div className="ck-kv-inline">
+              <dl className="ck-kv-inline">
                 <div>
                   <dt>Stored</dt>
                   <dd>
@@ -201,11 +201,11 @@ export function AllocationPage() {
                     <ShortHash value={verify.data.recomputedHash} label="Copy recomputed hash" />
                   </dd>
                 </div>
-              </div>
+              </dl>
             </Banner>
           ) : (
             <Banner tone="danger" title="The rerun gave a different result. Do not publish seats until this is explained." role="alert">
-              <div className="ck-kv-inline">
+              <dl className="ck-kv-inline">
                 <div>
                   <dt>Stored</dt>
                   <dd>
@@ -218,7 +218,7 @@ export function AllocationPage() {
                     <ShortHash value={verify.data.recomputedHash} label="Copy recomputed hash" />
                   </dd>
                 </div>
-              </div>
+              </dl>
             </Banner>
           )
         ) : null}
@@ -385,7 +385,7 @@ export function AllocationPage() {
         {unplaced.data && unplaced.data.items.length > 0 ? (
           <section aria-labelledby="unp-h" className="stack">
             <h2 id="unp-h">Unplaced candidates</h2>
-            <DataTable label="Unplaced candidates" caption="Unplaced candidates" hideCaption>
+            <DataTable label="Unplaced candidate list" caption="Unplaced candidates" hideCaption>
               <thead>
                 <tr>
                   <th scope="col">Candidate id</th>
