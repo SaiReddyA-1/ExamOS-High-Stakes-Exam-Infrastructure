@@ -18,8 +18,8 @@ function describe(err: unknown): { title: string; body: string } {
       body: "Your connection dropped, or the site was updated while this tab was open. Reload the page to fetch the current files.",
     };
   }
-  if (msg) return { title: "This page hit an error while drawing.", body: "The error is shown to the help desk by trace id below. Reload, and quote the id if it happens again." };
-  return { title: "This page could not be shown.", body: "The page stopped without a reason being sent. Reload, and quote the trace id below if it happens again." };
+  if (msg) return { title: "This page hit an error while drawing.", body: "Reload the page. If it happens again, quote the trace id below to the help desk." };
+  return { title: "This page could not be shown.", body: "The page stopped without a reason being sent. Reload the page. If it happens again, quote the trace id below to the help desk." };
 }
 
 export function RouteError() {
