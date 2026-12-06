@@ -31,7 +31,7 @@ flowchart LR
     C2["worker, 2 copies"]
   end
   subgraph LOKS["lookup"]
-    L1["api"]
+    L1["api, 3 replicas"]
     L2["projector"]
   end
 
@@ -47,7 +47,7 @@ flowchart LR
   L2 ---|"consumes"| QL["lookup.events and lookup.critical"]
 ```
 
-Scanning consumes no events, only its ingest jobs. The notifications service has an api and three channel workers (sms, whatsapp, webhook) in the compose file. They declare the topology and the `notifications.events`, `notify.sms`, `notify.whatsapp` and `notify.webhook` queues; the consumers are being built, so those queues are not drained yet.
+Scanning consumes no events, only its ingest jobs. Lookup's api runs as 3 replicas by default (`LOOKUP_REPLICAS`) behind nginx and consumes nothing; its projector consumes both lookup queues with prefetch 20. The notifications service has an api and three channel workers (sms, whatsapp, webhook) in the compose file. In this tree they only declare the topology, including the `notifications.events`, `notify.sms`, `notify.whatsapp` and `notify.webhook` queues, so those queues are not drained (the runner's quiet-wait skips them through `QUIESCE_IDLE_QUEUES`). The working service, with SMS and WhatsApp sending, receipts, timeouts and fallback, is built on a separate branch and not merged yet; department webhooks are not built.
 
 ## nginx
 
@@ -70,7 +70,7 @@ Redis is a helper, not a source of truth: no data of record lives there (persist
 | `ph:faults`, `ph:faults:count:*`, `ph:faults:fired:*` | platform | fault plans and crash points for scenarios |
 | `ph:rl:*` | platform | short fixed-window rate-limit counters |
 | `ph:login:fail:id:*`, `ph:login:fail:ip:*`, `ph:login:spray:*` | registration | failed-login counters and password-spray detection |
-| lookup failed-attempt counters, `cand:*` and result cache entries | lookup | per-candidate attempt limit and a short-lived read cache; falls back to memory when Redis is down |
+| `lf:*`, `cand:*`, `res:<revision>:<candidate>` | lookup | failed-attempt counter per candidate id (counted in memory while Redis does not answer); cached date-of-birth hash per candidate; cached result body per revision and candidate (the revision number is in the key, and only revisions past the publish gate are ever cached). A cache miss or a Redis outage reads PostgreSQL. |
 
 ## Object storage buckets
 
@@ -91,6 +91,6 @@ PostgreSQL 17 runs as one instance. `infra/postgres/init.sql` creates one databa
 |---|---|
 | `sim-gateway` | full payment gateway: charges, status queries, refunds, signed callbacks, fault switches and a ledger |
 | `sim-hub` | full scanning hub: builds sheets from a seed, declares manifests, uploads, breaks and resumes on command, keeps a ledger |
-| `sim-sms`, `sim-whatsapp`, `sim-department` | stubs that answer `/health` and `/control/reset`; they get their behaviour with notifications |
+| `sim-sms`, `sim-whatsapp`, `sim-department` | stubs in this tree that answer `/health` and `/control/reset`. Full SMS and WhatsApp simulators (fault switches, ledgers) are on the unmerged notifications branch; the department simulator stays a stub until department webhooks exist |
 
 The runner and the demo seed are the same CLI (`tools/runner`): `seed --profile demo` fills the system, scenarios drive it with fault injection.

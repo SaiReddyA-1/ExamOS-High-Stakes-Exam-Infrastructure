@@ -4,7 +4,7 @@
 
 A government recruitment exam has no second chance: a candidate charged twice, an answer sheet lost between the exam hall and the scanner, or a mark that changes without explanation is a public failure. ExamOS runs the exam lifecycle (registration, fee payment, seat allocation, admit cards, answer sheet scanning, scoring and result revisions) as an event-driven system of independent services, and it proves its guarantees by attacking them: a scenario runner injects gateway timeouts, duplicate callbacks, killed workers and broken uploads, then checks every invariant against evidence the services cannot fake.
 
-> Status: working end to end. Seven services (registration, payments, allocation, admit cards, scanning, scoring, lookup), the platform layer, two full simulators, the scenario runner and the web app (public, candidate, controller, reviewer and a live proof page) are built and integrated. Scenarios 1, 2 and 4 pass against the full Docker stack on seed 1. Notifications and the three-seed gate are next. [Honest status](#honest-status) lists exactly what passes and what is still open.
+> Status: working end to end. Seven services (registration, payments, allocation, admit cards, scanning, scoring, lookup), the platform layer, two full simulators, the scenario runner and the web app (public, candidate, controller, reviewer and a live proof page) are built and integrated. Scenarios 1, 2 and 4 pass against the full Docker stack on seed 1. Notifications (SMS and WhatsApp with receipts and fallback) is built on a separate branch and not merged yet; department webhooks and the three-seed gate are next. [Honest status](#honest-status) lists exactly what passes and what is still open.
 
 Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Architecture](#architecture) . [One candidate, step by step](#one-candidate-through-the-system) . [Design principles](#key-design-principles) . [Decisions](#key-decisions) . [Numbers](#numbers-measured) . [Testing](#how-it-is-tested) . [Status](#honest-status) . [Run it](#run-it) . [Repository map](#repository-map) . [Roadmap](#roadmap)
 
@@ -57,15 +57,15 @@ Each invariant is enforced first by the database where a rule can be a constrain
 
 | Invariant | Plain words | How it is enforced | State today |
 |---|---|---|---|
-| INV1 | A candidate pays the exam fee once, even when the gateway times out, declines, or repeats a callback; an upheld objection is refunded once | Unique order per purpose and reference; attempt id as the gateway idempotency key; partial unique indexes allow one `pending` and one `succeeded` attempt per order; HMAC-verified callbacks; one confirm function shared by callback and reconciler; a surplus charge is refunded automatically | Fee path built and passing scenario 1 on the full stack. Refund path built in payments; the objection producer is next wave |
-| INV2 | No centre and shift ever holds more candidates than seats | A seat is a row; an assignment has a foreign key to the seat and its type; a partial unique index allows one active assignment per seat | Built; scenario 2 in progress |
-| INV3 | Every applicant has one active seat or an explicit unplaced row, and the same input gives the same allocation | Partial unique index on the active candidate; a pure allocation function (no clock, no randomness, code-unit sorting); input and result hashes stored per run; verify recomputes in one snapshot | Built; scenario 2 in progress |
+| INV1 | A candidate pays the exam fee once, even when the gateway times out, declines, or repeats a callback; an upheld objection is refunded once | Unique order per purpose and reference; attempt id as the gateway idempotency key; partial unique indexes allow one `pending` and one `succeeded` attempt per order; HMAC-verified callbacks; one confirm function shared by callback and reconciler; a surplus charge is refunded automatically | Fee path built and passing scenario 1 on the full stack. Refund path built in payments; objections in scoring (the producer of the refund trigger) are not built yet |
+| INV2 | No centre and shift ever holds more candidates than seats | A seat is a row; an assignment has a foreign key to the seat and its type; a partial unique index allows one active assignment per seat | Built; scenario 2 PASS on seed 1 |
+| INV3 | Every applicant has one active seat or an explicit unplaced row, and the same input gives the same allocation | Partial unique index on the active candidate; a pure allocation function (no clock, no randomness, code-unit sorting); input and result hashes stored per run; verify recomputes in one snapshot | Built; scenario 2 PASS on seed 1 |
 | INV4 | Every answer sheet a hub sends reaches scoring once; nothing is lost or scored twice | Manifest per batch; unique sha256 per sheet; content-addressed storage; one scoreable sheet per candidate; unique score per sheet and key version; intake close refuses while any sheet is unaccounted for | Built; two open gaps listed under [Honest status](#honest-status) |
 | INV5 | Every published mark traces to its sheet image, key version and normalisation version | Not-null provenance on every entry; normalisation in exact decimal arithmetic in PostgreSQL; marks checked against an independent BigInt oracle | Built; scenario 10 written |
-| INV6 | A result is published only when every sheet is scored on the final key, and nobody sees it early | Approval runs a completeness gate and stores its evidence; `publishAt` must be at least 60 s ahead | Gate built in scoring; the read-time gate lives in lookup, next wave |
-| INV7 | A published result never changes silently: every revision is numbered, carries a reason, and explains each changed mark | Revisions diffed against the last approved one; approval only in order and on the latest keys; snapshot hash taken at approval and checked later | Built in scoring; lookup history next wave |
-| INV8 | A replaced or withdrawn admit card is invalid everywhere, including its QR code | One valid card per candidate (partial unique index); supersede and the `admitcard.invalidated` event in one transaction; public QR check | Built; scenario 4 in progress; reissue on photo change and centre cancellation next wave |
-| INV9 | Every candidate is reached on at least one channel, never twice on one channel | Designed (unique delivery per notification and channel, write-ahead send, fallback channel) | Next wave |
+| INV6 | A result is published only when every sheet is scored on the final key, and nobody sees it early | Approval runs a completeness gate and stores its evidence; `publishAt` must be at least 60 s ahead; lookup shows a revision only once its snapshot is loaded and the clock has passed `publishAt`, and its cache keys carry the revision number | Both gates built (scoring and lookup); lookup's own suite shows nothing early for 1,000 candidates; the runner's outside check is not written yet |
+| INV7 | A published result never changes silently: every revision is numbered, carries a reason, and explains each changed mark | Revisions diffed against the last approved one; approval only in order and on the latest keys; snapshot hash taken at approval and checked later | Built in scoring and lookup (every revision with its reason and explanations) |
+| INV8 | A replaced or withdrawn admit card is invalid everywhere, including its QR code | One valid card per candidate (partial unique index); supersede and the `admitcard.invalidated` event in one transaction; public QR check | Built; scenario 4 PASS on seed 1; lookup's QR status never turns an old card valid again; reissue on photo change and centre cancellation not built yet |
+| INV9 | Every candidate is reached on at least one channel, never twice on one channel | Unique delivery per notification and channel, write-ahead send, receipt timeout then the other channel | Built on the notifications branch, not merged yet |
 | INV10 | Nobody sees another candidate's details, photo or answer sheet | Every candidate query filters by the token subject and answers 404 for anything else; explicit response fields; logs carry ids only | Built for every existing route; probe passes in scenario 1 |
 
 ## Architecture
@@ -99,7 +99,7 @@ flowchart LR
     SCAN["scanning: api, ingest worker"]
     SCORE["scoring: api, worker x2"]
     LOOK["lookup: api, projector"]
-    NOTIF["notifications (in progress): api, sms, whatsapp and webhook workers"]
+    NOTIF["notifications: api, sms, whatsapp and webhook workers (a stub here; the service is on an unmerged branch)"]
   end
 
   subgraph STORES["Shared infrastructure"]
@@ -112,7 +112,7 @@ flowchart LR
   subgraph SIMS["Simulators"]
     SGW["sim-gateway: payment gateway"]
     SHUB["sim-hub: scanning hub"]
-    SSTUB["sim-sms, sim-whatsapp, sim-department: stubs that answer health and reset"]
+    SSTUB["sim-sms, sim-whatsapp, sim-department: stubs here that answer health and reset"]
   end
 
   subgraph TOOLS["Tools (compose profile tools)"]
@@ -202,7 +202,7 @@ flowchart LR
     QS["scoring.events"]
     QL["lookup.events"]
     QLC["lookup.critical: result.revision.approved, admitcard.invalidated, centre.cancelled, selection.changed"]
-    QN["notifications.events (declared, no consumer yet)"]
+    QN["notifications.events (declared; its consumer is on the unmerged notifications branch)"]
   end
 
   subgraph JQ["Job queues"]
@@ -299,6 +299,9 @@ sequenceDiagram
 | admitcard | card runs, card jobs, cards and versions, QR tokens | api, worker (with a stale-job sweeper) |
 | scanning | batches, manifests, sheets, readings, review queue, attendance, intake | api, ingest worker |
 | scoring | answer keys, responses, scores, rescore runs, normalisation versions, revisions, pipeline state | api, worker |
+| lookup | read models: candidates, revisions and result entries, cards and card runs, candidate timeline, department selections and changes, alerts, its own event log and the helpdesk access log | api (3 replicas), projector |
+
+Notifications is a stub in this tree that declares its queues; the working service is on a separate branch and not merged yet.
 
 Every Node process runs from one image (`node:24-slim`, TypeScript through `tsx`) with a different command, capped at a 160 MB heap and a database pool of 5.
 
@@ -326,7 +329,7 @@ What happens to one applicant, with the event at each step. Every event is writt
 11. **Intake close.** The controller closes intake per shift. Scanning refuses while any batch is open, any stored sheet is unread, any review is open or any sheet waits for attendance, then emits `intake.closed` with the count and a hash of the sheet set.
 12. **Revised key.** A new key version emits `key.published` and starts a rescore run in chunks on `scoring.jobs`; the last chunk emits `rescore.completed`. When every shift is scored on its final key and intake is closed, the pipeline normalises in exact decimal arithmetic and builds a revision: marks, ranks, explanations of every change against the last approved revision, and an NDJSON snapshot with its sha256 in `snapshots`.
 13. **Approval.** The controller approves with a `publishAt` at least 60 s ahead. Approval refuses an incomplete, out-of-order or stale revision (409 `REVISION_NOT_APPROVABLE` with the blockers) and emits `result.revision.approved`, which carries only the snapshot key, hash and count.
-14. **Next wave.** Lookup loads the snapshot and decides visibility at read time against `publishAt`; notifications sends the result message. These two services are not built yet.
+14. **Result day.** Lookup's projector consumes `result.revision.approved` on its critical lane, streams the snapshot and loads it only if its sha256 and count match. Every read compares `publishAt` with the clock before any cache is read, so nothing is visible early and every replica flips at the same instant. The candidate sees the mark, the revision history and an explanation of every change; the helpdesk sees a masked timeline, and every look is logged. Result, status, QR and download routes read only lookup's own database, Redis and the object store, never another service, which is what lets them keep serving with scoring stopped (the proof page's invariant summary is the one route that asks the other services). The result message is sent by notifications, which is built on a separate branch and not merged yet.
 
 ## Key design principles
 
@@ -386,9 +389,9 @@ All numbers come from a 16 GB Windows laptop. Where a number was measured on hos
 
 Four layers and a ledger, all in [docs/TESTING.md](docs/TESTING.md).
 
-- **Unit tests (840).** Every pure domain function: the payment confirm state machine under every arrival order of callback, duplicate and status query (355 tests in payments), the allocation rule, scoring and explanations, the sheet codec, the clock, the retry classifier, the runner's own judging rules.
+- **Unit tests (873).** Every pure domain function: the payment confirm state machine under every arrival order of callback, duplicate and status query (355 tests in payments), the allocation rule, scoring and explanations, the sheet codec, the clock, the retry classifier, lookup's publish gate and masking, the runner's own judging rules.
 - **Property tests.** fast-check runs the allocation rule on 1,000 random worlds per property: capacity, seat types, nobody unplaced while a usable seat is free, determinism under shuffled input, and a differential test that the compact engine gives exactly the result and input hash of the earlier object engine.
-- **Integration suites per service** against real PostgreSQL, RabbitMQ, Redis and SeaweedFS: platform 78 (three green runs in a row), registration 11, payments 16, allocation 21, admitcard 11, scanning 14, scoring 32, runner 8. They kill processes mid-transaction, restart the broker, refuse database connections and try to break every constraint.
+- **Integration suites per service** against real PostgreSQL, RabbitMQ, Redis and SeaweedFS: platform 78 (three green runs in a row), registration 11, payments 16, allocation 21, admitcard 11, scanning 14, scoring 32, lookup 18, runner 8. They kill processes mid-transaction, restart the broker, refuse database connections and try to break every constraint.
 - **Scenarios with fault injection.** The runner seeds a world from a seed, injects faults (gateway timeouts, duplicate and late callbacks, declines, crash points, `SIGKILL` of a worker container, broken and repeated uploads, clock moves), waits for quiet queues, then judges each invariant as PASS, FAIL, BLOCKED or NA from outside evidence. A check that saw zero rows where rows were expected is a FAIL, never a pass.
 - **The run ledger.** Every run, failures included, is appended to a ledger with commit, expected and actual. Highlights: the first platform run found two real bugs (a clock offset written back after a reset, a test that waited on the wrong signal); every scoring fix was written as a test that failed on the old code first; the first full-stack runs of scenarios 1, 2 and 4 failed on integration drift (a 7-character idempotency key, stub simulators without a reset, a quiesce limit of 180 s against a 40 per second drain), each fixed with a test before scenario 1 passed.
 
@@ -429,7 +432,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open http://localhost:8080/ for the health page. Each service answers at `http://localhost:8080/api/<service>/health`. The RabbitMQ management UI is at http://localhost:15672.
+Open http://localhost:8080/ for the web app (public result lookup and QR verify, candidate area, controller console, reviewer queue, live proof page); `docker compose run --rm seed` fills it with demo data. Each service answers at `http://localhost:8080/api/<service>/health`. The RabbitMQ management UI is at http://localhost:15672.
 
 Run a scenario with fault injection and a fixed seed:
 
@@ -440,7 +443,7 @@ docker compose run --rm runner scenario 1 --seed 42
 | Component | Host port |
 |---|---|
 | web (nginx) | 8080 |
-| services | 4001 to 4008 |
+| services | 4001 to 4006 and 4008 (lookup runs 3 replicas with no host port; reach it through nginx at `/api/lookup/`) |
 | simulators (gateway, sms, whatsapp, hub, department) | 4101 to 4105 |
 | RabbitMQ management | 15672 |
 
@@ -473,16 +476,16 @@ services/
   admitcard/     card runs, PDF worker, QR verify, stale-job sweeper
   scanning/      hub batches, uploads, ingest worker, review queue, attendance, intake close
   scoring/       keys, rescore chunks, normalisation, revision pipeline, approval
-  lookup/        next wave (stub)
-  notifications/ next wave (stub)
-simulators/      payment gateway and scanning hub (fault switches and ledgers); SMS, WhatsApp, department stubs
+  lookup/        read models fed by events and snapshots, read-time publish gate, cache, projector, rebuild, helpdesk and department reads
+  notifications/ stub that declares its queues (the service is on an unmerged branch)
+simulators/      payment gateway and scanning hub (fault switches and ledgers); SMS, WhatsApp and department stubs
 tools/
   runner/        scenario runner: scenarios, outside checks, quiesce, chaos, scoreboard, demo seed
   scripts/       dash lint, clock lint, local stack helper
-  loadtest/      k6 frame for result lookups (next wave)
+  loadtest/      k6 scripts for result lookup and card status, with a replicas override
 tests/           scenario modules run under vitest
 infra/           nginx template, PostgreSQL init (one database and login per service), RabbitMQ and SeaweedFS config
-web/             React and Vite health page
+web/             React and Vite app: public lookup and verify, candidate area, controller console, reviewer queue, proof page
 docs/            design, decisions, testing, events, solution document
 ```
 
@@ -490,13 +493,13 @@ docs/            design, decisions, testing, events, solution document
 
 In the order I will build it. None of this is claimed above.
 
-1. Rerun scenario 2 with the drain fix, then scenario 4; then scenarios 7 and 10 through the runner on the full stack; then three seeds each on a fresh stack.
+1. Scenarios 7 and 10 through the runner on the full stack; then three seeds each, on a fresh stack, for every written scenario.
 2. Fix the open issues above: bigint ledger total, an atomic login limiter (count first, then compare), a signed timestamp on callbacks, a terminal `failed` state for card jobs, release of corrected absent sheets, intake close in one snapshot.
-3. Lookup: read model fed by events and snapshots, read-time publish gate, revision-numbered cache keys, early 503 with `Retry-After` under load, a separate projector process.
-4. Notifications: SMS and WhatsApp workers with a shared token bucket (100 per second), write-ahead sends, receipt timeouts and fallback, signed department webhooks with sequence numbers and 72 hours of retry.
+3. Merge notifications (SMS and WhatsApp workers with a shared per-second limit, write-ahead sends, receipt timeouts and fallback), then signed department webhooks with sequence numbers and 72 hours of retry.
+4. Lookup: early 503 with `Retry-After` under load, and the runner's outside check for INV6.
 5. Allocation amendments (centre cancellation moves only that centre's candidates) and admit card reissue on photo change at priority 9.
-6. Scenarios 3, 5, 9, 11, 12, 13 and 16, a restart chaos scenario, property tests of invariants 2 to 4 under random action sequences, and a k6 load test that finds the point where lookup starts to shed.
-7. Metrics for the golden signals, a retention job for outbox and inbox rows, and the web UI for candidates, staff and the live invariant board.
+6. Scenarios 3, 5, 9, 11, 12, 13 and 16, a restart chaos scenario, and property tests of invariants 2 to 4 under random action sequences.
+7. Metrics for the golden signals, a retention job for outbox and inbox rows, and screens for the helpdesk and departments (their APIs exist in lookup).
 
 ## Documents
 

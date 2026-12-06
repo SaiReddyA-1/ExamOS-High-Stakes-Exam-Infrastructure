@@ -1,6 +1,8 @@
 # Events, queues and jobs
 
-Skeleton. The shapes, producers, consumers and retry rules below come from the frozen contracts in `packages/contracts`; if this file and the zod schemas ever disagree, the schemas win and this file is wrong. Sections marked "to fill" are completed by the package that owns the event once it is merged. The HTTP interface is described in `docs/openapi.yaml` and in each service's `openapi.yaml`.
+The shapes, producers, consumers and queues below are read from the contracts in `packages/contracts`: the event schemas and examples in `src/events/` (`EVENT_CATALOGUE` in `src/events/catalogue.ts`), the bindings in `src/topology.ts` (`EVENT_SUBSCRIPTIONS`, `CRITICAL_LANES`, `JOB_CONSUMERS`), queue names and priorities in `src/queues.ts`, jobs in `src/jobs.ts` and the snapshot in `src/snapshot.ts`. If this file and the zod schemas ever disagree, the schemas win and this file is wrong. The HTTP interface of each service is in its `services/<name>/openapi.yaml`.
+
+Notifications: its bindings and queues are declared in the contracts and asserted by every process, but in this tree the notifications service is a stub that consumes nothing. The service (SMS and WhatsApp sending, receipts, timeouts and fallback) is built on a separate branch and not merged yet; department webhooks are not built. Rows below that depend on it say so.
 
 Contents
 
@@ -39,41 +41,46 @@ export interface Envelope<T = unknown> {
 }
 ```
 
-Message headers added by the platform: `x-attempts` (number of failed attempts so far), and on a dead letter `x-error`, `x-attempts`, `x-original-queue`. The relay sets the AMQP timestamp so message age can be measured.
+Message headers added by the platform: `x-trace-id` (set by the relay), `x-attempts` (attempts used so far: failed handler runs plus counted crash redeliveries), `x-infra-retries` (infrastructure retries, which use no attempt), `x-suspect` (on the copy of a message whose handler was running when its process died; that copy runs alone), and on a dead letter `x-error`, `x-attempts`, `x-original-queue`. The relay sets the AMQP timestamp so message age can be measured.
 
 ## 3. Event catalogue
 
-One row per event. All events are version 1 unless noted. Delivery notes per event (retry behaviour, ordering assumptions, example) are to fill by the producing package.
+One row per event, in the order of `EVENT_CATALOGUE`. All events are version 1 unless noted. Consumers are the services whose row in `EVENT_SUBSCRIPTIONS` binds the event; each consumes it on its `<service>.events` queue, except the four types lookup takes on `lookup.critical` (marked "critical lane"). Scanning consumes no events. Notifications is listed where it is bound, but its consumer is not in this tree yet (see the note at the top).
 
 | Event | Producer | Consumers | Payload (summary) |
 |---|---|---|---|
-| `application.submitted` | registration | payments | candidateId, feeCategory, appliedAt |
-| `application.confirmed` | registration | allocation, admitcard, scoring, notifications, lookup | candidateId, name, dob, phone, whatsappOptIn, districtPrefs, needs, appliedAt, photo, postPrefs |
+| `application.submitted` | registration | payments | candidateId, feeCategory 'general' or 'waived', appliedAt |
+| `application.confirmed` | registration | allocation, admitcard, scoring, lookup, notifications | candidateId, name, dob, phone, whatsappOptIn, districtPrefs, needs, appliedAt, photo, postPrefs |
 | `photo.updated` | registration | admitcard, lookup | candidateId, photo {version, objectKey, sha256} |
-| `fee.paid` | payments | registration, lookup | candidateId, orderId, amountPaise, method 'gateway' or 'waiver' |
-| `objection.fee.paid` | payments | scoring | objectionId, candidateId, orderId |
-| `refund.completed` | payments | scoring, lookup | refundId, objectionId, candidateId, amountPaise |
-| `allocation.completed` | allocation | lookup | runId, kind, inputHash, resultHash, assigned, unplaced |
+| `fee.paid` | payments | registration, lookup | candidateId, orderId, attemptId (null for a waiver), amountPaise, method 'gateway' or 'waiver', gatewayTxnId (null for a waiver) |
+| `objection.fee.paid` | payments | scoring | objectionId, candidateId, orderId, amountPaise |
+| `refund.completed` | payments | scoring, lookup | refundId, objectionId (null for the automatic refund of a surplus charge), candidateId, amountPaise, gatewayRefundId |
+| `allocation.completed` | allocation | lookup | runId, kind 'full' or 'amendment', inputHash, resultHash, assigned, unplaced |
 | `seat.assigned` | allocation | admitcard, lookup | candidateId, assignmentVersion, centre {id, name, address, district}, shift {id, date, reportingTime}, seatNo, seatType, reason, runId, previous |
-| `centre.cancelled` | allocation | lookup | centreId, reason, affected |
+| `centre.cancelled` | allocation | lookup (critical lane) | centreId, reason, affected |
 | `admitcard.run.started` | admitcard | lookup | runId, total |
-| `admitcard.issued` (v1, v2 in scenario 17) | admitcard | lookup, notifications | cardId, candidateId, cardVersion, assignmentVersion, photoVersion, objectKey, qrToken, reason, centreId, shiftId, seatNo, maskedName, issuedAt |
-| `admitcard.invalidated` | admitcard | lookup | cardId, candidateId, cardVersion, status 'superseded' or 'withdrawn', reason, at |
-| `sheet.received` | scanning | lookup | sheetId, candidateId, shiftId, batchId, hubId, objectKey, sha256 |
-| `sheet.read` | scanning | scoring, lookup | sheetId, candidateId, shiftId, answers (150 chars A to D or '-'), source, objectKey, sha256, readVersion |
-| `sheet.review.required` | scanning | scoring, lookup | sheetId, candidateId, shiftId, reason |
-| `sheet.review.resolved` | scanning | scoring, lookup | sheetId, outcome 'keyed' or 'void', reason |
-| `sheet.quarantined` | scanning | scoring, lookup | sheetRef, batchId, hubId, reason |
+| `admitcard.issued` v1 | admitcard | lookup, notifications | cardId, candidateId, cardVersion, assignmentVersion, photoVersion, objectKey, qrToken, reason, centreId, centreName, shiftId, seatNo, maskedName, issuedAt |
+| `admitcard.issued` v2 (scenario 17) | admitcard | lookup (binds v1 and v2 and upcasts v1); notifications stays on v1 | card {id, version, objectKey, qrToken, issuedAt}, candidate {id, maskedName}, seat {centreId, centreName, shiftId, seatNo, assignmentVersion}, photoVersion, cause |
+| `admitcard.invalidated` | admitcard | lookup (critical lane) | cardId, candidateId, cardVersion, status 'superseded' or 'withdrawn', reason, at |
+| `sheet.received` | scanning | lookup | sheetId, candidateId (null until known), shiftId, batchId, hubId, objectKey, sha256 |
+| `sheet.read` | scanning | scoring, lookup | sheetId, candidateId, shiftId, answers (150 chars A to D or '-'), source 'machine' or 'manual', objectKey, sha256, readVersion |
+| `sheet.review.required` | scanning | scoring, lookup | sheetId, candidateId (nullable), shiftId, reason 'unreadable' or 'conflict' |
+| `sheet.review.resolved` | scanning | scoring, lookup | sheetId, outcome 'keyed' or 'void', reason (nullable) |
+| `sheet.quarantined` | scanning | scoring, lookup | sheetRef, batchId, hubId, reason 'corrupt' |
 | `sheet.flagged` | scanning | scoring, lookup | sheetId, candidateId, reason 'marked_absent' or 'conflict' |
 | `intake.closed` | scanning | scoring | shiftId, scoreableSheets, sheetSetHash |
-| `key.published` | scoring | lookup | shiftId, keyVersion, kind, reason, changes [{questionNo, before, after}] |
-| `objection.created` | scoring | payments | objectionId, candidateId, amountPaise 10000 |
+| `key.published` | scoring | lookup | shiftId, keyVersion, kind 'provisional' or 'final', reason, changes [{questionNo, before, after}] |
+| `objection.created` | scoring | payments | objectionId, candidateId, amountPaise |
 | `objection.resolved` | scoring | payments, lookup | objectionId, candidateId, outcome 'upheld' or 'rejected', keyVersion |
 | `rescore.completed` | scoring | scoring | runId, shiftId, keyVersion, sheets |
-| `result.revision.approved` | scoring | lookup, notifications | revisionNo, kind, reason, publishAt, snapshot {objectKey, sha256, count}, keyVersions, normalisationVersion, supersedes, changedCount |
-| `selection.changed` | scoring | notifications, lookup | departmentId, seq, revisionNo, reason, publishAt, added, removed |
-| `notification.delivered` | notifications | lookup | notificationId, candidateId, kind, channel |
-| `ops.alert` | any | lookup | code, severity, message, context |
+| `result.revision.approved` | scoring | lookup (critical lane), notifications | revisionNo, kind, reason, publishAt, snapshot {objectKey, sha256, count}, keyVersions, normalisationVersion, supersedes, changedCount |
+| `selection.changed` | scoring | lookup (critical lane), notifications | departmentId, seq, revisionNo, reason, publishAt, added, removed |
+| `notification.delivered` | notifications | lookup | notificationId, candidateId, kind, channel 'sms' or 'whatsapp' |
+| `ops.alert` | any service (the consume wrapper raises one for every dead letter) | lookup | code, severity 'info', 'warning' or 'critical', message, context |
+
+Five events have a schema, an example and bindings but no producer in this tree yet: `centre.cancelled` (allocation amendments are not built), `objection.created`, `objection.resolved` and `selection.changed` (objections and selection are not built in scoring), and `notification.delivered` (notifications is not merged). The lookup and payments handlers for them are already written. `seat.assigned` is written to the outbox by one `INSERT ... SELECT` per allocation run rather than by `emit` (`services/allocation/src/usecases/run-full.ts`).
+
+Scoring is bound to `objection.fee.paid`, `refund.completed`, `sheet.review.required`, `sheet.review.resolved`, `sheet.quarantined` and `sheet.flagged`, and acknowledges them without acting on them until objections and review holds are built in scoring (`services/scoring/src/consumers/index.ts`).
 
 ## 4. Event shapes
 
@@ -173,35 +180,41 @@ interface OpsAlert { code: string; severity: "info" | "warning" | "critical"; me
 6. When no consumer binds `.v1` any more, the producer stops emitting it. Events already stored are never rewritten.
 7. A delivery of a type and version the handler did not subscribe to is dead-lettered with an alert, never silently dropped.
 
-Scenario 17 demonstrates this with `admitcard.issued`: v1 is flat, v2 is nested; lookup binds both and upcasts, notifications stay on v1. The control switch is `PUT /control/event-versions { "admitcard.issued": [1] | [1, 2] | [2] }` on the admitcard service.
+Scenario 17 is designed to demonstrate this with `admitcard.issued`: v1 is flat, v2 is nested; lookup binds both and upcasts, notifications stays on v1. What exists today: both schemas, the v1 to v2 upcaster (`packages/contracts/src/events/admitcard.ts`), lookup bound to both versions and tested on a v2 delivery, and notifications bound to v1 only. Admitcard emits v1 only. The switch `PUT /control/event-versions { "admitcard.issued": [1] | [1, 2] | [2] }` is defined in the contracts (`packages/contracts/src/api/admitcard.ts`) but admitcard does not serve it yet, and scenario 17 is not written.
 
 Grounded in: Young, "Versioning in an Event Sourced System" (Ch 2 "Why Version?", Ch 4 "Basic Type Based Versioning", Ch 5 "Weak Schema"); Kleppmann, DDIA 1st ed. Ch 4 "Encoding and Evolution" (2nd ed. Ch 5). Full citations are in section 13 of `docs/solution.md`.
 
 ## 6. Exchanges, queues, retry and dead letters
 
-- Exchange `ph.events`: topic, durable. One durable queue per consuming service, `<service>.events`, bound to the routing keys it handles. A service that is down finds its events waiting.
-- Exchange `ph.jobs`: direct, durable. Routing key is the queue name.
-- Wait exchanges `ph.wait.5s`, `ph.wait.30s`, `ph.wait.120s` (fanout), each bound to one wait queue with a message TTL whose dead-letter exchange is the default exchange. A failed message is republished to a wait exchange with its original queue name as routing key; when the TTL ends it returns to that one queue only.
-- Retry tiers: 5 s, 30 s, 120 s, 120 s, then the dead-letter queue after 5 attempts. One function, `waitTierFor(attempt)`, chooses the tier.
-- Dead letters: `<queue>.dlq`, durable, no consumer. Written after 5 attempts or on a permanent error, with headers `x-error`, `x-attempts` and `x-original-queue`. Each dead letter also produces an `ops.alert` event. `GET /ops/queues` shows depths; `POST /ops/dlq/:queue/requeue` moves messages back.
-- `RetryableError` for anything that may succeed later (a missing prerequisite, a vendor 5xx); `PermanentError` for input that can never succeed. Infrastructure errors (database or broker connection loss) pause and retry without using an attempt (platform hardening, package P0-H).
+Every process asserts the whole topology (`declaredTopology()` in `packages/contracts/src/topology.ts`) on every connect, before it publishes or consumes, so an event can never reach `ph.events` while a consumer's queue is missing. All exchanges and queues are durable.
+
+- Exchange `ph.events`: topic. One queue per consuming service, `<service>.events`, bound to the routing keys in that service's `EVENT_SUBSCRIPTIONS` row: registration, payments, allocation, admitcard, scoring, lookup and notifications (seven; scanning consumes no events). Lookup has a second queue, `lookup.critical`, which takes `result.revision.approved`, `admitcard.invalidated`, `centre.cancelled` and `selection.changed` instead of `lookup.events`, so they never wait behind a bulk backlog. A service that is down finds its events waiting.
+- Exchange `ph.jobs`: direct. Routing key is the queue name. Job queues: `allocation.jobs`, `admitcard.generate`, `scanning.ingest`, `scoring.jobs`, `notify.sms`, `notify.whatsapp`, `notify.webhook`.
+- Wait exchanges `ph.wait.5s`, `ph.wait.30s`, `ph.wait.120s` (fanout), each bound to one wait queue of the same name with a message TTL whose dead-letter exchange is the default exchange. A failed message is republished to a wait exchange with its original queue name as routing key; when the TTL ends it returns to that one queue only. A fourth tier, `ph.wait.1s`, is used only by tests (`RETRY_TEST_TIER=1`).
+- Retry tiers: after attempt 1 wait 5 s, after attempt 2 wait 30 s, after attempts 3 and 4 wait 120 s; attempt 5 failing sends the message to the dead-letter queue (`DEFAULT_MAX_ATTEMPTS = 5`). One function, `waitTierFor(attempt)`, chooses the tier.
+- Dead letters: `<queue>.dlq` for every queue above, no consumer. Written after the last attempt, on a `PermanentError`, or at once on attempt 1 for a message that fails its envelope or payload schema, with headers `x-error`, `x-attempts` and `x-original-queue`. Each dead letter also produces an `ops.alert` event (code `DEAD_LETTER`). `GET /ops/queues` shows depths; `POST /ops/dlq/:queue/requeue` moves messages back.
+- `RetryableError` for anything that may succeed later (a missing prerequisite, a vendor 5xx); `PermanentError` for input that can never succeed. Infrastructure errors (PostgreSQL, Redis, object storage or the network unavailable, found anywhere in the error's cause chain; `packages/platform/src/bus/infra-errors.ts`) use no attempt: the wrapper waits a jittered 1 to 5 s, republishes with the attempt count unchanged and acknowledges, with no limit on how often. A long database outage therefore never fills the dead-letter queue.
+- A delivery of a type and version the service did not bind is dead-lettered with an alert.
 - Publisher confirms on every publish; the outbox row is marked published only after the confirm.
-- The attempt counter is a message header. A message that kills the process before the wrapper can republish it is redelivered without the counter moving. This is a known limit (see `docs/solution.md`, section 10).
+- Crashes are counted too. Before a handler runs, the wrapper sets an in-flight mark in Redis; a redelivered message whose mark is set had a handler running when its process died, so a copy with `x-attempts + 1` and `x-suspect: 1` goes back on the queue and runs alone in its process. At the 5th count it is dead-lettered. If Redis cannot be read the redelivery counts, so a poison message still reaches the dead-letter queue (`packages/platform/src/bus/inflight.ts`, `isolation.ts`).
 
 ### 6.1 Queues
 
+Prefetch values are the compose settings. The retry column is the platform rule above unless it says otherwise.
+
 | Queue | Producer | Consumer | Prefetch | Priority | Retry | Dead letter |
 |---|---|---|---|---|---|---|
-| `<service>.events` (8) | outbox relays via `ph.events` | the service (api, or lookup-projector) | 20 | none | 5 attempts: 5 s, 30 s, 120 s, 120 s | `<service>.events.dlq` + alert |
-| `allocation.jobs` | allocation api | allocation-worker | 1 | none | 3 attempts | `.dlq` + run marked failed |
-| `admitcard.generate` | admitcard api | admitcard-worker | 4 | 1 bulk, 9 reissue | 5 attempts | `.dlq` + alert; job row stays pending and is visible |
-| `scanning.ingest` | scanning api | ingest-worker | 8 | none | 5 attempts for infrastructure errors; a corrupt file is a result, not a retry | `.dlq` + alert |
-| `scoring.jobs` | scoring api and worker | scoring-worker | 2 | 5 pipeline steps, 1 chunks | 5 attempts | `.dlq` + step failed + alert |
-| `notify.sms` | notifications api | notify-sms-worker | 20 | 5 or 1 | 5 attempts; limiter waits do not count | `.dlq`; delivery marked failed, fallback planned |
-| `notify.whatsapp` | notifications api | notify-whatsapp-worker | 20 | 5 or 1 | 5 attempts | `.dlq`; delivery failed, helpdesk list |
-| `notify.webhook` | notifications scheduler | notify-webhook-worker | 5 | none | Not broker retry: a failed attempt reschedules the row (1, 2, 4 ... capped 15 minutes, for 72 hours, by the clock) | row parked + alert |
+| `<service>.events` (7) | outbox relays via `ph.events` | the service's api process (lookup: the `lookup-projector` container) | 4 (`EVENTS_PREFETCH`); 20 in `lookup-projector` | none | platform rule | `<service>.events.dlq` + alert |
+| `lookup.critical` | outbox relays via `ph.events` | `lookup-projector` | 20 | none | platform rule | `lookup.critical.dlq` + alert |
+| `allocation.jobs` | allocation api | allocation-worker | 1 | none | 3 run attempts; the queue allows one more delivery so the last one reaches the handler, which fails the run and raises an alert | `.dlq` + alert |
+| `admitcard.generate` | admitcard api | admitcard-worker | 4 | max 10: 1 bulk, 9 reissue (reissue not built yet) | platform rule | `.dlq` + alert; the job row stays pending and visible |
+| `scanning.ingest` | scanning api | ingest-worker | 8 | none | platform rule; a corrupt or unreadable file is a result, not a retry | `.dlq` + alert |
+| `scoring.jobs` | scoring api and worker | scoring-worker | 2 | max 10: 5 pipeline steps, 1 rescore chunks | platform rule | `.dlq` + step failed + alert |
+| `notify.sms` | notifications | notify-sms-worker (on the unmerged notifications branch) | | max 10: 5 selected candidates and reissue notices, 1 bulk | | `.dlq` |
+| `notify.whatsapp` | notifications | notify-whatsapp-worker (on the unmerged notifications branch) | | max 10: as `notify.sms` | | `.dlq` |
+| `notify.webhook` | notifications | none (department webhooks are not built) | | none | | `.dlq` |
 
-Sweepers: the database is the source of truth and the queue is only delivery. Admitcard, scoring and notifications re-enqueue work whose row is still pending after 2 minutes of real time (`clock.realNow()`, never business time, so a test that advances the clock does not re-enqueue in-flight work). Priorities: `admitcard.generate` has `x-max-priority: 10` (bulk 1, reissue 9, prefetch 4); `notify.sms` and `notify.whatsapp` use priority 5 for selected candidates and reissue notices and 1 for bulk.
+Sweepers: the database is the source of truth and the queue is only delivery. Admitcard re-sends a card job only when the queue, the outbox and the job's progress agree it was lost (`services/admitcard/src/sweeper.ts`), and scoring re-enqueues a rescore chunk or step that has been pending too long; both use real time (`clock.realNow()`, default 120 s), never business time, so a test that advances the clock does not re-enqueue in-flight work. Allocation fails a run stuck in `running` past `ALLOCATION_STALE_RUN_SECONDS` (default 1,800 s).
 
 ## 7. Jobs
 
@@ -218,9 +231,9 @@ interface SnapshotEntry {
   raw: string; normalised: string | null;      // decimal strings, 2 places
   correct: number; wrong: number; blank: number; dropped: number;
   rank: number | null; selectedPost: string | null; departmentId: string | null;
-  changed: boolean;                            // differs from the previous revision
+  changed: boolean;                            // differs from the revision it was diffed against (the last approved one)
   explanation: null | {
-    previousRevision: number; rawBefore: string; rawAfter: string; normalisedBefore: string | null; normalisedAfter: string | null;
+    previousRevision: number; rawBefore: string | null /* null for a first published mark */; rawAfter: string; normalisedBefore: string | null; normalisedAfter: string | null;
     questions: { questionNo: number; yourAnswer: string; before: string; after: string; delta: string }[];
     normalisationNote: string | null;
   };
@@ -229,7 +242,9 @@ interface SnapshotEntry {
 
 ## 9. How a department verifies a notification
 
-Each recruiting department receives a signed webhook for every selection list and every change. The request:
+Status: the pull endpoints in step 5 are built in lookup (`services/lookup/src/routes/staff.ts`). The signed webhook sender, its retry schedule and the department simulator's checks are design only: department webhooks are not built yet, and `notify.webhook` has no consumer.
+
+Each recruiting department is to receive a signed webhook for every selection list and every change. The request:
 
 `POST <webhookUrl>` with body `{ deliveryId, departmentId, seq, type: "selection.changed", data: SelectionChanged }` and headers `X-PH-Delivery-Id`, `X-PH-Seq` and `X-PH-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, t + "." + rawBody)>`.
 
@@ -248,4 +263,4 @@ Grounded in: OWASP API Security Top 10 2023, "API10:2023 Unsafe Consumption of A
 
 ## 10. Retention
 
-Outbox, inbox and event log rows are kept for the exam cycle and purged after the final revision plus the replay horizon. The outbox is the service's event history and the source for `POST /ops/outbox/replay`, so it is never deleted earlier. Dead letters are kept until a person requeues or discards them.
+Outbox, inbox and event log rows are kept for the exam cycle and purged after the final revision plus the replay horizon. The outbox is the service's event history and the source for `POST /ops/outbox/replay`, so it is never deleted earlier. Dead letters are kept until a person requeues them (`POST /ops/dlq/:queue/requeue`); there is no discard endpoint. No retention job is built yet.

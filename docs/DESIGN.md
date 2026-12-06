@@ -216,7 +216,7 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 
 **Measured.** A one-off check on a development database compared 300 random populations: PostgreSQL's rounded mean and deviation equalled the BigInt oracle exactly in all 300, and 5,847 normalised marks matched with 0 mismatches. That script is not committed; the scoring integration suite repeats the comparison on every run (`services/scoring/test/pipeline.int.test.ts`).
 
-**Sources.** The arithmetic rule is my own; no published source is claimed for it. The decision to check it with an independent recomputation follows Google, Site Reliability Engineering, Ch 26 "Data Integrity: What You Read Is What You Wrote": detect corrupt or wrong data by validating it against an independent source before it reaches users.
+**Sources.** The arithmetic rule is my own; no published source is claimed for it. The decision to check it with an independent recomputation follows Google, Site Reliability Engineering, Ch 26 "Data Integrity: What You Read Is What You Wrote": detect corrupt or wrong data early, by validation, before it reaches users. Making that validation an independent recomputation is my own choice.
 
 ## 9. Immutable approved snapshots and explained revisions
 
@@ -272,13 +272,13 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 - Request size: JSON bodies 1 MB by default (8 MB for hub manifests), sheet files at most 8 MiB (`MAX_SHEET_BYTES`), photos capped in registration.
 - Upload shedding: when more than `INGEST_BACKLOG_LIMIT` (5,000) stored sheets wait to be read, the upload route answers 503 `INGEST_BUSY` with `Retry-After` (`services/scanning/src/usecases/upload-sheet.ts`, `routes/hub.ts`); the hub simulator honours it and logs a `retry` line.
 - Edge limits: nginx limits login and public lookup to 10 requests per second per address with a burst of 20, answering 429 `RATE_LIMITED` with `Retry-After: 1` (`infra/nginx/default.conf.template`). Registration counts failed logins per id (5 in 15 minutes) and per address (30).
-- A critical lane `lookup.critical` is declared for `result.revision.approved`, `admitcard.invalidated`, `centre.cancelled` and `selection.changed`, so those never queue behind bulk projection work (`packages/contracts/src/topology.ts`); its consumer arrives with lookup.
+- A critical lane `lookup.critical` is declared for `result.revision.approved`, `admitcard.invalidated`, `centre.cancelled` and `selection.changed`, so those never queue behind bulk projection work (`packages/contracts/src/topology.ts`); the lookup projector consumes both queues (`services/lookup/src/projector.ts`, prefetch 20), in its own container so projection never competes with reads.
 
 **Alternative considered.** A bigger heap for allocation (for example 1.5 GB). I rejected it because it would only hide the problem on a reviewer's machine if that machine had the memory, and the earlier object engine ran out of heap at 900,000 and crash-looped until the job was dead-lettered. Unlimited prefetch was rejected because a killed worker would take hundreds of in-flight messages with it and a slow consumer would hold memory instead of the broker holding disk.
 
-**Cost accepted.** The compact allocation engine is harder to read than the object version, which I keep as a reference and test against. Low prefetch caps throughput per worker; scaling is by `--scale`, not by bigger batches. A per-address limit punishes many users behind one address. Lookup's early refusal and the SMS token bucket are designed but belong to the next wave.
+**Cost accepted.** The compact allocation engine is harder to read than the object version, which I keep as a reference and test against. Low prefetch caps throughput per worker; scaling is by `--scale`, not by bigger batches. A per-address limit punishes many users behind one address. Lookup is built but does not refuse excess work early with its own 503 and `Retry-After`; the nginx per-address limit is the only shed in front of it. The shared SMS rate limiter is built on the notifications branch, which is not merged yet.
 
-**Checklist.** F1, F2 (uploads and edge only), F5, G1, G3, G4 (designed), L3, N1.
+**Checklist.** F1, F2 (uploads and edge only), F5, G1, G3, G4, L3, N1.
 
 **Sources.**
 - Nygard, Release It! 2nd ed., Stability Patterns, "Create Back Pressure" and "Shed Load": slow or refuse producers when consumers are saturated; "Steady State": a long-running process must not accumulate memory without bound.
@@ -298,7 +298,7 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 - Stale work is recovered on real time: the admit card sweeper resends a job only when queue, outbox and progress agree it was lost (`services/admitcard/src/sweeper.ts`); the allocation sweeper fails a run stuck in `running` longer than twice the transaction limit, and only if its row can be locked with `SKIP LOCKED`, so a live run is never swept (`services/allocation/src/usecases/sweep-runs.ts`); scoring fails a chunk swept more than 5 times and a step that waits too long, each with an alert (`services/scoring/src/jobs/sweeper.ts`).
 - Poison isolation runs a suspect message alone (section 4).
 
-**Alternative considered.** Library defaults, which for most HTTP and database clients mean no timeout at all. A circuit breaker library on every dependency was considered and deferred: for the gateway, the timeout plus the reconciler already turns a dead gateway into pending attempts that settle later, and a breaker's value is highest on the vendor calls of the next wave.
+**Alternative considered.** Library defaults, which for most HTTP and database clients mean no timeout at all. A circuit breaker library on every dependency was considered and deferred: for the gateway, the timeout plus the reconciler already turns a dead gateway into pending attempts that settle later, and a breaker's value is highest on the SMS and WhatsApp vendor calls (the unmerged notifications branch pauses a worker after repeated vendor failures).
 
 **Cost accepted.** There is no circuit breaker yet, so a dead gateway is still called on every new payment (each call bounded by 3 s). One PostgreSQL instance and one broker are shared failure domains; the design isolates logically, not physically. Deadlines are not propagated from caller to callee.
 
@@ -306,7 +306,7 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 
 **Sources.**
 - Nygard, Release It! 2nd ed., Stability Patterns, "Timeouts" (bound every wait, so a hung dependency cannot hold the caller), "Bulkheads" (separate pools and processes so one failure stays contained) and "Circuit Breaker" (the deferred part).
-- Brooker, AWS Builders' Library, "Timeouts, retries, and backoff with jitter": bound each call with a timeout and treat the outcome of a timed-out call as unknown.
+- Brooker, AWS Builders' Library, "Timeouts, retries, and backoff with jitter": bound each call with a timeout and retry with capped, jittered back-off, which is the reconciler's schedule. Reading a timed-out payment as "unknown" rather than "failed" is my own rule (R-FI3 in [solution.md](solution.md)).
 - Kleppmann, DDIA, Ch 8 "The Trouble with Distributed Systems": a node cannot tell a slow peer from a dead one, only suspect it, so timeouts are unavoidable.
 
 ## 13. Observability and self-checks
@@ -322,7 +322,7 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 
 **Alternative considered.** A tracing backend (OpenTelemetry with a collector and a viewer). I rejected it for this version because the outbox and inbox already record every hop with its trace id, and an extra stack would be one more thing to run on an 8 GB budget.
 
-**Cost accepted.** There are no metrics or dashboards yet: latency, traffic, errors and saturation exist only as log lines and queue depths, and there are no SLO-based alerts. The `ops.alert` consumer arrives with lookup. A self-check is the service marking its own homework, so the runner never accepts it as proof on its own (section 15).
+**Cost accepted.** There are no metrics or dashboards yet: latency, traffic, errors and saturation exist only as log lines and queue depths, and there are no SLO-based alerts. The lookup projector stores every `ops.alert` event and the controller console lists them (`GET /admin/alerts` in lookup), but nothing pages a person. A self-check is the service marking its own homework, so the runner never accepts it as proof on its own (section 15).
 
 **Checklist.** C10, K3, K4, F4 (partly), K1 and K2 (open).
 
@@ -337,7 +337,7 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 
 **Where in ExamOS.**
 - Object-level authorisation: every candidate query filters by the token's subject, and an object that is not the caller's answers 404, never 403, so existence is not leaked. Example: `GET /orders/:orderId` adds `candidate_id = token.sub` to the query for the candidate role (`services/payments/src/routes/orders.ts`).
-- Function-level authorisation: routes mount `requireRole(...)` or `requireApiKey(...)` (`packages/platform/src/http/auth.ts`); the few deliberately public routes are health, login, the application form, the HMAC-authenticated gateway callback and the QR check. `/ops` needs the controller role, and `/control` exists only with `CONTROL_API=on`.
+- Function-level authorisation: routes mount `requireRole(...)` or `requireApiKey(...)` (`packages/platform/src/http/auth.ts`); the few deliberately public routes are health, login, the application form, the HMAC-authenticated gateway callback, the QR check, the public result lookup (candidate id and date of birth, limited to 5 failures per id) and lookup's invariant summary (counts and verdicts only, `GET /public/invariants`). `/ops` needs the controller role, and `/control` exists only with `CONTROL_API=on`.
 - Callbacks: the gateway callback is verified with HMAC-SHA256 over the exact raw bytes (kept as `req.rawBody` by `packages/platform/src/http/app.ts`) and compared with `timingSafeEqual` (`services/payments/src/routes/gateway.ts`). Amount and order are checked again in the confirm function; a mismatch becomes a discrepancy record, not a payment.
 - Least data: responses are built from explicit field lists (for example `viewsFor` in `services/payments/src/routes/orders.ts`). The public QR check returns validity, card version, candidate id, a masked name, centre, shift and seat, and nothing else (`services/admitcard/src/routes/public.ts`). Object storage is never public; the runner's probe checks that an anonymous read is refused.
 - Logs: ids only. Drizzle query parameters are cut from error reasons and the 500 log line; request logs use the route pattern.
@@ -368,12 +368,12 @@ Status columns carry check constraints everywhere, so an impossible state cannot
 
 **Alternative considered.** Happy-path mocks and each service's own checks. I rejected them because a service that is wrong can also be wrong about itself, and a mock that always answers promptly never exercises a timeout.
 
-**Cost accepted.** Scenarios are slow: scenario 1 takes about 105 s, and scenario 2 needs about 10 minutes to register 20,000 applicants through the real path before allocation even starts. The exact moment of a real container kill is not deterministic; the assertions (no gaps, no duplicates) are, and crash points give exact interleavings. The runner is a harness with privileges a client would never have (it mints tokens and resets services). Fallback paths (SMS to WhatsApp) cannot be exercised until notifications exist.
+**Cost accepted.** Scenarios are slow: scenario 1 takes about 105 s, and scenario 2 needs about 10 minutes to register 20,000 applicants through the real path before allocation even starts. The exact moment of a real container kill is not deterministic; the assertions (no gaps, no duplicates) are, and crash points give exact interleavings. The runner is a harness with privileges a client would never have (it mints tokens and resets services). The SMS to WhatsApp fallback is exercised only by the notifications integration suite on its unmerged branch; no runner scenario covers it yet.
 
 **Checklist.** M1, M2, M3; M5 and M6 (roadmap).
 
 **Sources.**
-- Nygard, Release It! 2nd ed., Stability Patterns, "Test Harnesses": test against a stand-in that misbehaves the way real dependencies do (hung, garbage, slow, duplicated), not a polite mock.
+- Nygard, Release It! 2nd ed., Stability Patterns, "Test Harnesses": test against a stand-in that misbehaves the way real dependencies do (slow, hung, garbage, connection reset), not a polite mock.
 - Kleppmann, DDIA, Ch 12 "The Future of Data Systems": enforce constraints at write time and still audit with separate integrity checks.
 - Google, Site Reliability Engineering, Ch 26 "Data Integrity: What You Read Is What You Wrote": detect lost or corrupted data early with independent validation.
 
@@ -389,8 +389,8 @@ What the design does not meet yet, most harmful first. Each is in the README's o
 4. **N1, B1 (INV1 evidence).** The payments summary casts the ledger total to `int` and overflows above about 42,950 paid fees.
 5. **L4.** No signed timestamp on gateway callbacks, so no replay window.
 6. **A5, B5 (INV3, INV8).** A full allocation rerun on changed input can move seated candidates, and a candidate who becomes unplaced gets no event. Amendments are the fix.
-7. **F2, G4, H1 to H4.** Lookup (read model, read-time gate, early refusal, separate projector) is not built.
-8. **E7.** No circuit breaker on the gateway or the vendors.
+7. **F2, H2.** Lookup is built (read model fed by events and rebuildable from its own event log, read-time gate, revision-numbered cache keys, separate projector and critical lane), but it does not refuse excess work early with its own 503 and `Retry-After`, and the lag of its read model behind an invalidation is not measured.
+8. **E7.** No circuit breaker on the gateway (a simple breaker for the SMS and WhatsApp vendors is on the unmerged notifications branch).
 9. **K1, K2, K6.** No metrics, SLOs or alert runbooks beyond the alert table in `solution.md`.
 10. **E3.** No jitter on the ordinary retry tiers.
 11. **N3, D5.** No retention job for outbox, inbox and dead letters.

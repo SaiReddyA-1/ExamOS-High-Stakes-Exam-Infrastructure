@@ -44,13 +44,13 @@ I rejected a scheduled job that flips a flag at the minute, for the reasons abov
 
 Cost I accepted: every read pays the comparison, and the read model must hold the revision before it is visible, which is why loading has a 60 second lead and an alert (`REVISION_NOT_LOADED`) is planned.
 
-Built today: scoring stores `publishAt` at approval and refuses one less than 60 seconds ahead (`PUBLISH_TOO_SOON`); scoring's marks routes are staff only. The read-time gate itself belongs to lookup, which is the next wave.
+Built today: scoring stores `publishAt` at approval and refuses one less than 60 seconds ahead (`PUBLISH_TOO_SOON`); scoring's marks routes are staff only. Lookup holds the gate: a revision is visible only when its snapshot is loaded and `publishAt` has passed (`services/lookup/src/domain/gate.ts`), and result cache keys carry the revision number. Its integration suite loads 1,000 results ahead of the minute, finds nothing visible on any route for 1,000 correct pairs before it, and everything after it. The `REVISION_NOT_LOADED` alert is not built.
 
 Grounded in: Richardson, microservices.io, "Pattern: Command Query Responsibility Segregation (CQRS)": a separate read model kept up to date by events, which is what lets lookup stay up with scoring stopped. Helland, "Data on the Outside versus Data on the Inside" (CIDR 2005; title verified through search): data shared outwards is immutable and versioned, which is why a revision never changes after approval. Kleppmann, DDIA, Ch 8 "The Trouble with Distributed Systems": do not rely on clocks across machines agreeing, so the gate compares against a stored instant instead of waiting for a timer on each machine. This fits invariant 6 and the brief's "exactly the minute, for everyone at once".
 
 ## D-04 Claim-check snapshots in object storage
 
-I chose that, when scoring builds a revision, it writes one NDJSON snapshot (sorted by candidate id) to object storage with a sha256 and a count, and `result.revision.approved` carries only the object key, hash and count. Lookup will stream the file, verify hash and count, and load it in batches inside one transaction, skipping a revision already loaded.
+I chose that, when scoring builds a revision, it writes one NDJSON snapshot (sorted by candidate id) to object storage with a sha256 and a count, and `result.revision.approved` carries only the object key, hash and count. Lookup streams the file, checks its sha256 and entry count, and loads it in batches inside one transaction, so a mismatch rolls back and nothing is half loaded.
 
 Why: 9 lakh result lines do not belong in an event. A reference plus a hash keeps events small, lets a read model be rebuilt from history, and gives a rebuild check something exact to compare against.
 
@@ -58,7 +58,7 @@ I rejected putting the result lines in events, or having lookup query scoring's 
 
 Cost I accepted: two stores must agree (the event and the file), so the reader must verify the hash and refuse a mismatch.
 
-Built today: the snapshot, its hash and the claim-check event in scoring (`services/scoring/src/usecases/revisions.ts`); the runner records each snapshot's hash at approval and checks later that it was not rewritten. Loading into lookup and a rebuild scenario are roadmap.
+Built today: the snapshot, its hash and the claim-check event in scoring (`services/scoring/src/usecases/revisions.ts`); the runner records each snapshot's hash at approval and checks later that it was not rewritten. Lookup loads the snapshot (`services/lookup/src/projection/snapshot.ts`), and a rebuild of lookup from its own event log gives identical table hashes (`POST /admin/rebuild`, covered by the lookup integration suite). A rebuild scenario in the runner is roadmap.
 
 Grounded in: Hohpe and Woolf, EIP, "Claim Check": store the large payload elsewhere and pass a reference, which is exactly the event plus snapshot arrangement. Kleppmann, DDIA, Ch 10 "Batch Processing": derived data should be rebuildable from the record, and the rebuild should be tested. This fits because lookup and notifications both need the full list but only scoring owns it.
 
@@ -96,7 +96,7 @@ I rejected fake timers inside tests only (they cannot drive a running multi-proc
 
 Cost I accepted: replicas can disagree by up to about 250 ms right after a test moves the clock; the control API is a powerful door that must stay off in production. One real race (a stale poll writing an old offset back after a reset) was found by the first platform integration run and fixed with a write counter.
 
-Grounded in: Kleppmann, DDIA, Ch 8 "The Trouble with Distributed Systems": clocks drift and jump, so use them with care and prefer versions for ordering. Gabrielson, AWS Builders' Library, "Challenges with distributed systems": there is no shared clock and latency is unbounded, so every call must be designed as if it may be late. Brooker, AWS Builders' Library, "Timeouts, retries, and backoff with jitter": timeouts and retry waits are real-time concerns. This fits because the same code must run under a controllable clock in tests and the system clock in production.
+Grounded in: Kleppmann, DDIA, Ch 8 "The Trouble with Distributed Systems": clocks drift and jump, so use them with care and prefer versions for ordering. Gabrielson, AWS Builders' Library, "Challenges with distributed systems": there is no shared clock and latency is unbounded, so every call must be designed as if it may be late. Brooker, AWS Builders' Library, "Timeouts, retries, and backoff with jitter": bound every call with a timeout and back off between retries; keeping those on the clock that never moves is my own rule. This fits because the same code must run under a controllable clock in tests and the system clock in production.
 
 ## D-08 SeaweedFS as the S3-compatible store
 
@@ -120,9 +120,9 @@ I rejected the order id as the gateway key (blocks a declined applicant) and "ti
 
 Cost I accepted: a more complex state machine (covered by 355 unit tests, including every arrival order of callback, duplicate callback and status query), and a window where a confirmed applicant can owe money if the gateway later contradicts itself (finance reviews the discrepancy; wrongly excluding a paid applicant cannot be undone, wrongly admitting an unpaid one costs one fee).
 
-Built today: all of it in `services/payments`; scenario 1 passes on the full stack with a timeout, two callbacks (one an hour late) and five declined-then-paid applicants. The objection fee and refund triggers wait for the objection producer in scoring (next wave).
+Built today: all of it in `services/payments`; scenario 1 passes on the full stack with a timeout, two callbacks (one an hour late) and five declined-then-paid applicants. The objection fee and refund triggers wait for the objection producer in scoring, which is not built yet.
 
-Grounded in: Featonby, AWS Builders' Library, "Making retries safe with idempotent APIs": a client-supplied request id lets a retry repeat without repeating the effect. Helland, "Idempotence Is Not a Medical Condition": remember enough to detect a repeat. Brooker, AWS Builders' Library, "Timeouts, retries, and backoff with jitter": bound each call with a timeout and treat a timeout as unknown. Kleppmann, DDIA, Ch 7 "Transactions": use a unique constraint for check-then-act, not a read in application code. This fits invariant 1 and the brief's gateway that "times out and sends the same callback twice".
+Grounded in: Featonby, AWS Builders' Library, "Making retries safe with idempotent APIs": a client-supplied request id lets a retry repeat without repeating the effect. Helland, "Idempotence Is Not a Medical Condition": remember enough to detect a repeat. Brooker, AWS Builders' Library, "Timeouts, retries, and backoff with jitter": bound each call with a timeout and retry with capped, jittered back-off (the reconciler's schedule); reading a timeout as unknown is my own rule. Kleppmann, DDIA, Ch 7 "Transactions": use a unique constraint for check-then-act, not a read in application code. This fits invariant 1 and the brief's gateway that "times out and sends the same callback twice".
 
 ## D-10 A simulated sheet reader behind one function
 
@@ -134,7 +134,7 @@ I rejected real optical mark recognition (weeks of work on the part the brief do
 
 Cost I accepted: the "image" proves nothing about recognition quality, and I say so.
 
-Grounded in: Nygard, Release It! 2nd ed., Stability Patterns, "Test Harnesses": test against a stand-in that behaves badly (hung, garbage, truncated), not only a polite mock. Google, Site Reliability Engineering, Ch 26 "Data Integrity: What You Read Is What You Wrote": detect corrupt data with validation, which is why a checksum is part of the format and corrupt files are quarantined, not scored. This fits scenarios 7 and 16.
+Grounded in: Nygard, Release It! 2nd ed., Stability Patterns, "Test Harnesses": test against a stand-in that behaves badly (slow, hung, garbage), not only a polite mock. Google, Site Reliability Engineering, Ch 26 "Data Integrity: What You Read Is What You Wrote": detect corrupt data with validation, which is why a checksum is part of the format and corrupt files are quarantined, not scored. This fits scenarios 7 and 16.
 
 ## D-11 No deployment
 
@@ -178,7 +178,7 @@ Grounded in: Hohpe and Woolf, EIP, "Process Manager": one component holds the st
 
 ## D-14 Priorities, back-pressure and shedding
 
-I chose to use queue priorities so urgent work skips bulk runs: `admitcard.generate` and `scoring.jobs` have a maximum priority of 10, bulk card jobs use 1 and reissues will use 9, with prefetch 4 on the card worker, so an urgent card waits behind at most the in-flight jobs. The relay publishes outbox rows by priority too. Workers use prefetch limits; unconsumed messages wait on disk. Uploads answer 503 with `Retry-After` when more than 5,000 stored sheets wait to be read. nginx limits login and public lookup to 10 requests per second per address (burst 20) with a 429. For the next wave: SMS and WhatsApp queues with priority for selected candidates, a shared Redis token bucket of 100 SMS per second across all worker copies with a pause after five consecutive vendor failures, and lookup refusing excess requests early with 503 and `Retry-After` and falling back to PostgreSQL when Redis is down.
+I chose to use queue priorities so urgent work skips bulk runs: `admitcard.generate` and `scoring.jobs` have a maximum priority of 10, bulk card jobs use 1 and reissues will use 9, with prefetch 4 on the card worker, so an urgent card waits behind at most the in-flight jobs. The relay publishes outbox rows by priority too. Workers use prefetch limits; unconsumed messages wait on disk. Uploads answer 503 with `Retry-After` when more than 5,000 stored sheets wait to be read. nginx limits login and public lookup to 10 requests per second per address (burst 20) with a 429. Lookup's projector runs in its own container and takes the four urgent event types on a separate `lookup.critical` queue, so a bulk backlog never delays them; lookup reads PostgreSQL when Redis misses or is down. Not built yet: lookup refusing excess requests early with its own 503 and `Retry-After`. On the notifications branch, built and not merged yet: SMS and WhatsApp queues with priority for selected candidates, a shared per-second limit (100 SMS) across all worker copies, and a pause after five vendor failures in a row.
 
 Why: the brief asks that urgent work not wait behind a bulk run and that slow vendors cause waiting, not loss or flooding.
 
@@ -212,13 +212,13 @@ I rejected service self-checks as the verdict, and happy-path mocks of the gatew
 
 Cost I accepted: slow scenarios, a runner with privileges no client has (it mints tokens and resets services), and simulators that are themselves code to maintain.
 
-Built today: the payment gateway and scanning hub simulators in full; the SMS, WhatsApp and department simulators are stubs that answer the runner's reset until notifications arrive.
+Built today: the payment gateway and scanning hub simulators in full. In this tree the SMS, WhatsApp and department simulators are stubs that answer the runner's reset; the SMS and WhatsApp simulators, with fault switches and ledgers, are built on the notifications branch, which is not merged yet. The department simulator stays a stub until department webhooks exist.
 
 Grounded in: Nygard, Release It! 2nd ed., Stability Patterns, "Test Harnesses": a fault-injecting stand-in for each dependency. Kleppmann, DDIA, Ch 12 "The Future of Data Systems": enforce constraints at write time and still audit with separate integrity checks. Google, Site Reliability Engineering, Ch 26 "Data Integrity: What You Read Is What You Wrote": detect lost or corrupt data early. Gabrielson, AWS Builders' Library, "Avoiding fallback in distributed systems": a fallback that runs only during failure is untested, which is why the planned SMS scenario forces drops so the WhatsApp fallback actually runs. This fits the brief's "run your own scenarios and check every invariant".
 
 ## D-17 Authorisation, privacy and what is logged
 
-I chose deny by default. Every route mounts a role or API key check, except the few public ones (health, login, the application form, the HMAC-authenticated gateway callback, the QR check). Candidate queries always filter by the token's subject, and an object that is not theirs returns 404, never 403. Responses are built from explicit field lists, never by spreading a database row. The public QR check returns validity, card version, candidate id, centre, shift, seat and a masked name, with no photo, date of birth or phone. Failed logins are limited to 5 per id and 30 per address in 15 minutes. Logs carry ids only, never names, phones, dates of birth, tokens or secrets. Signatures are compared in constant time over the raw request bytes. For the next wave: department queries filtered by the token's department; helpdesk with masked data, no sheet images or photos, and every view in an access log; public result lookup sharing the login limiter.
+I chose deny by default. Every route mounts a role or API key check, except the few public ones (health, login, the application form, the HMAC-authenticated gateway callback, the QR check). Candidate queries always filter by the token's subject, and an object that is not theirs returns 404, never 403. Responses are built from explicit field lists, never by spreading a database row. The public QR check returns validity, card version, candidate id, centre, shift, seat and a masked name, with no photo, date of birth or phone. Failed logins are limited to 5 per id and 30 per address in 15 minutes. Logs carry ids only, never names, phones, dates of birth, tokens or secrets. Signatures are compared in constant time over the raw request bytes. Built in lookup: department queries filtered by the token's department; a helpdesk view with masked name and phone, no marks, sheet images or photos, and an access log row for every look; public result lookup by candidate id and date of birth that answers 404 alike for a wrong date and an unknown id and 429 after 5 failures per id (its own counter, kept in memory while Redis does not answer).
 
 Why: invariant 10 and the brief's "no one sees another candidate's details, photo or answer sheet".
 
@@ -254,4 +254,4 @@ I rejected a bigger heap for the allocation services: it would only hide the pro
 
 Cost I accepted: the compact engine is harder to read than the object version, which is why the object version stays as the reference it is tested against. A run stuck in `queued` (job lost before a worker claimed it) is not swept yet. The heap numbers are from host processes with the compose flag, not inside a container.
 
-Grounded in: Nygard, Release It! 2nd ed., Stability Patterns, "Steady State" (a long-running job must not accumulate memory without bound) and "Timeouts" (a stuck run must expire instead of blocking others). Kleppmann, DDIA, Ch 7 "Transactions": a consistent read of several tables needs one snapshot. Google, Site Reliability Engineering, Ch 22 "Addressing Cascading Failures": a process that runs out of memory and restarts into the same work loops until the work is bounded.
+Grounded in: Nygard, Release It! 2nd ed., Stability Patterns, "Steady State" (a long-running job must not accumulate memory without bound) and "Timeouts" (a stuck run must expire instead of blocking others). Kleppmann, DDIA, Ch 7 "Transactions": what a reader sees depends on the isolation level, which is why verify reads every table inside one `REPEATABLE READ` transaction instead of separate statements. The sweeper and the extra delivery are my own safety nets; no published source is claimed for them.
