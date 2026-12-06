@@ -10,20 +10,20 @@ Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Arc
 
 ## Screenshots
 
-Real data from the running stack (`docker compose up -d --build`, then `docker compose run --rm seed`: 600 candidates, 6 centres, 3 shifts). Click any image for full size.
+Real data from the running stack (`docker compose up -d --build`, then `docker compose run --rm seed`: 600 candidates, 6 centres, 3 shifts). Click any image to jump to its full-size view further down this page.
 
 <table>
 <tr>
-<td width="25%" align="center"><a href="docs/screenshots/public-home.png"><img src="docs/screenshots/public-home.png" alt="Public result lookup" width="100%"></a><br><sub>Public result lookup</sub></td>
-<td width="25%" align="center"><a href="docs/screenshots/cand-status.png"><img src="docs/screenshots/cand-status.png" alt="Candidate status timeline" width="100%"></a><br><sub>Candidate status timeline</sub></td>
-<td width="25%" align="center"><a href="docs/screenshots/cand-admit.png"><img src="docs/screenshots/cand-admit.png" alt="Admit card with QR" width="100%"></a><br><sub>Admit card with QR</sub></td>
-<td width="25%" align="center"><a href="docs/screenshots/cand-results.png"><img src="docs/screenshots/cand-results.png" alt="Results and revision history" width="100%"></a><br><sub>Results and revision history</sub></td>
+<td width="25%" align="center"><a href="#public-result-lookup"><img src="docs/screenshots/public-home.png" alt="Public result lookup" width="100%"></a><br><sub>Public result lookup</sub></td>
+<td width="25%" align="center"><a href="#candidate-status-timeline"><img src="docs/screenshots/cand-status.png" alt="Candidate status timeline" width="100%"></a><br><sub>Candidate status timeline</sub></td>
+<td width="25%" align="center"><a href="#admit-card-with-qr"><img src="docs/screenshots/cand-admit.png" alt="Admit card with QR" width="100%"></a><br><sub>Admit card with QR</sub></td>
+<td width="25%" align="center"><a href="#results-and-revision-history"><img src="docs/screenshots/cand-results.png" alt="Results and revision history" width="100%"></a><br><sub>Results and revision history</sub></td>
 </tr>
 <tr>
-<td width="25%" align="center"><a href="docs/screenshots/ctl-overview.png"><img src="docs/screenshots/ctl-overview.png" alt="Controller pipeline and publication gate" width="100%"></a><br><sub>Controller pipeline and publication gate</sub></td>
-<td width="25%" align="center"><a href="docs/screenshots/ctl-allocation.png"><img src="docs/screenshots/ctl-allocation.png" alt="Seat allocation and centre occupancy" width="100%"></a><br><sub>Seat allocation and centre occupancy</sub></td>
-<td width="25%" align="center"><a href="docs/screenshots/ctl-pipeline.png"><img src="docs/screenshots/ctl-pipeline.png" alt="Scoring pipeline with retry" width="100%"></a><br><sub>Scoring pipeline with retry</sub></td>
-<td width="25%" align="center"><a href="docs/screenshots/proof.png"><img src="docs/screenshots/proof.png" alt="Live proof page" width="100%"></a><br><sub>Live proof page</sub></td>
+<td width="25%" align="center"><a href="#controller-pipeline-and-publication-gate"><img src="docs/screenshots/ctl-overview.png" alt="Controller pipeline and publication gate" width="100%"></a><br><sub>Controller pipeline and publication gate</sub></td>
+<td width="25%" align="center"><a href="#seat-allocation-and-centre-occupancy"><img src="docs/screenshots/ctl-allocation.png" alt="Seat allocation and centre occupancy" width="100%"></a><br><sub>Seat allocation and centre occupancy</sub></td>
+<td width="25%" align="center"><a href="#scoring-pipeline-with-retry"><img src="docs/screenshots/ctl-pipeline.png" alt="Scoring pipeline with retry" width="100%"></a><br><sub>Scoring pipeline with retry</sub></td>
+<td width="25%" align="center"><a href="#live-proof-page"><img src="docs/screenshots/proof.png" alt="Live proof page" width="100%"></a><br><sub>Live proof page</sub></td>
 </tr>
 </table>
 
@@ -298,3 +298,53 @@ In the order I will build it. None of this is claimed above.
 ## Stack
 
 TypeScript on Node.js 24 (Express 5), React 19 with Vite, PostgreSQL 17 with Drizzle, Redis 7, RabbitMQ 4, SeaweedFS (S3 API), Docker Compose, Vitest and fast-check.
+
+## Full-size screenshots
+
+### Public result lookup
+
+<img src="docs/screenshots/public-home.png" alt="Public result lookup" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Candidate status timeline
+
+<img src="docs/screenshots/cand-status.png" alt="Candidate status timeline" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Admit card with QR
+
+<img src="docs/screenshots/cand-admit.png" alt="Admit card with QR" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Results and revision history
+
+<img src="docs/screenshots/cand-results.png" alt="Results and revision history" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Controller pipeline and publication gate
+
+<img src="docs/screenshots/ctl-overview.png" alt="Controller pipeline and publication gate" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Seat allocation and centre occupancy
+
+<img src="docs/screenshots/ctl-allocation.png" alt="Seat allocation and centre occupancy" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Scoring pipeline with retry
+
+<img src="docs/screenshots/ctl-pipeline.png" alt="Scoring pipeline with retry" width="100%">
+
+[Back to the screenshot grid](#screenshots)
+
+### Live proof page
+
+<img src="docs/screenshots/proof.png" alt="Live proof page" width="100%">
+
+[Back to the screenshot grid](#screenshots)
