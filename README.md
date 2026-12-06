@@ -2,68 +2,191 @@
 
 **High-stakes exam infrastructure, Engineered for proof, not promises.**
 
-A government recruitment exam has no second chance: a candidate charged twice, an answer sheet lost between the exam hall and the scanner, or a mark that changes without explanation is a public failure. ExamOS runs the whole exam lifecycle (registration, fee payment, seat allocation, admit cards, answer sheet scanning, scoring and result publication) as an event-driven system of independent services, and it proves its guarantees by attacking them: a scenario runner injects gateway timeouts, duplicate callbacks, killed workers and broken uploads, then checks every invariant against evidence the services cannot fake.
+A government recruitment exam has no second chance: a candidate charged twice, an answer sheet lost between the exam hall and the scanner, or a mark that changes without explanation is a public failure. ExamOS runs the exam lifecycle (registration, fee payment, seat allocation, admit cards, answer sheet scanning, scoring and result revisions) as an event-driven system of independent services, and it proves its guarantees by attacking them: a scenario runner injects gateway timeouts, duplicate callbacks, killed workers and broken uploads, then checks every invariant against evidence the services cannot fake.
 
-> Status: first version. The core lifecycle services, the platform layer and the scenario runner are built and integrated; public result lookup, notifications and the full web UI are the next wave. See [Status](#status) for exactly what passes today.
+> Status: first version (tag `v0.1.0`). Six core services, the platform layer, two full simulators and the scenario runner are built and integrated. Scenario 1 passes against the full Docker stack; scenarios 2 and 4 are being brought up. Result lookup, notifications and the web UI are the next wave. [Honest status](#honest-status) lists exactly what passes and what is still open.
+
+Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Architecture](#architecture) . [One candidate, step by step](#one-candidate-through-the-system) . [Design principles](#key-design-principles) . [Decisions](#key-decisions) . [Numbers](#numbers-measured) . [Testing](#how-it-is-tested) . [Status](#honest-status) . [Run it](#run-it) . [Repository map](#repository-map) . [Roadmap](#roadmap)
+
+## The problem
+
+The brief describes a fictional state recruitment board. About 900,000 people (9 lakh) apply for about 3,200 posts. The exam runs in three shifts over two days at 450 centres in 30 districts, on paper answer sheets that are scanned at 30 district hubs and scored afterwards.
+
+Last year went badly: some applicants paid the fee twice, centres were overfilled, a revised answer key was applied to two shifts out of three, the results site was down for three hours, and SMS messages were duplicated or never arrived.
+
+The parties pull in different directions. Finance needs one charge per applicant from a gateway that times out and repeats callbacks. The controller needs an allocation that never overfills, always seats candidates with a disability on the right kind of seat, and gives the same answer when run again. The chairman needs results that are never wrong, go live at one announced minute, and never change without an explanation. Hubs upload over bad networks, so batches break halfway and arrive twice.
+
+The brief turns these failures into ten invariants that must hold "at every moment, under any concurrency, retry, restart or reordering". ExamOS is built around them, and around one rule for evidence: a service saying it is correct is not proof.
 
 ## What it guarantees
 
-Each guarantee is an invariant with an automated check that reads outside evidence (database state, simulator ledgers, object storage), never the service's own claim.
+Each invariant is enforced first by the database where a rule can be a constraint, and second by code. The scenario runner then checks it against outside evidence: the simulators' own ledgers, export endpoints, the object store and an independent recomputation.
 
-| Invariant | Plain words | How it is enforced |
-|---|---|---|
-| INV1 | A candidate pays the exam fee exactly once, even when the gateway times out, declines, or sends the same callback many times | Payment attempts with idempotency keys, HMAC-verified callbacks, reconciliation against the gateway, automatic refund of any extra charge |
-| INV2 | No seat is ever overfilled, and every accessibility need (scribe, ground floor) lands on a seat of the right type | Database foreign key on seat and seat type, partial unique index on active seats |
-| INV3 | Every applicant has exactly one active seat or an explicit unplaced record, and the same input always gives the same allocation | Pure, deterministic allocation function (no clock, no randomness, code-unit sorting), result hash stored per run |
-| INV4 | Every answer sheet scanned at a hub reaches scoring exactly once; nothing is lost or double counted | Content-addressed storage (sha256 keys), idempotent ingest, intake close that refuses while any sheet is unaccounted for |
-| INV5 | Published marks are computed from the final answer key, with normalisation done in exact decimal arithmetic | numeric(48,24) arithmetic, one division, half away from zero rounding, revisions built from one consistent snapshot |
-| INV7 | A published result never changes silently: every change between revisions carries an explanation, and an approved snapshot is immutable | Revisions diffed against the last approved one, hash of each approved snapshot checked later |
-| INV8 | Every allocated candidate gets exactly one admit card, even if card workers crash mid-run | Idempotent card jobs, sweeper for stale jobs, one card per candidate and version |
+| Invariant | Plain words | How it is enforced | State today |
+|---|---|---|---|
+| INV1 | A candidate pays the exam fee once, even when the gateway times out, declines, or repeats a callback; an upheld objection is refunded once | Unique order per purpose and reference; attempt id as the gateway idempotency key; partial unique indexes allow one `pending` and one `succeeded` attempt per order; HMAC-verified callbacks; one confirm function shared by callback and reconciler; a surplus charge is refunded automatically | Fee path built and passing scenario 1 on the full stack. Refund path built in payments; the objection producer is next wave |
+| INV2 | No centre and shift ever holds more candidates than seats | A seat is a row; an assignment has a foreign key to the seat and its type; a partial unique index allows one active assignment per seat | Built; scenario 2 in progress |
+| INV3 | Every applicant has one active seat or an explicit unplaced row, and the same input gives the same allocation | Partial unique index on the active candidate; a pure allocation function (no clock, no randomness, code-unit sorting); input and result hashes stored per run; verify recomputes in one snapshot | Built; scenario 2 in progress |
+| INV4 | Every answer sheet a hub sends reaches scoring once; nothing is lost or scored twice | Manifest per batch; unique sha256 per sheet; content-addressed storage; one scoreable sheet per candidate; unique score per sheet and key version; intake close refuses while any sheet is unaccounted for | Built; two open gaps listed under [Honest status](#honest-status) |
+| INV5 | Every published mark traces to its sheet image, key version and normalisation version | Not-null provenance on every entry; normalisation in exact decimal arithmetic in PostgreSQL; marks checked against an independent BigInt oracle | Built; scenario 10 written |
+| INV6 | A result is published only when every sheet is scored on the final key, and nobody sees it early | Approval runs a completeness gate and stores its evidence; `publishAt` must be at least 60 s ahead | Gate built in scoring; the read-time gate lives in lookup, next wave |
+| INV7 | A published result never changes silently: every revision is numbered, carries a reason, and explains each changed mark | Revisions diffed against the last approved one; approval only in order and on the latest keys; snapshot hash taken at approval and checked later | Built in scoring; lookup history next wave |
+| INV8 | A replaced or withdrawn admit card is invalid everywhere, including its QR code | One valid card per candidate (partial unique index); supersede and the `admitcard.invalidated` event in one transaction; public QR check | Built; scenario 4 in progress; reissue on photo change and centre cancellation next wave |
+| INV9 | Every candidate is reached on at least one channel, never twice on one channel | Designed (unique delivery per notification and channel, write-ahead send, fallback channel) | Next wave |
+| INV10 | Nobody sees another candidate's details, photo or answer sheet | Every candidate query filters by the token subject and answers 404 for anything else; explicit response fields; logs carry ids only | Built for every existing route; probe passes in scenario 1 |
 
 ## Architecture
 
 ```
-            web (React)  --  nginx (rate limits on login and public lookup)
-                               |
-   +----------+----------+-----+------+-----------+----------+-----------+
-registration payments  allocation   admitcard   scanning   scoring    lookup, notifications
-   |          |          |            |           |          |         (next wave)
-   +----------+----------+-----+------+-----------+----------+
-                     RabbitMQ (events, jobs, retry tiers, dead letters)
-        PostgreSQL (one database per service), Redis, S3-compatible storage
-   simulators: payment gateway, scanning hub, SMS, WhatsApp, department
+                 web (React health page)  .  nginx (per-IP rate limit on login and public lookup)
+                                              |  /api/<service>/
+   +-------------+-----------+------------+---+--------+-----------+-----------+  +---------------------+
+   registration   payments    allocation   admitcard    scanning    scoring       lookup, notifications
+   api            api,        api,         api,         api,        api,          (next wave: stubs that
+                  reconciler  worker       worker       ingest      worker         declare their queues)
+                                                        worker
+   +------+------+-----+-----+------+------+------+-----+------+----+------+-----+
+          | each service: own database, own login, outbox and inbox tables  |
+          | relay publishes committed outbox rows; consumers ack after commit
+   +------v-----------------------------------------------------------------v--------------------------+
+   | RabbitMQ: ph.events (topic) -> one durable queue per consuming service                              |
+   |           ph.jobs (direct)  -> allocation.jobs, admitcard.generate (priority), scanning.ingest,     |
+   |                                scoring.jobs (priority), notify.* (declared)                         |
+   |           ph.wait.5s / 30s / 120s (retry tiers)        <queue>.dlq (dead letters)                    |
+   +----------------------------------------------------------------------------------------------------+
+   PostgreSQL 17 (one instance, one database and one login per service)   Redis (clock offset, limiter,
+   SeaweedFS S3 API (buckets photos, admit-cards, sheets, snapshots)       in-flight marks, fault plans)
+   Simulators: payment gateway and scanning hub (full, with fault switches and ledgers);
+               SMS, WhatsApp, department endpoint (stubs that answer reset)
+   Tools: scenario runner (seeded, fault injection, Docker kill through the socket), demo seed, tests
 ```
 
-- **Database per service.** Services never read each other's tables; they share facts through versioned events.
-- **Transactional outbox.** A state change and the event announcing it commit in one transaction; a relay publishes in order. No "saved but never announced" and no "announced but rolled back".
-- **Idempotent consumers.** Every handler runs through an inbox table, so at-least-once delivery gives exactly-once effects.
-- **Retry tiers and dead letters.** Ordinary errors retry with growing delays and dead-letter after five attempts; infrastructure outages do not burn attempts; a message that crashes its worker five times is quarantined.
-- **Contracts first.** Events, jobs and API shapes live in one shared package (zod schemas); producers and consumers validate against the same source.
-- **Injectable clock.** Every time-dependent rule reads one clock module, so tests can move time, and a lint bans direct use of the system clock.
+| Service | Owns | Processes |
+|---|---|---|
+| registration | applicants, applications, photos, staff logins, candidate login | api |
+| payments | orders, attempts, callbacks, refunds, ledger, discrepancies | api with a status-query reconciler |
+| allocation | centres, seats, runs, assignments, unplaced list | api (with a stale-run sweeper), worker |
+| admitcard | card runs, card jobs, cards and versions, QR tokens | api, worker (with a stale-job sweeper) |
+| scanning | batches, manifests, sheets, readings, review queue, attendance, intake | api, ingest worker |
+| scoring | answer keys, responses, scores, rescore runs, normalisation versions, revisions, pipeline state | api, worker |
 
-## Numbers measured so far
+Every Node process runs from one image (`node:24-slim`, TypeScript through `tsx`) with a different command, capped at a 160 MB heap and a database pool of 5.
 
-| What | Result |
+- **Database per service.** No service reads another's tables. Facts cross boundaries as versioned events and are kept as small local projections.
+- **Transactional outbox.** A state change and the event or job it causes commit in one transaction; a relay publishes with publisher confirms. No "saved but never announced", no "announced but rolled back".
+- **Idempotent consumers.** Every event handler runs through an inbox table in the same transaction as its effect; jobs are idempotent by natural keys. At-least-once delivery, exactly-once effects.
+- **Retry tiers, dead letters, poison quarantine.** Ordinary errors retry at 5 s, 30 s and 120 s and dead-letter after 5 attempts; infrastructure errors do not burn attempts; a message that kills its worker 5 times is quarantined while its neighbours still succeed.
+- **Contracts first.** Events, jobs and API shapes live in one zod package; producers and consumers validate against the same schemas, and an invalid message is dead-lettered at once.
+- **Injectable clock.** Business time is read from one clock that tests can move; a lint bans the system clock anywhere else.
+
+## One candidate through the system
+
+What happens to one applicant, with the event at each step. Every event is written to the producer's outbox in the same transaction as the state change, published by the relay, and applied by each consumer exactly once through its inbox. The full catalogue is in [docs/events.md](docs/events.md).
+
+1. **Apply.** `POST /api/registration/applications` with an `Idempotency-Key` (8 to 100 characters). A repeat returns the same candidate; the same key with a different body is refused with 409. Registration stores the application with a default photo and emits `application.submitted`.
+2. **Fee order.** Payments consumes `application.submitted` and creates the one fee order for that application (unique on purpose and reference). A fee-waiver applicant gets a waived order and `fee.paid` at once, with no gateway call.
+3. **Pay.** The candidate signs in with candidate id and date of birth and calls `POST /orders/:orderId/pay`. Payments creates an attempt whose id is the gateway idempotency key and calls the gateway with a 3 s timeout. A timeout means unknown, not failed: the attempt stays `pending` and a reconciler queries the gateway at 2, 4, 8 minutes and so on (business time, with jitter, capped at 60). A retry after a timeout reuses the pending attempt; a new attempt is allowed only after the status query confirms every earlier one failed.
+4. **Confirm.** A callback is accepted only with a valid HMAC over the raw body, deduplicated by its event id, and applied by the same confirm function the reconciler uses. Success is sticky. In one transaction the order becomes `paid`, a ledger row is written and `fee.paid` is emitted. A second success at the gateway becomes `surplus` and is refunded.
+5. **Confirmed application.** Registration consumes `fee.paid` and emits `application.confirmed`. Allocation, admitcard and scoring each keep the fields they need in a local table.
+6. **Seat.** The controller starts a run (`POST /admin/allocation/runs`). The job goes through the outbox to `allocation.jobs`; the worker computes the pure allocation, writes only the difference, stores the input and result hashes, and writes one `seat.assigned` per new assignment plus `allocation.completed`, all in one transaction. Accessibility goes first (scribe, then ground floor), then preference rounds, application time and candidate id. A final round gives leftover accessible seats to general candidates, so nobody is unplaced while a usable seat is free.
+7. **Admit card.** Admitcard projects `seat.assigned` (guarded by the assignment version). A card run writes job rows and enqueues `admitcard.generate` jobs at bulk priority. The worker draws the PDF, stores it in `admit-cards`, and in one transaction inserts the card (one per candidate and version, one valid per candidate), supersedes an older card and emits `admitcard.issued` (and `admitcard.invalidated` for the replaced card). `GET /public/verify/:token` answers validity, card version, candidate id, masked name, centre, shift and seat, nothing more.
+8. **Exam day.** The centre posts attendance (latest device time wins). The hub posts a batch manifest (sheet reference, sha256, size), uploads each sheet, and on a break asks which entries are missing and sends only those. Each stored sheet lives at `sheets/<sha256>` and emits `sheet.received`.
+9. **Reading.** The ingest worker reads the sheet: readable sheets of present candidates emit `sheet.read`; unreadable ones go to human review (`sheet.review.required`, then `sheet.review.resolved`); corrupt files are quarantined (`sheet.quarantined`) and the queue moves on.
+10. **Scoring.** Scoring consumes `sheet.read`, stores the response and scores it at the shift's current key (unique per sheet and key version).
+11. **Intake close.** The controller closes intake per shift. Scanning refuses while any batch is open, any stored sheet is unread, any review is open or any sheet waits for attendance, then emits `intake.closed` with the count and a hash of the sheet set.
+12. **Revised key.** A new key version emits `key.published` and starts a rescore run in chunks on `scoring.jobs`; the last chunk emits `rescore.completed`. When every shift is scored on its final key and intake is closed, the pipeline normalises in exact decimal arithmetic and builds a revision: marks, ranks, explanations of every change against the last approved revision, and an NDJSON snapshot with its sha256 in `snapshots`.
+13. **Approval.** The controller approves with a `publishAt` at least 60 s ahead. Approval refuses an incomplete, out-of-order or stale revision (409 `REVISION_NOT_APPROVABLE` with the blockers) and emits `result.revision.approved`, which carries only the snapshot key, hash and count.
+14. **Next wave.** Lookup loads the snapshot and decides visibility at read time against `publishAt`; notifications sends the result message. These two services are not built yet.
+
+## Key design principles
+
+Each one is explained in [docs/DESIGN.md](docs/DESIGN.md) with the files that apply it, the alternative I rejected, the cost I accepted, checklist ids and the verified source behind it.
+
+| Principle | One line |
 |---|---|
-| Seat allocation, 20,000 applicants | 1.6 s; identical rerun 0.2 s with zero rows written |
-| Seat allocation, 9,00,000 applicants (dry run, Node heap capped at 160 MB) | first run 65 s, identical rerun 24.5 s, verify 17 s, peak heap 118 MB |
-| Admit cards, worker killed at 40% of 1,000 | exactly 1,000 cards, none duplicated |
-| Unit tests | 831 passing |
+| [Database per service](docs/DESIGN.md#1-database-per-service) | One owner per table, facts move as events |
+| [Transactional outbox and relay](docs/DESIGN.md#2-transactional-outbox-and-relay) | State and its event commit together |
+| [Idempotent consumers](docs/DESIGN.md#3-idempotent-consumers-inbox) | Inbox row and effect in one transaction |
+| [At-least-once with retry tiers](docs/DESIGN.md#4-at-least-once-delivery-retry-tiers-dead-letters-and-poison-quarantine) | Bounded retries, dead letters, poison quarantine |
+| [Contracts first](docs/DESIGN.md#5-contracts-first-with-schema-validation) | One schema package, validated on both ends |
+| [Determinism](docs/DESIGN.md#6-determinism-pure-allocation-input-and-result-hashes) | Same input, same allocation, provable by hash |
+| [Invariants in the database](docs/DESIGN.md#7-invariants-enforced-in-the-database) | The database refuses what must never happen |
+| [Exact decimal arithmetic](docs/DESIGN.md#8-exact-decimal-arithmetic-for-normalisation) | Marks reproducible to the last digit |
+| [Immutable snapshots, explained revisions](docs/DESIGN.md#9-immutable-approved-snapshots-and-explained-revisions) | A correction is a new revision, never an edit |
+| [Injectable clock](docs/DESIGN.md#10-injectable-clock) | Business time can be moved, technical time cannot |
+| [Backpressure and bounded resources](docs/DESIGN.md#11-backpressure-and-bounded-resources) | Prefetch, heap cap, pool size, 503 and 429 |
+| [Failure isolation and timeouts](docs/DESIGN.md#12-failure-isolation-and-timeouts) | Every call is bounded, a timeout is "unknown" |
+| [Observability and self-checks](docs/DESIGN.md#13-observability-and-self-checks) | Trace ids, one log line per unit of work, `/ops/invariants` |
+| [Security](docs/DESIGN.md#14-security) | HMAC callbacks, least data, 404 for others' objects |
+| [Testing by fault injection](docs/DESIGN.md#15-testing-by-fault-injection-with-outside-evidence) | Break it on purpose, judge from outside |
 
-Measured on a 16 GB laptop with host processes; in-stack measurements follow with the next gate.
+## Key decisions
 
-## Status
+The full records, in first person with what I rejected and the cost I accepted, are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+| Id | Decision | Main reason |
+|---|---|---|
+| [D-01](docs/DECISIONS.md#d-01-rabbitmq-as-the-one-broker) | RabbitMQ for events and job queues | Per-message ack, priorities, dead letters and delayed retry are built in |
+| [D-02](docs/DECISIONS.md#d-02-transactional-outbox-and-inbox) | Outbox and inbox in every service database | No dual write; duplicates are harmless |
+| [D-06](docs/DECISIONS.md#d-06-one-postgresql-instance-a-database-and-login-per-service) | One PostgreSQL instance, a database and login per service, pool of 5 | Real isolation that fits a laptop |
+| [D-07](docs/DECISIONS.md#d-07-a-controllable-clock-with-business-and-technical-time-apart) | Controllable clock, business and technical time kept apart | Deadlines testable without waiting |
+| [D-09](docs/DECISIONS.md#d-09-payment-attempts-with-the-attempt-id-as-idempotency-key) | Payment attempts, attempt id as idempotency key | A declined card can retry; a timeout cannot charge twice |
+| [D-13](docs/DECISIONS.md#d-13-completeness-gate-and-a-status-tracked-revision-pipeline) | Completeness gate and a tracked revision pipeline | A late result is better than a wrong one |
+| [D-15](docs/DECISIONS.md#d-15-deterministic-allocation) | Pure, deterministic allocation with hashes | "Run it again, same result" is checkable |
+| [D-16](docs/DECISIONS.md#d-16-simulators-with-their-own-ledgers-and-checks-from-outside) | Simulators with ledgers, invariants judged from outside | A service cannot mark its own homework |
+| [D-30](docs/DECISIONS.md#d-30-a-final-round-fills-leftover-accessible-seats) | Final round fills leftover accessible seats | Nobody unplaced beside an empty usable seat |
+| [D-31](docs/DECISIONS.md#d-31-allocation-fits-the-160-mb-heap-cap) | Compact allocation engine inside a 160 MB heap | 900,000 applicants without a bigger machine |
+
+## Numbers measured
+
+All numbers come from a 16 GB Windows laptop. Where a number was measured on host processes with the compose flags rather than inside containers, it says so.
+
+| What | Result | Where measured |
+|---|---|---|
+| Seat allocation, 900,000 applicants, 1,500 centres, about 945,000 seats (dry run) | first run 65 s, identical rerun 24.5 s with 0 rows written, verify about 17 s; peak heap 99, 118 and 115 MB under the 160 MB cap | host processes with `--max-old-space-size=160` |
+| Seat allocation, 20,000 applicants | first run 1.61 s, identical rerun 0.18 s with 0 rows written | allocation integration suite (measured before the D-30 final round; the suite passes after it) |
+| Admit cards, one worker killed at 40% of 1,000 | exactly 1,000 distinct valid cards, 1,000 PDFs, 1,000 `admitcard.issued` events, no duplicates | admitcard integration suite, host processes and containers |
+| Outbox and inbox across two broker restarts | 2,000 committed rows applied exactly once; 4 to 8 redelivered duplicates absorbed by the inbox per run | platform integration suite, 3 runs |
+| Poison message that kills its consumer | dead-lettered after exactly 5 crashes; 3 messages prefetched beside it applied exactly once | platform integration suite |
+| Marks arithmetic, PostgreSQL `numeric` against the BigInt oracle | 300 random populations: means and deviations equal exactly; 5,847 normalised marks equal, 0 mismatches | one-off check on a development database (script not committed); the scoring suite repeats the comparison on every run |
+| Scenario 1 on the full compose stack (1 named payer, 200 background payers, seed 1) | PASS in 104.6 s: INV1 and INV10 hold, 8 invariants not exercised | full stack |
+| Unit tests | 840 passing in 34 files | `npm run check` |
+
+## How it is tested
+
+Four layers and a ledger, all in [docs/TESTING.md](docs/TESTING.md).
+
+- **Unit tests (840).** Every pure domain function: the payment confirm state machine under every arrival order of callback, duplicate and status query (355 tests in payments), the allocation rule, scoring and explanations, the sheet codec, the clock, the retry classifier, the runner's own judging rules.
+- **Property tests.** fast-check runs the allocation rule on 1,000 random worlds per property: capacity, seat types, nobody unplaced while a usable seat is free, determinism under shuffled input, and a differential test that the compact engine gives exactly the result and input hash of the earlier object engine.
+- **Integration suites per service** against real PostgreSQL, RabbitMQ, Redis and SeaweedFS: platform 78 (three green runs in a row), registration 11, payments 16, allocation 21, admitcard 11, scanning 14, scoring 32, runner 8. They kill processes mid-transaction, restart the broker, refuse database connections and try to break every constraint.
+- **Scenarios with fault injection.** The runner seeds a world from a seed, injects faults (gateway timeouts, duplicate and late callbacks, declines, crash points, `SIGKILL` of a worker container, broken and repeated uploads, clock moves), waits for quiet queues, then judges each invariant as PASS, FAIL, BLOCKED or NA from outside evidence. A check that saw zero rows where rows were expected is a FAIL, never a pass.
+- **The run ledger.** Every run, failures included, is appended to a ledger with commit, expected and actual. Highlights: the first platform run found two real bugs (a clock offset written back after a reset, a test that waited on the wrong signal); every scoring fix was written as a test that failed on the old code first; the first full-stack runs of scenarios 1, 2 and 4 failed on integration drift (a 7-character idempotency key, stub simulators without a reset, a quiesce limit of 180 s against a 40 per second drain), each fixed with a test before scenario 1 passed.
+
+## Honest status
 
 | Part | State |
 |---|---|
-| Platform (outbox, inbox, bus topology, retries, clock, storage, ops endpoints) | built, 78 integration tests |
-| Registration, payments | built, integration tests passing |
-| Seat allocation | built, integration tests passing, 9,00,000 scale run passing |
-| Admit cards | built, integration tests passing |
-| Scanning (hub uploads, attendance, intake close) | built, integration tests passing |
-| Scoring (keys, revisions, normalisation, publication) | built, integration tests passing |
-| Scenario runner | built; scenario 1 (pay once despite gateway faults) passes against the full stack; scenarios 2, 4, 7 and 10 are being brought up against the full stack |
-| Public result lookup, notifications, full web UI, live proof page | next wave |
+| Platform (outbox, relay, inbox, topology, retries, poison isolation, clock, storage, ops endpoints) | Built; 78 integration tests, three green runs in a row |
+| Registration, payments, gateway simulator | Built; integration 11 and 16 passing; scenario 1 PASS on the full stack (seed 1) |
+| Allocation | Built; integration 21 passing; 900,000 dry run passing under the 160 MB cap |
+| Admit cards | Built; integration 11 passing; scenario 4 not yet rerun on the full stack with the latest fixes |
+| Scanning and hub simulator | Built; integration 14 passing (includes the scenario 7 flow) |
+| Scoring and the revision pipeline | Built; integration 32 passing (includes the scenario 10 flow) |
+| Scenario runner | Built; scenarios 1, 2, 4, 7 and 10 written; 1 passes on the full stack; 2 is in progress (the fix for its drain wait is committed, not yet rerun); 4 is next |
+| Lookup, notifications, web UI | Next wave. The services exist as stubs that declare their queues; the web app is a health page |
+
+A scenario counts as passing in this project only after three different seeds in a row on a freshly started stack. Scenario 1 has passed once, on seed 1, so it is not yet claimed as passing by that rule.
+
+Two runner settings narrow the checks on purpose until the next wave lands, and both are printed on every run: `RUNNER_PENDING_ROUTES` (a missing lookup, notifications or objection route is a printed note instead of a blocker) and `QUIESCE_IDLE_QUEUES` (the stub queues are not waited on).
+
+Known open issues, found by review and not fixed yet:
+
+- Payments `GET /admin/summary` casts the ledger total to `int`, which overflows above about 42,950 paid fees.
+- The login limiter reads its counters before it counts a failure, so a parallel burst can get more than 5 guesses at a date of birth. nginx limits each address to 10 requests per second (burst 20) on that route.
+- The gateway callback HMAC covers the body but no timestamp, so a captured callback can be replayed. A valid replay is absorbed by the dedupe row; a mismatching one adds a discrepancy row.
+- An admit card job that fails for good has no terminal state, so one bad photo can keep a card run open and block later runs.
+- A sheet held as absent is not released when attendance is corrected to present, and the intake close runs its checks as separate statements under read committed. Both can leave a sheet unscored.
+- A full allocation rerun on changed input can move seated candidates; amendments that move only affected candidates are next wave.
 
 ## Run it
 
@@ -74,7 +197,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open http://localhost:8080/ for the web app. Each service answers at `http://localhost:8080/api/<service>/health`. The RabbitMQ management UI is at http://localhost:15672.
+Open http://localhost:8080/ for the health page. Each service answers at `http://localhost:8080/api/<service>/health`. The RabbitMQ management UI is at http://localhost:15672.
 
 Run a scenario with fault injection and a fixed seed:
 
@@ -91,25 +214,66 @@ docker compose run --rm runner scenario 1 --seed 42
 
 Scale a worker: `docker compose up -d --scale admitcard-worker=3`. Stop and keep the data: `docker compose down`.
 
-## Demo credentials
+### Demo credentials
 
-Every password and key in `docker-compose.yml` and `.env.example` is a demo value named `dev-only-...`. They are not secrets. `CONTROL_API=on` and `CLOCK_MODE=controllable` expose test-only endpoints and exist only for the demo and the tests.
+Every password and key in `docker-compose.yml` and `.env.example` is a demo value named `dev-only-...`. They are not secrets. `CONTROL_API=on` and `CLOCK_MODE=controllable` expose test-only endpoints (clock moves, fault plans, reset) and exist only for the demo and the tests.
 
-## Checks
+### Checks
 
 ```
 npm ci
 npm run check
 ```
 
-`check` runs the type check, a lint that bans em and en dashes, the clock lint and the unit tests.
+`check` runs the type check, a lint that bans the em and en dash characters, a lint that bans direct use of the system clock, and the unit tests.
+
+## Repository map
+
+```
+packages/
+  contracts/     zod schemas for every event, job and API; queue names, topology, sheet codec, snapshot format
+  platform/      outbox, relay, inbox, consume wrapper, retry tiers, poison isolation, clock, storage, HTTP app, ops routes
+  testkit/       seeded PRNG, generators, assignment hash, BigInt marks oracle (imports no service code)
+services/
+  registration/  applications, photos, logins
+  payments/      orders, attempts, callbacks, reconciler, refunds, ledger
+  allocation/    pure allocation engine, runs, verify, exports, stale-run sweeper
+  admitcard/     card runs, PDF worker, QR verify, stale-job sweeper
+  scanning/      hub batches, uploads, ingest worker, review queue, attendance, intake close
+  scoring/       keys, rescore chunks, normalisation, revision pipeline, approval
+  lookup/        next wave (stub)
+  notifications/ next wave (stub)
+simulators/      payment gateway and scanning hub (fault switches and ledgers); SMS, WhatsApp, department stubs
+tools/
+  runner/        scenario runner: scenarios, outside checks, quiesce, chaos, scoreboard, demo seed
+  scripts/       dash lint, clock lint, local stack helper
+  loadtest/      k6 frame for result lookups (next wave)
+tests/           scenario modules run under vitest
+infra/           nginx template, PostgreSQL init (one database and login per service), RabbitMQ and SeaweedFS config
+web/             React and Vite health page
+docs/            design, decisions, testing, events, solution document
+```
+
+## Roadmap
+
+In the order I will build it. None of this is claimed above.
+
+1. Rerun scenario 2 with the drain fix, then scenario 4; then scenarios 7 and 10 through the runner on the full stack; then three seeds each on a fresh stack.
+2. Fix the open issues above: bigint ledger total, an atomic login limiter (count first, then compare), a signed timestamp on callbacks, a terminal `failed` state for card jobs, release of corrected absent sheets, intake close in one snapshot.
+3. Lookup: read model fed by events and snapshots, read-time publish gate, revision-numbered cache keys, early 503 with `Retry-After` under load, a separate projector process.
+4. Notifications: SMS and WhatsApp workers with a shared token bucket (100 per second), write-ahead sends, receipt timeouts and fallback, signed department webhooks with sequence numbers and 72 hours of retry.
+5. Allocation amendments (centre cancellation moves only that centre's candidates) and admit card reissue on photo change at priority 9.
+6. Scenarios 3, 5, 9, 11, 12, 13 and 16, a restart chaos scenario, property tests of invariants 2 to 4 under random action sequences, and a k6 load test that finds the point where lookup starts to shed.
+7. Metrics for the golden signals, a retention job for outbox and inbox rows, and the web UI for candidates, staff and the live invariant board.
 
 ## Documents
 
-- [docs/solution.md](docs/solution.md): the full solution document (problem, requirements, design, trade-offs).
-- [docs/DECISIONS.md](docs/DECISIONS.md): decision records, each grounded in a named source.
-- [docs/events.md](docs/events.md): the event catalogue.
+- [docs/DESIGN.md](docs/DESIGN.md): system design principles as applied, with sources.
+- [docs/DECISIONS.md](docs/DECISIONS.md): the calls I made and why.
+- [docs/TESTING.md](docs/TESTING.md): test pyramid, scenario runner, invariants, scenarios, run ledger.
+- [docs/events.md](docs/events.md): the event, queue and job catalogue.
+- [docs/solution.md](docs/solution.md): the design-time solution document (requirements per stakeholder, conflicts, assumptions, scenario designs).
 
 ## Stack
 
-TypeScript on Node.js (Express 5), React 19 with Vite, PostgreSQL 17 with Drizzle, Redis 7, RabbitMQ 4, SeaweedFS (S3 API), Docker Compose, Vitest and fast-check.
+TypeScript on Node.js 24 (Express 5), React 19 with Vite, PostgreSQL 17 with Drizzle, Redis 7, RabbitMQ 4, SeaweedFS (S3 API), Docker Compose, Vitest and fast-check.
