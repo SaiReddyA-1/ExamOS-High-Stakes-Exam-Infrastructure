@@ -15,7 +15,9 @@ import { finish } from "./lib/finish.js";
 import { activeAssignments, registerApplicants, registrationDrainMs, runAllocation, seedCentres, waitConfirmed } from "./lib/flows.js";
 import type { Registered } from "./lib/flows.js";
 
-const APPLICANTS: Record<string, number> = { small: 20_000, medium: 50_000 };
+// small proves the rules (tight general seats, needs met, identical rerun) on data a laptop registers in minutes;
+// medium is the earlier 20,000 default; 900,000 is the timing run through allocation's synthetic load.
+const APPLICANTS: Record<string, number> = { small: 5000, medium: 20_000 };
 export const S2_DISTRICTS = Array.from({ length: 10 }, (_, i) => `District ${String(i + 1).padStart(2, "0")}`);
 const CENTRES_PER_DISTRICT = 2;
 // General seats for 90% of general demand. Leftover ground and scribe seats go to unplaced general candidates
