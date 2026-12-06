@@ -10,7 +10,7 @@
   align-items: center;
   gap: 8px 32px;
   flex-wrap: wrap;
-  max-width: 1120px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 10px 24px;
 }
@@ -88,8 +88,12 @@
   flex-direction: column;
   gap: 32px;
 }
-.page-narrow {
+/* the narrow variant keeps the 1040 px container edge; only its content is 720 px wide */
+.page-narrow > * {
   max-width: 720px;
+}
+.topbar-staff .topbar-inner {
+  max-width: 1400px;
 }
 @media (max-width: 639px) {
   .page {
@@ -123,7 +127,7 @@
   background: var(--surface);
 }
 .footer-inner {
-  max-width: 1120px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 16px 24px;
   display: flex;

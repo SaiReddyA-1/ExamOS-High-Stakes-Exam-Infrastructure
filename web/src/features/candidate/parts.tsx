@@ -17,12 +17,17 @@ const SECTIONS: Array<[string, string, boolean]> = [
 ];
 
 export function CandidateNav() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // on a phone the strip scrolls sideways: bring the current tab into view
+    ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, []);
   return (
-    <nav className="cnav" aria-label="Your record">
+    <nav className="cnav" aria-label="Your record" ref={ref}>
       <ul>
         {SECTIONS.map(([to, label, end]) => (
           <li key={to}>
-            <NavLink to={to} end={end}>
+            <NavLink to={to} end={end} data-label={label}>
               {label}
             </NavLink>
           </li>

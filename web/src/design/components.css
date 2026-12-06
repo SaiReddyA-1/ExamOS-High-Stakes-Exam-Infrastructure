@@ -835,6 +835,12 @@
   .table-stack td:first-child {
     border-top: 0;
   }
+  .table-stack .row-flag td {
+    background: transparent;
+  }
+  .table-stack tr {
+    overflow: hidden;
+  }
   .table-stack td::before {
     content: attr(data-label);
     color: var(--muted);

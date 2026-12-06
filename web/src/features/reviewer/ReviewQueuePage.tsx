@@ -68,8 +68,10 @@ export function ReviewQueuePage() {
                     <td data-label="Shift" className="mono-cell">{it.shiftId}</td>
                     <td data-label="Candidate" className={it.candidateId ? "mono-cell" : "nowrap-cell"}>{it.candidateId ?? <span className="ck-muted">Not printed on sheet</span>}</td>
                     <td data-label="Why it is here" className="ck-wrap">
-                      <Badge look={REASON[it.reason].look} />
-                      <span className="ck-hint"> {REASON[it.reason].hint}</span>
+                      <span className="badge-hint">
+                        <Badge look={REASON[it.reason].look} />
+                        <span className="ck-hint">{REASON[it.reason].hint}</span>
+                      </span>
                     </td>
                     <td data-label="Action">
                       <Link

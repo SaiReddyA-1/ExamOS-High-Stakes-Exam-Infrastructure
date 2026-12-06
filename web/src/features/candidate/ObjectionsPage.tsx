@@ -220,10 +220,10 @@ export function ObjectionsPage() {
                 <ul className="stack">
                   {[...keys.data.versions].reverse().map((v) => (
                     <li key={v.keyVersion}>
-                      <p>
+                      <p className="badge-hint">
                         <strong>
                           Version <span className="mono">{v.keyVersion}</span>
-                        </strong>{" "}
+                        </strong>
                         <StatusBadge look={v.kind === "final" ? { tone: "success", icon: "check", label: "Final" } : { tone: "info", icon: "progress", label: "Provisional" }} />
                       </p>
                       <p className="muted">

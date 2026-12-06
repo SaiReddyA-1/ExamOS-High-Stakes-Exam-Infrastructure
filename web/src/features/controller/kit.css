@@ -109,6 +109,20 @@
   .ck-nav-title {
     display: none;
   }
+  .ck-nav,
+  .ck-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    scrollbar-width: none;
+  }
+  .ck-nav::-webkit-scrollbar,
+  .ck-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ck-nav a:last-child,
+  .ck-tab:last-child {
+    margin-right: 28px;
+  }
   .ck-nav a {
     border-left: 0;
     border-bottom: 3px solid transparent;
@@ -148,6 +162,31 @@
 .ck-live-dot.ck-live-on {
   opacity: 1;
   transform: scale(1.35);
+}
+.ck-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--sunken);
+  border-radius: var(--radius-sm);
+  font-size: var(--type-md);
+  line-height: 20px;
+}
+.ck-sample li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.ck-sample-pair {
+  white-space: nowrap;
+}
+.badge-hint {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 .ck-live-dot.ck-live-idle {
   background: var(--border-strong);

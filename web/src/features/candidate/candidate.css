@@ -30,6 +30,20 @@
 .cnav a:active {
   transform: scale(0.97);
 }
+/* reserve the bold width so the neighbours do not move when a tab becomes current */
+.cnav a {
+  flex-direction: column;
+  justify-content: center;
+}
+.cnav a::after {
+  content: attr(data-label);
+  content: attr(data-label) / "";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+}
 .cnav a[aria-current="page"] {
   color: var(--primary);
   border-bottom-color: var(--primary);
@@ -50,9 +64,28 @@
   .cnav {
     margin: -8px 0 0;
   }
+  .cnav {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  .cnav ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    padding-right: 28px;
+  }
+  .cnav ul::-webkit-scrollbar {
+    display: none;
+  }
+  .cnav li {
+    flex: none;
+    scroll-snap-align: start;
+  }
   .cnav a {
     padding: 0 10px;
     font-size: var(--type-md);
+    white-space: nowrap;
   }
   .cbody {
     gap: 24px;
@@ -256,6 +289,7 @@
     grid-template-columns: 1fr;
   }
 }
+.row-flag,
 .row-flag td {
   background: var(--warning-tint);
 }
