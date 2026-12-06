@@ -676,7 +676,8 @@
 .ck-check-info svg {
   color: var(--info-text);
 }
-.ck-stage-name {
+.ck-table th.ck-stage-name {
+  background: transparent;
   white-space: nowrap;
   font-weight: 600;
   font-size: 15px;
