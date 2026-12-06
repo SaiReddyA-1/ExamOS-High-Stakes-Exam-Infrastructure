@@ -9,7 +9,7 @@ ExamOS is a portfolio and assessment project. It is not deployed and handles no 
 - **Results stay sealed** for everyone, staff included, until the published minute. The gate is applied at read time in lookup.
 - **Gateway callbacks are HMAC-signed** and verified against the raw request body.
 - **Rate limits at the edge.** nginx limits login and public lookup per client IP; registration also limits failed date-of-birth guesses.
-- **Least data.** Events carry ids, not personal details. Notification text is specified to carry no marks and no personal data beyond the candidate id (the notifications service is in progress). Logs carry trace ids, not query strings or personal data.
+- **Least data.** Most events carry ids only; `application.confirmed` carries the name, date of birth and phone that downstream read models need, and nothing else does. Notification text carries no marks and no personal data beyond the candidate id (unit tested in the notifications service, which is built and being merged). Logs carry trace ids, not query strings or personal data.
 - **Content-addressed storage.** Answer sheet images are stored under their sha256, so a stored file cannot be swapped silently.
 
 ## Demo credentials
