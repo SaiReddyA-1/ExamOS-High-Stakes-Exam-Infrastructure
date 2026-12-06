@@ -48,3 +48,20 @@ describe("INV7 explanation lists key changes that left a mark unchanged", () => 
     expect(explainProblems(next([{ questionNo: 2, delta: "0.00" }]) as never, prev as never, answers, keys)).toEqual(["question 2 is listed but neither its key nor its mark changed"]);
   });
 });
+
+// Owner request during G1: keep every run's machine-readable record for the proof page.
+import { buildReport, buildRunRecord } from "../src/report.js";
+import { loadRunnerConfig } from "../src/config.js";
+
+describe("run record (--report)", () => {
+  it("carries the format, the commit and the report, and no wall-clock time", () => {
+    const rec = buildRunRecord(buildReport([], "7", 2, "small"), "3cec59b");
+    expect(rec).toMatchObject({ format: "examos-run/1", commit: "3cec59b", selector: "7", seed: 2, scale: "small", passed: 0, total: 0 });
+    expect(JSON.stringify(rec)).not.toMatch(/"(at|startedAt|finishedAt)"/);
+  });
+  it("reads the commit from RUNNER_COMMIT and refuses anything that is not a git sha", () => {
+    expect(loadRunnerConfig({ RUNNER_COMMIT: "3cec59b" }).commit).toBe("3cec59b");
+    expect(loadRunnerConfig({}).commit).toBeNull();
+    expect(() => loadRunnerConfig({ RUNNER_COMMIT: "D:/x" })).toThrow();
+  });
+});

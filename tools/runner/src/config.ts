@@ -40,6 +40,8 @@ const schema = z.object({
   // Routes of a later wave that are not built yet (comma separated, `service` or `service:/path`). A probe of such a
   // route that answers ROUTE_NOT_FOUND is noted instead of blocking the check; any other answer is judged as usual.
   RUNNER_PENDING_ROUTES: z.string().default(""),
+  // The git commit of the code that runs, written into --report records (the container has no git).
+  RUNNER_COMMIT: z.string().regex(/^[0-9a-f]{7,40}$/).optional(),
   QUIESCE_STABLE_MS: z.coerce.number().int().nonnegative().default(5500),
   // Centres post attendance with an X-Api-Key (seeded in compose); demo value by default.
   CENTRE_API_KEY: z.string().default("dev-only-centre-key"),
@@ -61,6 +63,7 @@ export interface RunnerConfig {
   quiesceTimeoutMs: number;
   quiesceStableMs: number;
   quiesceIdleQueues: string[];
+  commit: string | null;
   pendingRoutes: string[];
   allowManualFinalDraft: boolean;
   centreApiKey: string;
@@ -85,6 +88,7 @@ export function loadRunnerConfig(env: Record<string, string | undefined> = proce
     quiesceStableMs: e.QUIESCE_STABLE_MS,
     allowManualFinalDraft: e.RUNNER_ALLOW_MANUAL_FINAL,
     quiesceIdleQueues: e.QUIESCE_IDLE_QUEUES.split(",").map((s) => s.trim()).filter((s) => s.length > 0),
+    commit: e.RUNNER_COMMIT ?? null,
     pendingRoutes: e.RUNNER_PENDING_ROUTES.split(",").map((s) => s.trim()).filter((s) => s.length > 0),
     centreApiKey: e.CENTRE_API_KEY,
     staffUsers: e.STAFF_USERS,
