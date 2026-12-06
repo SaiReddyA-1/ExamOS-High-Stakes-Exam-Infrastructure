@@ -8,6 +8,20 @@ A government recruitment exam has no second chance: a candidate charged twice, a
 
 Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Architecture](#architecture) . [One candidate, step by step](#one-candidate-through-the-system) . [Design principles](#key-design-principles) . [Decisions](#key-decisions) . [Numbers](#numbers-measured) . [Testing](#how-it-is-tested) . [Status](#honest-status) . [Run it](#run-it) . [Repository map](#repository-map) . [Roadmap](#roadmap)
 
+## Documentation
+
+| Read | For |
+|---|---|
+| [Architecture diagrams](docs/ARCHITECTURE.md) | Services and stores, one candidate's event flow, messaging topology, outbox and inbox |
+| [Design principles](docs/DESIGN.md) | 15 system design principles as applied, with the alternative rejected, the cost and the source |
+| [Decision records](docs/DECISIONS.md) | Every major choice, why, and what was turned down |
+| [Testing](docs/TESTING.md) | Test pyramid, scenario runner rules, invariants and their outside evidence, the run ledger |
+| [Event catalogue](docs/events.md) | Every event, producer, consumers and shape |
+| [Solution document](docs/solution.md) | Problem, requirements, design and trade-offs in full |
+| [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | Commands and conventions; security model and known gaps |
+
+All documents, with a reading order and a code map: [docs/README.md](docs/README.md).
+
 ## Screenshots
 
 Real data from the running stack (`docker compose up -d --build`, then `docker compose run --rm seed`: 600 candidates, 6 centres, 3 shifts). Click any image to jump to its full-size view further down this page.
