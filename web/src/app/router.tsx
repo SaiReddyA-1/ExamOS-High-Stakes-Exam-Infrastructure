@@ -4,6 +4,7 @@ import { RequireRole } from "./RequireRole";
 import { RouteError } from "./RouteError";
 import { controllerRoutes } from "../features/controller/routes";
 import { reviewerRoutes } from "../features/reviewer/routes";
+import { candidateRoutes } from "../features/candidate/routes";
 
 export const router = createBrowserRouter([
   {
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       },
       controllerRoutes,
       ...reviewerRoutes,
+      ...candidateRoutes,
       ...(["helpdesk", "department"] as const).map((area) => ({
         path: `${area}/*`,
         lazy: async () => {
