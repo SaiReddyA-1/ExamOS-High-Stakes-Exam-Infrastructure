@@ -2,13 +2,11 @@
 .cnav {
   margin: -16px 0 0;
   border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 .cnav ul {
   display: flex;
-  gap: 4px;
-  min-width: max-content;
+  flex-wrap: wrap;
+  gap: 0 4px;
 }
 .cnav a {
   display: inline-flex;
@@ -20,21 +18,41 @@
   border-bottom: 3px solid transparent;
   text-decoration: none;
   margin-bottom: -1px;
-  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
-.cnav a:hover {
-  color: var(--text);
-  background: var(--sunken);
+@media (hover: hover) and (pointer: fine) {
+  .cnav a:hover {
+    color: var(--text);
+    background: var(--sunken);
+  }
+}
+.cnav a:active {
+  transform: scale(0.97);
 }
 .cnav a[aria-current="page"] {
   color: var(--primary);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--primary);
   font-weight: 600;
+}
+.cbody {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
 }
 @media (max-width: 639px) {
   .cnav {
-    margin: -8px -16px 0;
-    padding: 0 8px;
+    margin: -8px 0 0;
+  }
+  .cnav a {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .cbody {
+    gap: 24px;
   }
 }
 

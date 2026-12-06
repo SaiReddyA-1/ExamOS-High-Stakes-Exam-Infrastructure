@@ -18,6 +18,7 @@ import {
   type Step,
 } from "../../design";
 import "../public/public.css";
+import { CandidatePage } from "./parts";
 
 const LABELS: Record<string, string> = {
   "application.submitted": "Application submitted",
@@ -155,7 +156,7 @@ export function StatusPage() {
   const events = q.data ? [...q.data.timeline].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)) : [];
 
   return (
-    <div className="page">
+    <CandidatePage>
       <PageHeading
         eyebrow="Candidate record"
         title="Where you are"
@@ -237,6 +238,6 @@ export function StatusPage() {
           </TableWrap>
         </div>
       ) : null}
-    </div>
+    </CandidatePage>
   );
 }
