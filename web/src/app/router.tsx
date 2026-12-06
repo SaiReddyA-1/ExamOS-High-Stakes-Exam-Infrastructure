@@ -11,6 +11,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, lazy: async () => ({ Component: (await import("../features/public/LookupPage")).LookupPage }) },
       { path: "verify/:token", lazy: async () => ({ Component: (await import("../features/public/VerifyPage")).VerifyPage }) },
+      { path: "proof", lazy: async () => ({ Component: (await import("../features/proof/ProofPage")).ProofPage }) },
       { path: "login", lazy: async () => ({ Component: (await import("../features/public/LoginPage")).LoginPage }) },
       {
         path: "me",
