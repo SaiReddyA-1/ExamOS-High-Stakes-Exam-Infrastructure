@@ -46,15 +46,15 @@ h3 {
 }
 
 h1 {
-  font-size: 24px;
+  font-size: var(--type-h1);
   line-height: 32px;
 }
 h2 {
-  font-size: 20px;
+  font-size: var(--type-h2);
   line-height: 28px;
 }
 h3 {
-  font-size: 16px;
+  font-size: var(--type-body);
   line-height: 24px;
 }
 
@@ -103,10 +103,16 @@ h1:focus-visible {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
+}
+
+p .mono,
+li > .mono {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .sr-only {
@@ -141,7 +147,7 @@ h1:focus-visible {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -159,8 +165,13 @@ h1:focus-visible {
 
 /* page content only: the shell and persistent layouts stay mounted, so scroll and focus are kept */
 .route-enter,
-.main .page {
+.main[data-nav="enter"] .page {
   animation: rise-in var(--dur-route) var(--ease-out) both;
+}
+/* sibling tabs inside a layout that is already open: a short fade, no movement */
+.main[data-nav="sibling"] .page,
+.main[data-nav="sibling"] .ck-main.ck-fade {
+  animation: fade-in var(--dur-fast) ease-out both;
 }
 .fade-in {
   animation: fade-in var(--dur-base) var(--ease-out) both;

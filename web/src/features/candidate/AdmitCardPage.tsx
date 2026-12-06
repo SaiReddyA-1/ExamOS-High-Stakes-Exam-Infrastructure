@@ -182,7 +182,7 @@ export function AdmitCardPage() {
                       </td>
                       <td data-label="Reason" className="col-reason">{r.reason ? sentence(r.reason) : r.status === "ready" ? "Current card" : "Not yet"}</td>
                       <td data-label="Issued" className="mono-cell">{when(r.issuedAt)}</td>
-                      <td data-label="Invalidated" className="mono-cell">{r.invalidatedAt ? when(r.invalidatedAt) : "Still valid"}</td>
+                      <td data-label="Invalidated" className={r.invalidatedAt ? "mono-cell" : "nowrap-cell"}>{r.invalidatedAt ? when(r.invalidatedAt) : "Still valid"}</td>
                     </tr>
                   ))}
                 </tbody>

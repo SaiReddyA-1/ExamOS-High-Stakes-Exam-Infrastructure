@@ -18,7 +18,7 @@
   border-bottom: 3px solid transparent;
   text-decoration: none;
   margin-bottom: -1px;
-  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out),
+  transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, background-color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -30,6 +30,20 @@
 .cnav a:active {
   transform: scale(0.97);
 }
+/* reserve the bold width so the neighbours do not move when a tab becomes current */
+.cnav a {
+  flex-direction: column;
+  justify-content: center;
+}
+.cnav a::after {
+  content: attr(data-label);
+  content: attr(data-label) / "";
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+}
 .cnav a[aria-current="page"] {
   color: var(--primary);
   border-bottom-color: var(--primary);
@@ -37,19 +51,41 @@
 }
 .cbody {
   width: 100%;
-  max-width: 720px;
+  max-width: 1040px;
   display: flex;
   flex-direction: column;
   gap: 32px;
   min-width: 0;
 }
+.cbody-narrow {
+  max-width: 720px;
+}
 @media (max-width: 639px) {
   .cnav {
     margin: -8px 0 0;
   }
+  .cnav {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  .cnav ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    padding-right: 28px;
+  }
+  .cnav ul::-webkit-scrollbar {
+    display: none;
+  }
+  .cnav li {
+    flex: none;
+    scroll-snap-align: start;
+  }
   .cnav a {
     padding: 0 10px;
-    font-size: 14px;
+    font-size: var(--type-md);
+    white-space: nowrap;
   }
   .cbody {
     gap: 24px;
@@ -103,7 +139,7 @@
   font-weight: 500;
 }
 .check-hint {
-  font-size: 14px;
+  font-size: var(--type-md);
   color: var(--muted);
 }
 .form-grid {
@@ -134,7 +170,7 @@
 .form-section > legend {
   float: left;
   width: 100%;
-  font-size: 18px;
+  font-size: var(--type-body);
   line-height: 26px;
   font-weight: 600;
   padding: 0;
@@ -159,7 +195,7 @@
   padding: 16px 20px;
 }
 .error-summary h2 {
-  font-size: 16px;
+  font-size: var(--type-body);
   line-height: 24px;
   margin-bottom: 8px;
 }
@@ -191,7 +227,7 @@
   gap: 16px;
 }
 .dialog-title {
-  font-size: 20px;
+  font-size: var(--type-h2);
   line-height: 28px;
 }
 .dialog-text {
@@ -227,14 +263,14 @@
 .amount {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 40px;
+  font-size: var(--type-countdown);
   line-height: 48px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 @media (max-width: 639px) {
   .amount {
-    font-size: 32px;
+    font-size: var(--type-title);
     line-height: 40px;
   }
 }
@@ -253,6 +289,7 @@
     grid-template-columns: 1fr;
   }
 }
+.row-flag,
 .row-flag td {
   background: var(--warning-tint);
 }
@@ -315,7 +352,7 @@
 }
 .progress-label {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-sm);
 }
 
 /* ---------- results ---------- */
@@ -359,7 +396,7 @@
   }
 }
 .why-sentence {
-  font-size: 17px;
+  font-size: var(--type-body);
   line-height: 26px;
   max-width: 62ch;
 }

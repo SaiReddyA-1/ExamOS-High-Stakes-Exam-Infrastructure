@@ -155,12 +155,12 @@ export function ProgressBar({
 
 /* ---------- stat ---------- */
 
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
+export function Stat({ label, value, hint, tone, plain }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone; plain?: boolean }) {
   return (
     <div className={`ck-stat${tone ? ` ck-stat-${tone}` : ""}`}>
       <dt>{label}</dt>
       <dd>
-        <span className="ck-stat-value mono">{value}</span>
+        <span className={plain ? "ck-stat-value ck-stat-word" : "ck-stat-value mono"}>{value}</span>
         {hint ? <span className="ck-stat-hint">{hint}</span> : null}
       </dd>
     </div>
@@ -172,7 +172,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 export function LiveStamp({ updatedAt, everySec, fetching, onRefresh }: { updatedAt: number; everySec?: number; fetching?: boolean; onRefresh?: () => void }) {
   return (
     <div className="ck-live">
-      <span className={`ck-live-dot${fetching ? " ck-live-on" : ""}`} aria-hidden="true" />
+      <span className={`ck-live-dot${updatedAt ? "" : " ck-live-idle"}${fetching ? " ck-live-on" : ""}`} aria-hidden="true" />
       <span className="ck-live-text">
         {updatedAt ? `Updated ${fmtClock(updatedAt)} IST` : "Waiting for data"}
         {everySec ? `, refreshes every ${everySec} s` : ""}
@@ -351,6 +351,7 @@ interface ToastItem {
   id: number;
   tone: "success" | "danger" | "info";
   text: string;
+  leaving?: boolean;
 }
 const ToastCtx = createContext<(tone: ToastItem["tone"], text: string) => void>(() => undefined);
 export const useToast = () => useContext(ToastCtx);
@@ -358,7 +359,10 @@ export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
-  const dismiss = useCallback((id: number) => setItems((l) => l.filter((t) => t.id !== id)), []);
+  const dismiss = useCallback((id: number) => {
+    setItems((l) => l.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    window.setTimeout(() => setItems((l) => l.filter((t) => t.id !== id)), 150);
+  }, []);
   const push = useCallback(
     (tone: ToastItem["tone"], text: string) => {
       const id = ++seq.current;
@@ -373,7 +377,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="ck-toasts on-inverse">
         {items.map((t) => (
-          <div key={t.id} className={`ck-toast ck-toast-${t.tone}`} role={t.tone === "danger" ? "alert" : "status"}>
+          <div key={t.id} className={`ck-toast ck-toast-${t.tone}`} data-leaving={t.leaving ? "true" : undefined} role={t.tone === "danger" ? "alert" : "status"}>
             <Icon name={t.tone === "danger" ? "alert" : t.tone === "success" ? "check" : "info"} size={18} />
             <span>{t.text}</span>
             <button type="button" className="ck-toast-x" aria-label="Dismiss message" onClick={() => dismiss(t.id)}>
@@ -404,10 +408,10 @@ export function TableSkeleton({ rows = 8, cols, label }: { rows?: number; cols: 
   );
 }
 
-export function DataTable({ label, caption, hideCaption, children }: { label: string; caption: string; hideCaption?: boolean; children: ReactNode }) {
+export function DataTable({ label, caption, hideCaption, fixed, stack, children }: { label: string; caption: string; hideCaption?: boolean; fixed?: boolean; stack?: boolean; children: ReactNode }) {
   return (
-    <TableWrap label={label}>
-      <table className="table ck-table">
+    <TableWrap label={label} {...(stack ? { stack: true } : {})}>
+      <table className={`table ck-table${fixed ? " ck-table-fixed" : ""}${stack ? " table-stack" : ""}`}>
         <caption className={hideCaption ? "sr-only" : undefined}>{caption}</caption>
         {children}
       </table>

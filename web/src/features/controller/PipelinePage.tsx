@@ -30,7 +30,9 @@ function StepRow({ s }: { s: PipelineStep }) {
         <div className="ck-tl-head">
           <span className="ck-tl-title">{title}</span>
           <StatusTag status={s.status} />
-          {s.attempts > 0 ? <span className="ck-tl-meta mono">{s.attempts === 1 ? "1 attempt" : `${s.attempts} attempts`}</span> : null}
+          {s.attempts > 0 ? <span className="ck-tl-meta">
+              <span className="mono">{s.attempts}</span> {s.attempts === 1 ? "attempt" : "attempts"}
+            </span> : null}
         </div>
         {c ? (
           <div style={{ maxWidth: 360, marginTop: 6 }}>
@@ -55,20 +57,20 @@ function RunRow({ run, open, onToggle, onRetry, retrying }: { run: PipelineRun; 
   return (
     <Fragment>
       <tr>
-        <td className="ck-wrap">
+        <td data-label="Trigger" className="ck-wrap">
           <button type="button" className="ck-expand" aria-expanded={open} aria-controls={`run-${run.id}`} onClick={onToggle}>
             <Icon name="chevronRight" size={16} />
             <span>{cap(run.trigger)}</span>
           </button>
         </td>
-        <td>
+        <td data-label="Status">
           <StatusTag status={run.status} />
         </td>
-        <td className="num">
+        <td data-label="Steps done" className="num">
           {doneN} of {run.steps.length}
         </td>
-        <td className="mono-cell">{run.id.slice(0, 8)}</td>
-        <td>
+        <td data-label="Run" className="mono-cell">{run.id.slice(0, 8)}</td>
+        <td data-label="Action">
           {failed ? (
             <Button variant="secondary" dense loading={retrying} onClick={onRetry} aria-label={`Retry failed step of ${run.trigger}`}>
               Retry failed step
@@ -147,7 +149,7 @@ export function PipelinePage() {
             <Stat label="Completed" value={fmtInt(items.filter((r) => r.status === "completed").length)} />
           </dl>
           <div className="ck-fade">
-            <DataTable label="Pipeline runs, scroll sideways if the table is wider than the screen" caption="Pipeline runs, newest first">
+            <DataTable label="Pipeline runs, scroll sideways if the table is wider than the screen" caption="Pipeline runs, newest first" stack>
               <thead>
                 <tr>
                   <th scope="col">Trigger</th>

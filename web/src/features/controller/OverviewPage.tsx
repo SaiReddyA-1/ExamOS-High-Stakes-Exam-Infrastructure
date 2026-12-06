@@ -62,7 +62,18 @@ function Stage({
   );
 }
 
-function Gate({ pass, title, evidence }: { pass: boolean | null; title: string; evidence: string }) {
+function Gate({ pass, title, evidence, loading }: { pass: boolean | null; title: string; evidence: string; loading?: boolean }) {
+  if (loading) {
+    return (
+      <li className="ck-check ck-check-loading" aria-hidden="true">
+        <Skeleton w={20} h={20} />
+        <div className="ck-check-skel">
+          <Skeleton w="55%" h={20} />
+          <Skeleton w="35%" h={16} />
+        </div>
+      </li>
+    );
+  }
   const state = pass === null ? "unknown" : pass ? "pass" : "fail";
   return (
     <li className={`ck-check ck-check-${state === "unknown" ? "info" : state}`}>
@@ -127,7 +138,14 @@ export function OverviewPage() {
       ) : null}
 
       <h2 className="sr-only">Pipeline stages</h2>
-      <DataTable label="Pipeline stages" caption="Pipeline stages" hideCaption>
+      <DataTable label="Pipeline stages" caption="Pipeline stages" hideCaption fixed>
+        <colgroup>
+          <col style={{ width: 200 }} />
+          <col style={{ width: 150 }} />
+          <col style={{ width: 230 }} />
+          <col />
+          <col style={{ width: 150 }} />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Stage</th>
@@ -202,23 +220,27 @@ export function OverviewPage() {
       <div className="ck-two">
         <section aria-labelledby="gate-h" className="stack">
           <h2 id="gate-h">Publication gate</h2>
-          <ul className="ck-checklist" aria-label="Conditions before results are published">
+          <ul className="ck-checklist" aria-label="Conditions before results are published" aria-busy={intake.isPending || review.isPending || pipe.isPending || revs.isPending}>
             <Gate
+              loading={intake.isPending}
               pass={intake.data ? closed === SHIFTS.length : null}
               title="Intake closed for every shift"
               evidence={intake.data ? `${closed} of ${SHIFTS.length} shifts closed` : "Intake status could not be read."}
             />
             <Gate
+              loading={review.isPending}
               pass={review.data ? openReviews === 0 : null}
               title="Review queue empty"
               evidence={review.data ? (openReviews ? `${fmtInt(openReviews)} sheets open` : "No sheet is waiting for a person") : "Review queue could not be read."}
             />
             <Gate
+              loading={pipe.isPending}
               pass={pipe.data ? runningPipe === 0 && failedPipe === 0 && pipe.data.items.length > 0 : null}
               title="Scoring pipeline finished"
               evidence={pipe.data ? `${runningPipe} running, ${failedPipe} failed, ${pipe.data.items.length} total` : "Pipeline could not be read."}
             />
             <Gate
+              loading={revs.isPending}
               pass={revs.data ? !!latestRev : null}
               title="A revision is built"
               evidence={revs.data ? (latestRev ? `Revision ${latestRev.revisionNo} is ${latestRev.status}` : "No revision exists yet") : "Revisions could not be read."}

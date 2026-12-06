@@ -257,13 +257,16 @@ export interface KvItem {
   large?: boolean;
 }
 
+/** Placeholder words never use the mono face; only figures and ids do. */
+const WORD_VALUES = new Set(["Not recorded", "Not reported", "Not yet", "None", "Default", "Not printed on sheet"]);
+
 export function KeyValue({ items, columns = 1 }: { items: KvItem[]; columns?: 1 | 2 }) {
   return (
     <dl className={`kv kv-${columns}`}>
       {items.map((it) => (
         <div key={it.label} className="kv-row">
           <dt>{it.label}</dt>
-          <dd className={it.large ? "mono kv-large" : it.mono ? "mono" : undefined}>{it.value}</dd>
+          <dd className={(it.large || it.mono) && !(typeof it.value === "string" && WORD_VALUES.has(it.value)) ? (it.large ? "mono kv-large" : "mono") : undefined}>{it.value}</dd>
         </div>
       ))}
     </dl>

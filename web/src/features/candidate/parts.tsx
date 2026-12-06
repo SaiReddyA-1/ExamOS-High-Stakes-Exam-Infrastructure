@@ -17,12 +17,17 @@ const SECTIONS: Array<[string, string, boolean]> = [
 ];
 
 export function CandidateNav() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // on a phone the strip scrolls sideways: bring the current tab into view
+    ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, []);
   return (
-    <nav className="cnav" aria-label="Your record">
+    <nav className="cnav" aria-label="Your record" ref={ref}>
       <ul>
         {SECTIONS.map(([to, label, end]) => (
           <li key={to}>
-            <NavLink to={to} end={end}>
+            <NavLink to={to} end={end} data-label={label}>
               {label}
             </NavLink>
           </li>
@@ -32,12 +37,12 @@ export function CandidateNav() {
   );
 }
 
-/** The strip spans the 1040 px container on every tab; the content column below it is one fixed 720 px. */
-export function CandidatePage({ children }: { children: ReactNode; narrow?: boolean }) {
+/** The strip spans the 1040 px container. Dashboards use the full width; forms (`narrow`) keep a 720 px column. */
+export function CandidatePage({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
   return (
     <div className="page">
       <CandidateNav />
-      <div className="cbody">{children}</div>
+      <div className={narrow ? "cbody cbody-narrow" : "cbody"}>{children}</div>
     </div>
   );
 }

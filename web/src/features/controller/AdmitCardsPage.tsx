@@ -99,7 +99,7 @@ export function AdmitCardsPage() {
           <dl className="ck-stats">
             <Stat label="Generated" value={fmtInt(latest.done)} {...(latest.status === "completed" ? { tone: "success" as const } : {})} />
             <Stat label="Pending" value={fmtInt(latest.pending)} />
-            <Stat label="Rate" value={rate === null ? "Measuring" : `${fmtInt(rate)} / min`} hint={eta ? `about ${eta} min left` : undefined} />
+            <Stat label="Rate" plain={rate === null} value={rate === null ? "Measuring..." : `${fmtInt(rate)} / min`} hint={eta ? `about ${eta} min left` : undefined} />
           </dl>
           {latest.pending > 0 && latest.status === "completed" ? (
             <Banner tone="warning" title={`${fmtInt(latest.pending)} cards are still pending.`}>

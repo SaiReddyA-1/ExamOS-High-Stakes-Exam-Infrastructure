@@ -51,7 +51,7 @@ export function ReviewQueuePage() {
             <Stat label="Conflicts" value={fmtInt(items.filter((i) => i.reason === "conflict").length)} hint="two readings disagree" />
           </dl>
           <div className="ck-fade">
-            <DataTable label="Sheets waiting for review, scroll sideways if the table is wider than the screen" caption="Sheets waiting for review">
+            <DataTable label="Sheets waiting for review, scroll sideways if the table is wider than the screen" caption="Sheets waiting for review" stack>
               <thead>
                 <tr>
                   <th scope="col">Sheet</th>
@@ -64,14 +64,16 @@ export function ReviewQueuePage() {
               <tbody>
                 {items.map((it) => (
                   <tr key={it.sheetId}>
-                    <td className="mono-cell">{it.sheetId.slice(0, 13)}</td>
-                    <td className="mono-cell">{it.shiftId}</td>
-                    <td className="mono-cell">{it.candidateId ?? <span className="ck-muted">Not printed on sheet</span>}</td>
-                    <td className="ck-wrap">
-                      <Badge look={REASON[it.reason].look} />
-                      <span className="ck-hint"> {REASON[it.reason].hint}</span>
+                    <td data-label="Sheet" className="mono-cell">{it.sheetId.slice(0, 13)}</td>
+                    <td data-label="Shift" className="mono-cell">{it.shiftId}</td>
+                    <td data-label="Candidate" className={it.candidateId ? "mono-cell" : "nowrap-cell"}>{it.candidateId ?? <span className="ck-muted">Not printed on sheet</span>}</td>
+                    <td data-label="Why it is here" className="ck-wrap">
+                      <span className="badge-hint">
+                        <Badge look={REASON[it.reason].look} />
+                        <span className="ck-hint">{REASON[it.reason].hint}</span>
+                      </span>
                     </td>
-                    <td>
+                    <td data-label="Action">
                       <Link
                         className={buttonClass("secondary", true)}
                         to={`/review/sheets/${it.sheetId}`}

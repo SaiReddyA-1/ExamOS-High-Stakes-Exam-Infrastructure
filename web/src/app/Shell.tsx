@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Mark } from "../design";
 import { useAuth, ROLE_HOME } from "../lib/auth";
 import { serverNowMs } from "../lib/api";
@@ -28,6 +28,13 @@ function ServerClock() {
 export function Shell() {
   const { session, signOut } = useAuth();
   const staff = session !== null && session.role !== "candidate";
+  // first entry into a layout (area) rises in; moving between its sibling pages only fades
+  const loc = useLocation();
+  const area = loc.pathname.split("/")[1] ?? "";
+  const navRef = useRef<{ locKey: string; area: string | null; mode: "enter" | "sibling" }>({ locKey: "", area: null, mode: "enter" });
+  if (navRef.current.locKey !== loc.key) {
+    navRef.current = { locKey: loc.key, area, mode: navRef.current.area === area ? "sibling" : "enter" };
+  }
   return (
     <>
       <a className="skip-link" href="#main">
@@ -75,7 +82,7 @@ export function Shell() {
           )}
         </div>
       </header>
-      <main id="main" className="main">
+      <main id="main" className="main" data-nav={navRef.current.mode}>
         <Outlet />
       </main>
       <footer className="footer">

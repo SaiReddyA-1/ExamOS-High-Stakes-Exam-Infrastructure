@@ -92,9 +92,11 @@ function QueuesTab() {
                       <tr key={r.service} className="ck-row-down">
                         <td>{r.service}</td>
                         <td colSpan={5}>
-                          <Badge look={LOOK["unreachable"]!} />{" "}
-                          <span>
-                            {r.service}: not reachable{r.error.status ? ` (HTTP ${r.error.status})` : ""}. Other services are still shown.
+                          <span className="badge-hint">
+                            <Badge look={LOOK["unreachable"]!} />
+                            <span>
+                              Not reachable{r.error.status ? ` (HTTP ${r.error.status})` : ""}. Other services are still shown.
+                            </span>
                           </span>
                         </td>
                         <td />
@@ -203,7 +205,7 @@ function AlertsTab() {
                     </td>
                     <td className="mono-cell">{a.code}</td>
                     <td className="ck-wrap">{a.message}</td>
-                    <td className="mono-cell" title={fmtDateTime(a.occurredAt)}>
+                    <td className="nowrap-cell" title={fmtDateTime(a.occurredAt)}>
                       {fmtAgo(a.occurredAt)}
                     </td>
                     <td>{trace(a) ? <ShortHash value={trace(a)} label={`Copy trace id of alert ${a.code}`} /> : <span className="ck-muted">None</span>}</td>
@@ -273,7 +275,7 @@ function InvariantsTab() {
       ) : (
         <>
           <dl className="ck-stats">
-            <Stat label="Hold" value={fmtInt(holds)} tone={holds ? "success" : undefined} hint={`of ${rows.length} reported`} />
+            <Stat label="Holds" value={fmtInt(holds)} tone={holds ? "success" : undefined} hint={`of ${rows.length} reported`} />
             <Stat label="Violated" value={fmtInt(bad)} tone={bad ? "danger" : undefined} />
             <Stat label="Not checked" value={fmtInt(rows.length - holds - bad)} hint="nothing to examine yet" />
             <Stat label="Services reachable" value={`${results.length - down.length} of ${results.length}`} tone={down.length ? "danger" : undefined} />
@@ -305,7 +307,7 @@ function InvariantsTab() {
                     <td className="mono-cell">{r.id}</td>
                     <td className="ck-wrap">
                       {r.name}
-                      {r.sample.length > 0 ? <pre className="ck-code">{JSON.stringify(r.sample.slice(0, 3), null, 1)}</pre> : null}
+                      {r.sample.length > 0 ? <SampleList rows={r.sample.slice(0, 3)} /> : null}
                     </td>
                     <td>
                       <StatusTag status={r.state} />
@@ -321,6 +323,28 @@ function InvariantsTab() {
         </>
       )}
     </div>
+  );
+}
+
+/** Violating rows as plain lines: a muted field name, then its value in mono. No raw JSON. */
+function SampleList({ rows }: { rows: unknown[] }) {
+  const words = (k: string) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ").toLowerCase();
+  return (
+    <ul className="ck-sample" aria-label="Rows that violate this invariant">
+      {rows.map((row, i) => (
+        <li key={i}>
+          {row !== null && typeof row === "object" ? (
+            Object.entries(row as Record<string, unknown>).map(([k, v]) => (
+              <span key={k} className="ck-sample-pair">
+                <span className="ck-muted">{words(k)}</span> <span className="mono">{typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)}</span>
+              </span>
+            ))
+          ) : (
+            <span className="mono">{String(row)}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
