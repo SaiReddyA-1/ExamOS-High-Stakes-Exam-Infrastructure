@@ -4,7 +4,7 @@
 
 A government recruitment exam has no second chance: a candidate charged twice, an answer sheet lost between the exam hall and the scanner, or a mark that changes without explanation is a public failure. ExamOS runs the exam lifecycle (registration, fee payment, seat allocation, admit cards, answer sheet scanning, scoring and result revisions) as an event-driven system of independent services, and it proves its guarantees by attacking them: a scenario runner injects gateway timeouts, duplicate callbacks, killed workers and broken uploads, then checks every invariant against evidence the services cannot fake.
 
-> Status: first version (tag `v0.1.0`). Six core services, the platform layer, two full simulators and the scenario runner are built and integrated. Scenario 1 passes against the full Docker stack; scenarios 2 and 4 are being brought up. Result lookup, notifications and the web UI are the next wave. [Honest status](#honest-status) lists exactly what passes and what is still open.
+> Status: working end to end. Seven services (registration, payments, allocation, admit cards, scanning, scoring, lookup), the platform layer, two full simulators, the scenario runner and the web app (public, candidate, controller, reviewer and a live proof page) are built and integrated. Scenarios 1, 2 and 4 pass against the full Docker stack on seed 1. Notifications and the three-seed gate are next. [Honest status](#honest-status) lists exactly what passes and what is still open.
 
 Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Architecture](#architecture) . [One candidate, step by step](#one-candidate-through-the-system) . [Design principles](#key-design-principles) . [Decisions](#key-decisions) . [Numbers](#numbers-measured) . [Testing](#how-it-is-tested) . [Status](#honest-status) . [Run it](#run-it) . [Repository map](#repository-map) . [Roadmap](#roadmap)
 
@@ -188,13 +188,15 @@ Four layers and a ledger, all in [docs/TESTING.md](docs/TESTING.md).
 | Platform (outbox, relay, inbox, topology, retries, poison isolation, clock, storage, ops endpoints) | Built; 78 integration tests, three green runs in a row |
 | Registration, payments, gateway simulator | Built; integration 11 and 16 passing; scenario 1 PASS on the full stack (seed 1) |
 | Allocation | Built; integration 21 passing; 900,000 dry run passing under the 160 MB cap |
-| Admit cards | Built; integration 11 passing; scenario 4 not yet rerun on the full stack with the latest fixes |
+| Admit cards | Built; integration 11 passing; scenario 4 PASS on the full stack (seed 1): 3,000 cards with a worker killed at 40%, no gaps or duplicates |
 | Scanning and hub simulator | Built; integration 14 passing (includes the scenario 7 flow) |
 | Scoring and the revision pipeline | Built; integration 32 passing (includes the scenario 10 flow) |
-| Scenario runner | Built; scenarios 1, 2, 4, 7 and 10 written; 1 passes on the full stack; 2 is in progress (the fix for its drain wait is committed, not yet rerun); 4 is next |
-| Lookup, notifications, web UI | Next wave. The services exist as stubs that declare their queues; the web app is a health page |
+| Scenario runner | Built; scenarios 1, 2, 4, 7 and 10 written; 1, 2 and 4 PASS on the full stack (seed 1); 7 and 10 next |
+| Lookup | Built; unit 20 and integration 18 passing; nothing is visible before the publish minute (checked for 1,000 candidates); load test: p95 6 ms at 250 requests per second, saturates near 500 per second through nginx (fix planned: upstream keepalive and 3 replicas) |
+| Web app | Built: public lookup and QR verify, candidate area (8 screens), controller console, reviewer queue, live proof page; axe finds 0 serious or critical issues on 60 states at 1440 and 390; two rounds of independent design review |
+| Notifications | Next: the service is a stub that declares its queues |
 
-A scenario counts as passing in this project only after three different seeds in a row on a freshly started stack. Scenario 1 has passed once, on seed 1, so it is not yet claimed as passing by that rule.
+A scenario counts as passing in this project only after three different seeds in a row on a freshly started stack. Scenarios 1, 2 and 4 have passed on seed 1 only, so they are not yet claimed as passing by that rule.
 
 Two runner settings narrow the checks on purpose until the next wave lands, and both are printed on every run: `RUNNER_PENDING_ROUTES` (a missing lookup, notifications or objection route is a printed note instead of a blocker) and `QUIESCE_IDLE_QUEUES` (the stub queues are not waited on).
 
