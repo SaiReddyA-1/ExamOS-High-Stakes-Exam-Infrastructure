@@ -1,0 +1,6 @@
+# Lets lookup run as several replicas: it drops the published host port, which only one copy could hold.
+#   docker compose -f docker-compose.yml -f tools/loadtest/compose.loadtest.yml -f tools/loadtest/compose.replicas.yml up -d --scale lookup=3 lookup
+# nginx resolves `lookup` through Docker DNS every 5 s and spreads requests over every address it gets.
+services:
+  lookup:
+    ports: !reset []

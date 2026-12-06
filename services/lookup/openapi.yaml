@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: lookup
+  version: 0.0.0
+  description: Read side. Every response that depends on time carries `now` from the business clock.
+paths:
+  /public/results/lookup:
+    post:
+      summary: Result lookup by candidate id and date of birth. 404 for a wrong pair or an unknown id (same body), 429 after 5 failed attempts for an id in 15 minutes.
+  /public/verify/{token}:
+    get:
+      summary: QR check of an admit card. Unknown and malformed tokens answer alike.
+  /public/invariants:
+    get:
+      summary: Counts and verdicts of every service's self-checks, no rows. Reused for 5 s.
+  /me/status:
+    get:
+      summary: Timeline (seat, card, result lines through the publish gate), card state, now.
+  /me/results:
+    get:
+      summary: Published revisions of the caller, or { published false, publishAt, now }.
+  /me/admit-card/download:
+    get:
+      summary: Streams the PDF of the valid card, 404 when there is none.
+  /helpdesk/candidates/{candidateId}:
+    get:
+      summary: Masked view for helpdesk and controller. Writes an access log row.
+  /departments/me/selections:
+    get:
+      summary: Selections of one published revision for the token's department.
+  /departments/me/changes:
+    get:
+      summary: Published selection changes after sinceSeq for the token's department.
+  /admin/overview:
+    get:
+      summary: Counts for the console.
+  /admin/alerts:
+    get:
+      summary: Newest alerts first.
+  /admin/rebuild:
+    post:
+      summary: Rebuilds the read models from the event log and reports the table hashes before and after.
+  /control/synthetic-revision:
+    post:
+      summary: Load test data (CONTROL_API=on only).

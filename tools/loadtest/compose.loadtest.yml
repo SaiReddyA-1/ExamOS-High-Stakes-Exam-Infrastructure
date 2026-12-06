@@ -1,0 +1,16 @@
+# Overrides for a load run, used together with the main file:
+#   docker compose -f docker-compose.yml -f tools/loadtest/compose.loadtest.yml run --rm loadtest
+# - the edge limit per client IP is lifted, because k6 sends everything from one address
+# - request logging is reduced to warnings on lookup, which writes one line per request otherwise
+# - the summary files are written to tools/loadtest/results
+services:
+  web:
+    environment:
+      PUBLIC_RATE_LIMIT: 100000r/s
+      PUBLIC_RATE_BURST: "100000"
+  lookup:
+    environment:
+      LOG_LEVEL: warn
+  loadtest:
+    volumes:
+      - ./tools/loadtest/results:/results
