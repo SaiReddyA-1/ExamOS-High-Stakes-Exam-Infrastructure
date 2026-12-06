@@ -15,13 +15,18 @@ function common(c: HttpClient) {
   };
 }
 
+// The hub answers an upload or a resume only when its whole run is over (a batch of 400 sent twice at once took
+// more than the 15 s default on the laptop in G1, scenario 7 seed 1 r2), so these two calls get the same limit
+// as waiting for the hub to go idle.
+export const HUB_RUN_TIMEOUT_MS = 300_000;
+
 function hub(c: HttpClient) {
   return {
     upload: (body: {
       hubId: string; batchRef: string; shiftId: string; candidateIds: string[]; seed: number;
       unreadablePercent?: number; corruptRefs?: string[]; breakAfter?: number; concurrency?: number;
-    }) => c.post<unknown>("/control/hub/upload", body),
-    resume: (body: { hubId: string; batchRef: string }) => c.post<unknown>("/control/hub/resume", body),
+    }) => c.post<unknown>("/control/hub/upload", body, { timeoutMs: HUB_RUN_TIMEOUT_MS }),
+    resume: (body: { hubId: string; batchRef: string }) => c.post<unknown>("/control/hub/resume", body, { timeoutMs: HUB_RUN_TIMEOUT_MS }),
   };
 }
 
