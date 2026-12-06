@@ -7,7 +7,7 @@ import type { HubLedgerEntry } from "../invariants/ledgers.js";
 import type { Ctx, Scenario } from "../scenario.js";
 import { hubLedger } from "../invariants/ledgers.js";
 import { finish } from "./lib/finish.js";
-import { findBatch, hubUpload, postAttendance, publishProvisionalKeys, registerApplicants, waitBatchComplete, waitConfirmed, waitHubIdle } from "./lib/flows.js";
+import { findBatch, hubUpload, postAttendance, publishProvisionalKeys, registerApplicants, registrationDrainMs, waitBatchComplete, waitConfirmed, waitHubIdle } from "./lib/flows.js";
 import type { UploadSpec } from "./lib/flows.js";
 
 const PER_BATCH: Record<string, number> = { small: 400, medium: 2000, full: 10_000 };
@@ -38,7 +38,7 @@ export async function attendAll(ctx: Ctx, centreId: string, ids: readonly string
 export async function seedExamCandidates(ctx: Ctx, tag: string, n: number): Promise<string[]> {
   const people = await registerApplicants(ctx, tag, n, { waivedPercent: 100 });
   const ids = people.map((p) => p.candidateId);
-  await ctx.quiesce();
+  await ctx.quiesce(registrationDrainMs(n));
   await waitConfirmed(ctx, ids);
   await ctx.quiesce();
   return ids;

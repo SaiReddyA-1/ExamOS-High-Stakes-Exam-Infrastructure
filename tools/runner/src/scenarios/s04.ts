@@ -9,7 +9,7 @@ import { uuidFrom } from "@ph/testkit";
 import type { Ctx, Scenario } from "../scenario.js";
 import { realNow, sleep } from "../time.js";
 import { finish } from "./lib/finish.js";
-import { activeAssignments, cardRun, registerApplicants, runAllocation, seedCentres, startCardRun, waitCardRun, waitConfirmed } from "./lib/flows.js";
+import { activeAssignments, cardRun, registerApplicants, registrationDrainMs, runAllocation, seedCentres, startCardRun, waitCardRun, waitConfirmed } from "./lib/flows.js";
 
 const CARDS: Record<string, number> = { small: 3000, medium: 10_000, full: 30_000 };
 const WORKER = "admitcard-worker";
@@ -41,7 +41,7 @@ export async function seatCandidates(ctx: Ctx, tag: string, n: number): Promise<
   const ids = people.map((p) => p.candidateId);
   ctx.world.candidateIds.push(...ids);
   await seedCentres(ctx, roomyCentres(ctx, n));
-  await ctx.quiesce();
+  await ctx.quiesce(registrationDrainMs(n));
   await waitConfirmed(ctx, ids);
   await ctx.quiesce();
   await runAllocation(ctx);

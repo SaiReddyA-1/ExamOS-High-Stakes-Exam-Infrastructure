@@ -36,7 +36,8 @@ export interface Ctx {
   tokens: Tokens;
   log: Log;
   waitFor<T>(fn: () => Promise<T | undefined | null | false>, timeoutMs: number, label?: string): Promise<T>;
-  quiesce(): Promise<void>;
+  // timeoutMs: a longer wait for a step that queues a known large amount of work (default QUIESCE_TIMEOUT_MS).
+  quiesce(timeoutMs?: number): Promise<void>;
   expect: Expect;
   world: World;
   config: RunnerConfig;
@@ -95,7 +96,7 @@ export function buildCtx(env: RunnerEnv, chaos: Chaos, seed: number, scale: Scal
     rng: mulberry32(seedFrom(seed, "scenario", scenarioId)),
     api: env.api, sims: env.sims, clock: env.clock, s3: env.s3, tokens: env.tokens, log: env.log,
     waitFor: (fn, timeoutMs, label) => waitFor(fn, timeoutMs, label),
-    quiesce: async () => { await env.quiesce(); },
+    quiesce: async (timeoutMs) => { await env.quiesce(timeoutMs); },
     expect: createExpect(),
     world: newWorld(),
     config: env.config,

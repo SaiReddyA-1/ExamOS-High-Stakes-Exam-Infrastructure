@@ -32,7 +32,7 @@ export interface RunnerEnv {
   log: Log;
   mgmt: MgmtSource | null;
   chaos(): Promise<Chaos>;
-  quiesce(): Promise<{ polls: number; ms: number }>;
+  quiesce(timeoutMs?: number): Promise<{ polls: number; ms: number }>;
   close(): void;
 }
 
@@ -55,7 +55,7 @@ export function createRunnerEnv(config: RunnerConfig, log: Log): RunnerEnv {
     config, api, sims, s3, tokens, log, mgmt,
     clock: createRunnerClock(api),
     chaos: () => (chaos ??= createChaos({ slot: config.slot, socketPath: config.dockerSocket, project: config.composeProject, log })),
-    quiesce: () => quiesce({ services: api, mgmt, log, timeoutMs: config.quiesceTimeoutMs, stableMs: config.quiesceStableMs, expectedIdle: config.quiesceIdleQueues }),
+    quiesce: (timeoutMs) => quiesce({ services: api, mgmt, log, timeoutMs: Math.max(timeoutMs ?? 0, config.quiesceTimeoutMs), stableMs: config.quiesceStableMs, expectedIdle: config.quiesceIdleQueues }),
     close: () => s3.close(),
   };
 }

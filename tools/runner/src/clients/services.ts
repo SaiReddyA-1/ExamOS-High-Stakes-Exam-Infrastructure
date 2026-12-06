@@ -25,7 +25,8 @@ export function opsRoutes(c: HttpClient) {
     queues: async (): Promise<QueuesResponse> => QueuesResponseSchema.parse(await c.get<unknown>("/ops/queues")),
     requeueDlq: (queue: string) => c.post<unknown>(`/ops/dlq/${encodeURIComponent(queue)}/requeue`),
     replayOutbox: () => c.post<unknown>("/ops/outbox/replay"),
-    reset: async (): Promise<ResetResponse> => ResetResponseSchema.parse(await c.post<unknown>("/control/reset")),
+    // A reset purges the service's queues, which can take tens of seconds after a large run (platform purge limit 60 s).
+    reset: async (): Promise<ResetResponse> => ResetResponseSchema.parse(await c.post<unknown>("/control/reset", undefined, { timeoutMs: 90_000 })),
     clock: async (body: { advanceMs: number } | { setTo: string } | { reset: true }): Promise<ClockResponse> =>
       ClockResponseSchema.parse(await c.post<unknown>("/control/clock", body)),
     setFaults: (faults: Record<string, unknown>) => c.put<unknown>("/control/faults", faults),

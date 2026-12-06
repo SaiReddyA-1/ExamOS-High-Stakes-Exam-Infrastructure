@@ -12,7 +12,7 @@ import type { World } from "../world.js";
 import type { Ctx, Scenario } from "../scenario.js";
 import { realNow } from "../time.js";
 import { finish } from "./lib/finish.js";
-import { activeAssignments, registerApplicants, runAllocation, seedCentres, waitConfirmed } from "./lib/flows.js";
+import { activeAssignments, registerApplicants, registrationDrainMs, runAllocation, seedCentres, waitConfirmed } from "./lib/flows.js";
 import type { Registered } from "./lib/flows.js";
 
 const APPLICANTS: Record<string, number> = { small: 20_000, medium: 50_000 };
@@ -85,7 +85,8 @@ export const s02: Scenario = {
     const ids = people.map((p) => p.candidateId);
     ctx.world.candidateIds.push(...ids);
     await seedCentres(ctx, tightCentres(ctx, people, S2_DISTRICTS, CENTRES_PER_DISTRICT));
-    await ctx.quiesce();
+    // Wait for quiet before polling every application: the polls would compete with the confirmations.
+    await ctx.quiesce(registrationDrainMs(n));
     await waitConfirmed(ctx, ids, 900_000);
     await ctx.quiesce();
 

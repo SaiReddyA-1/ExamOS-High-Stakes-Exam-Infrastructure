@@ -56,6 +56,11 @@ export async function registerApplicants(ctx: Ctx, tag: string, count: number, o
   return out;
 }
 
+// How long the events of a bulk registration may take to drain. Registration confirms 15 to 40 applications a
+// second on the laptop stack once the applies stop, and about 8 a second while they run (G1-lite, seed 1), so the
+// wait scales with the count (60 ms each) and never drops below the configured quiesce timeout.
+export const registrationDrainMs = (count: number): number => count * 60;
+
 export async function waitConfirmed(ctx: Ctx, ids: readonly string[], timeoutMs = 300_000): Promise<void> {
   const pending = new Set(ids);
   await ctx.waitFor(async () => {
