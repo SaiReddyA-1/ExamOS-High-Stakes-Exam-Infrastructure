@@ -1,0 +1,2731 @@
+{
+ "format": "examos-scenario-runs/1",
+ "note": "One entry per scenario run, failed and blocked runs included. Parsed from the runner's own output; no machine paths.",
+ "totals": {
+  "runs": 28,
+  "pass": 12,
+  "fail": 16,
+  "blocked": 0
+ },
+ "runs": [
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:06:24Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 6.6,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 10,
+    "blocked": 0
+   },
+   "invariants": [],
+   "evidence": {},
+   "reasons": [
+    "reset failed: sim-sms (sim-sms POST /control/reset answered 404: \"<!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"utf-8\\\">\\n<title>Error</title>\\n</head>\\n<body>\\n<pre>Cannot POST /contro",
+    "INV1 must hold but is n/a: no payments in the gateway ledger",
+    "INV10 must hold but is n/a: no candidate pair in ctx.world to probe with"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:06:33Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 6.3,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 10,
+    "blocked": 0
+   },
+   "invariants": [],
+   "evidence": {},
+   "reasons": [
+    "reset failed: sim-sms (sim-sms POST /control/reset answered 404: \"<!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"utf-8\\\">\\n<title>Error</title>\\n</head>\\n<body>\\n<pre>Cannot POST /contro",
+    "INV2 must hold but is n/a: no seeded capacities in ctx.world, so the capacity oracle cannot run",
+    "INV3 must hold but is n/a: no seeded candidates or recorded allocation runs in ctx.world"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "4",
+   "title": "Admit cards, worker killed",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:06:41Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 6.4,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 10,
+    "blocked": 0
+   },
+   "invariants": [],
+   "evidence": {},
+   "reasons": [
+    "reset failed: sim-sms (sim-sms POST /control/reset answered 404: \"<!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"utf-8\\\">\\n<title>Error</title>\\n</head>\\n<body>\\n<pre>Cannot POST /contro",
+    "INV8 must hold but is n/a: no admit cards issued"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:08:37Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 6.8,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 10,
+    "blocked": 0
+   },
+   "invariants": [],
+   "evidence": {},
+   "reasons": [
+    "HttpStatusError: registration POST /applications answered 400:",
+    "INV1 must hold but is n/a: no payments in the gateway ledger",
+    "INV10 must hold but is n/a: no candidate pair in ctx.world to probe with"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:14:15Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 6.9,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 10,
+    "blocked": 0
+   },
+   "invariants": [],
+   "evidence": {},
+   "reasons": [
+    "HttpStatusError: registration POST /applications answered 400:",
+    "INV2 must hold but is n/a: no seeded capacities in ctx.world, so the capacity oracle cannot run",
+    "INV3 must hold but is n/a: no seeded candidates or recorded allocation runs in ctx.world"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "4",
+   "title": "Admit cards, worker killed",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:17:21Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 181,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 10,
+    "blocked": 0
+   },
+   "invariants": [],
+   "evidence": {},
+   "reasons": [
+    "queues not quiet before reset: queues not quiet after 180000 ms: registration.events ready 2416 unacked 4; registration.outbox ready 1 unacked 0; allocation.events ready 0 unacked 4; admitcard.events ",
+    "INV8 must hold but is n/a: no admit cards issued"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:23:55Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 130.8,
+   "faultsText": "timeout, 2 callbacks, +1h late, 5 dec...",
+   "invariantTotals": {
+    "hold": 1,
+    "fail": 0,
+    "na": 8,
+    "blocked": 1
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "hold",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1206,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "blocked",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 56,
+     "violations": 0,
+     "checks": 6
+    }
+   ],
+   "evidence": {
+    "payers": 201,
+    "declinedThenPaid": 5,
+    "timeouts": 11,
+    "duplicateCallbacks": 186,
+    "namedCandidate": "C0000001",
+    "gatewayCharges": 206,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [
+    "INV10 blocked: lookup GET /helpdesk/candidates/C0000201 answered ROUTE_NOT_FOUND: a missing route is not a refusal, the probe checked nothing; scoring GET /me/objections answered ROUTE_NOT_FOUND: a mi"
+   ],
+   "faults": [
+    {
+     "name": "gateway timeouts",
+     "count": 11
+    },
+    {
+     "name": "duplicate callbacks",
+     "count": 186
+    },
+    {
+     "name": "declined then paid",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:29:28Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 104.6,
+   "faultsText": "timeout, 2 callbacks, +1h late, 5 dec...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "hold",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1206,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "hold",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 56,
+     "violations": 0,
+     "checks": 6
+    }
+   ],
+   "evidence": {
+    "payers": 201,
+    "declinedThenPaid": 5,
+    "timeouts": 11,
+    "duplicateCallbacks": 186,
+    "namedCandidate": "C0000001",
+    "gatewayCharges": 206,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "gateway timeouts",
+     "count": 11
+    },
+    {
+     "name": "duplicate callbacks",
+     "count": 186
+    },
+    {
+     "name": "declined then paid",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T00:38:58Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 552.5,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 1,
+    "na": 9,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 40000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "fail",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 20000,
+     "violations": 20000,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "QuiesceError: queues not quiet after 180000 ms: registration.events ready 9198 unacked 4; registration.outbox ready 4 unacked 0; allocation.events ready 3 unacked 4; admitcard.events ready 3 unacked 4",
+    "INV3 FAIL",
+    "INV2 must hold but is n/a: not exercised by this scenario"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T02:09:38Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 877.1,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 1,
+    "na": 9,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "fail",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 20000,
+     "violations": 20000,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "HttpStatusError: payments GET /ops/queues answered 500:",
+    "INV3 FAIL",
+    "INV2 must hold but is n/a: not exercised by this scenario"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T02:45:20Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 235.5,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 10000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "hold",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 15259,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "hold",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 15301,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "applicants": 5000,
+    "seatedInExport": 4980,
+    "freeSeatsLeft": 0,
+    "assigned": 4980,
+    "unplaced": 20,
+    "withNeeds": 319,
+    "firstRunSeconds": 1.5,
+    "resultHash": "ba089a68f06c",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": []
+  },
+  {
+   "scenario": "4",
+   "title": "Admit cards, worker killed",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T02:49:54Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 242.4,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 1,
+    "na": 7,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 6000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "hold",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 9188,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "hold",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 9189,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "fail",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 8372,
+     "violations": 1657,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "AssertionFailed: the run covers every seated candidate: expected 3000, got 1343",
+    "INV8 FAIL"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "4",
+   "title": "Admit cards, worker killed",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T03:00:12Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 215.7,
+   "faultsText": "crash point admitcard.after_upload, S...",
+   "invariantTotals": {
+    "hold": 3,
+    "fail": 0,
+    "na": 7,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 6000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "hold",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 9188,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "hold",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 9189,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "hold",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 15000,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "cards": 3000,
+    "seated": 3000,
+    "workersAtStart": 2,
+    "killedAtPercent": 40,
+    "crashPoint": "admitcard.after_upload",
+    "peakQueueDepth": 2989,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "worker killed mid run",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 1,
+   "scale": "small",
+   "commit": null,
+   "at": "2026-12-06T03:02:54Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 140.3,
+   "faultsText": "timeout, 2 callbacks, +1h late, 5 dec...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "hold",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1206,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 3
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "hold",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 56,
+     "violations": 0,
+     "checks": 6
+    }
+   ],
+   "evidence": {
+    "payers": 201,
+    "declinedThenPaid": 5,
+    "timeouts": 11,
+    "duplicateCallbacks": 186,
+    "namedCandidate": "C0000001",
+    "gatewayCharges": 206,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "gateway timeouts",
+     "count": 11
+    },
+    {
+     "name": "duplicate callbacks",
+     "count": 186
+    },
+    {
+     "name": "declined then paid",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "scenario": "7",
+   "title": "Upload breaks and resumes, batch sent twice",
+   "seed": 1,
+   "scale": "small",
+   "commit": "95558a5",
+   "at": "2026-12-06T04:09:51Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 12.4,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 2,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "fail",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 1203,
+     "violations": 603,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "fail",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 1200,
+     "violations": 600,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 1281,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 602,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "reset failed: scoring (scoring POST /control/reset answered 500:",
+    "INV4 FAIL",
+    "INV5 FAIL"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "7",
+   "title": "Upload breaks and resumes, batch sent twice",
+   "seed": 1,
+   "scale": "small",
+   "commit": "c6566c1",
+   "at": "2026-12-06T04:17:32Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 88.7,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 1,
+    "na": 9,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1600,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "fail",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 2706,
+     "violations": 1,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 1600,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "component down during the run: sim-hub unreachable: timeout",
+    "INV4 FAIL"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "7",
+   "title": "Upload breaks and resumes, batch sent twice",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3df6e0c",
+   "at": "2026-12-06T04:21:50Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 110.9,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1600,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 5604,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 2400,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 2400,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "AssertionFailed: hub B's batch was sent fewer than 3 times (the fewest sends of any sheet: 2): the duplicate upload fault did not happen"
+   ],
+   "faults": []
+  },
+  {
+   "scenario": "7",
+   "title": "Upload breaks and resumes, batch sent twice",
+   "seed": 1,
+   "scale": "small",
+   "commit": "74fde2c",
+   "at": "2026-12-06T04:27:25Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 111.7,
+   "faultsText": "Upload breaks and resumes, batch t... break at 40% of 400 then resume, same...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1600,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 5604,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 2400,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 2400,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "sheetsSent": 800,
+    "storedAtBreak": 160,
+    "duplicateUploadsOfB": 3,
+    "concurrentDuplicate": "asked",
+    "overlappingSendsInLedger": "yes",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "duplicate uploads",
+     "count": 3
+    },
+    {
+     "name": "upload broken then resumed",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "scenario": "10",
+   "title": "Revised key: 3 changed, 1 dropped",
+   "seed": 1,
+   "scale": "small",
+   "commit": "74fde2c",
+   "at": "2026-12-06T04:29:45Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 437,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 3000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 12009,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 12001,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 4500,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 3028,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "AssertionFailed: no final draft came from the pipeline in 240 s; the runner built one by hand (set RUNNER_ALLOW_MANUAL_FINAL=1 only for the documented degraded mode)",
+    "INV7 must hold but is n/a: fewer than two revisions built, so no change to explain"
+   ],
+   "faults": [
+    {
+     "name": "answer key changes (3 changed, 1 dropped)",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "scenario": "10",
+   "title": "Revised key: 3 changed, 1 dropped",
+   "seed": 1,
+   "scale": "small",
+   "commit": "32e64ef",
+   "at": "2026-12-06T04:39:28Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 218.1,
+   "faultsText": "key revision: 3 answers changed, 1 dr...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 1,
+    "na": 7,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 3000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 12009,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 19505,
+     "violations": 0,
+     "checks": 13
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 4500,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "fail",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 4532,
+     "violations": 436,
+     "checks": 9
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "sheets": 1500,
+    "revisions": "1, 2",
+    "changedQuestions": "111, 70, 121, 21 dropped, affectedInShift1 493",
+    "explainedAllFour": 500,
+    "finalDraft": "pipeline",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [
+    "INV7 FAIL"
+   ],
+   "faults": [
+    {
+     "name": "answer key changes (3 changed, 1 dropped)",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "scenario": "10",
+   "title": "Revised key: 3 changed, 1 dropped",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T04:46:24Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 191.1,
+   "faultsText": "key revision: 3 answers changed, 1 dr...",
+   "invariantTotals": {
+    "hold": 3,
+    "fail": 0,
+    "na": 7,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 3000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 12009,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 19505,
+     "violations": 0,
+     "checks": 13
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 4500,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "hold",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 4532,
+     "violations": 0,
+     "checks": 9
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "sheets": 1500,
+    "revisions": "1, 2",
+    "changedQuestions": "111, 70, 121, 21 dropped, affectedInShift1 493",
+    "explainedAllFour": 500,
+    "finalDraft": "pipeline",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "answer key changes (3 changed, 1 dropped)",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T04:54:15Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 71.7,
+   "faultsText": "timeout, 2 callbacks, +1h late, 5 dec...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "hold",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1206,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 402,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "hold",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 60,
+     "violations": 0,
+     "checks": 6
+    }
+   ],
+   "evidence": {
+    "payers": 201,
+    "declinedThenPaid": 5,
+    "timeouts": 11,
+    "duplicateCallbacks": 186,
+    "namedCandidate": "C0000001",
+    "gatewayCharges": 206,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "gateway timeouts",
+     "count": 11
+    },
+    {
+     "name": "duplicate callbacks",
+     "count": 186
+    },
+    {
+     "name": "declined then paid",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T04:55:54Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 213.7,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 10000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "hold",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 15259,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "hold",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 15301,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 14980,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "applicants": 5000,
+    "seatedInExport": 4980,
+    "freeSeatsLeft": 0,
+    "assigned": 4980,
+    "unplaced": 20,
+    "withNeeds": 319,
+    "firstRunSeconds": 1.8,
+    "resultHash": "f0b04305fadd",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": []
+  },
+  {
+   "scenario": "4",
+   "title": "Admit cards, worker killed",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T05:01:37Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 379.5,
+   "faultsText": "crash point admitcard.after_upload, S...",
+   "invariantTotals": {
+    "hold": 3,
+    "fail": 0,
+    "na": 7,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 6000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "hold",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 9188,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "hold",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 9189,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 12000,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "hold",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 18000,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "cards": 3000,
+    "seated": 3000,
+    "workersAtStart": 2,
+    "killedAtPercent": 40,
+    "crashPoint": "admitcard.after_upload",
+    "peakQueueDepth": 2972,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "worker killed mid run",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "scenario": "7",
+   "title": "Upload breaks and resumes, batch sent twice",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T05:08:59Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 221,
+   "faultsText": "Upload breaks and resumes, batch t... break at 40% of 400 then resume, same...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1600,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 5604,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 2400,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 2400,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "sheetsSent": 800,
+    "storedAtBreak": 160,
+    "duplicateUploadsOfB": 3,
+    "concurrentDuplicate": "asked",
+    "overlappingSendsInLedger": "yes",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "duplicate uploads",
+     "count": 3
+    },
+    {
+     "name": "upload broken then resumed",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "scenario": "10",
+   "title": "Revised key: 3 changed, 1 dropped",
+   "seed": 1,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T05:51:34Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 220.2,
+   "faultsText": "key revision: 3 answers changed, 1 dr...",
+   "invariantTotals": {
+    "hold": 3,
+    "fail": 0,
+    "na": 7,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 3000,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "hold",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 12009,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "hold",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 19505,
+     "violations": 0,
+     "checks": 13
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 4500,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "hold",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 4532,
+     "violations": 0,
+     "checks": 9
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {
+    "sheets": 1500,
+    "revisions": "1, 2",
+    "changedQuestions": "111, 70, 121, 21 dropped, affectedInShift1 493",
+    "explainedAllFour": 500,
+    "finalDraft": "pipeline",
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "answer key changes (3 changed, 1 dropped)",
+     "count": 4
+    }
+   ]
+  },
+  {
+   "scenario": "1",
+   "title": "Pay once despite gateway faults",
+   "seed": 2,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T05:56:24Z",
+   "source": "runner text output",
+   "verdict": "PASS",
+   "durationS": 155.2,
+   "faultsText": "timeout, 2 callbacks, +1h late, 5 dec...",
+   "invariantTotals": {
+    "hold": 2,
+    "fail": 0,
+    "na": 8,
+    "blocked": 0
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "hold",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 1206,
+     "violations": 0,
+     "checks": 7
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV3",
+     "status": "na",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV4",
+     "status": "na",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 8
+    },
+    {
+     "id": "INV5",
+     "status": "na",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 402,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 6
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 5
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "hold",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 60,
+     "violations": 0,
+     "checks": 6
+    }
+   ],
+   "evidence": {
+    "payers": 201,
+    "declinedThenPaid": 5,
+    "timeouts": 11,
+    "duplicateCallbacks": 186,
+    "namedCandidate": "C0000001",
+    "gatewayCharges": 206,
+    "deadLetterQueues": 15,
+    "unexpectedDeadLetters": 0,
+    "outboxReported": "8 services",
+    "outboxUnpublished": 0
+   },
+   "reasons": [],
+   "faults": [
+    {
+     "name": "gateway timeouts",
+     "count": 11
+    },
+    {
+     "name": "duplicate callbacks",
+     "count": 186
+    },
+    {
+     "name": "declined then paid",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "scenario": "2",
+   "title": "Seat allocation, needs met, rerun identical",
+   "seed": 2,
+   "scale": "small",
+   "commit": "3cec59b",
+   "at": "2026-12-06T06:01:08Z",
+   "source": "runner text output",
+   "verdict": "FAIL",
+   "durationS": 450.7,
+   "faultsText": "none",
+   "invariantTotals": {
+    "hold": 0,
+    "fail": 0,
+    "na": 7,
+    "blocked": 3
+   },
+   "invariants": [
+    {
+     "id": "INV1",
+     "status": "na",
+     "title": "Fee charged once, upheld objection refunded once",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 4
+    },
+    {
+     "id": "INV2",
+     "status": "na",
+     "title": "No centre and shift over capacity",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV3",
+     "status": "blocked",
+     "title": "One seat per candidate, rerun identical",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV4",
+     "status": "blocked",
+     "title": "No sheet lost or scored twice",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV5",
+     "status": "blocked",
+     "title": "Every mark traces to image, key and normalisation",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV6",
+     "status": "na",
+     "title": "Published only when fully scored, never early",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV7",
+     "status": "na",
+     "title": "No silent change, numbered revisions with reason",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 1
+    },
+    {
+     "id": "INV8",
+     "status": "na",
+     "title": "Replaced card or selection invalid everywhere",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 2
+    },
+    {
+     "id": "INV9",
+     "status": "na",
+     "title": "Everyone notified, never twice on a channel",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    },
+    {
+     "id": "INV10",
+     "status": "na",
+     "title": "Nobody sees another candidate's data",
+     "rowsChecked": 0,
+     "violations": 0,
+     "checks": 0
+    }
+   ],
+   "evidence": {},
+   "reasons": [
+    "QuiesceError: queues not quiet after 300000 ms: ; queue depths failing: registration (registration GET /ops/queues answered 500:",
+    "INV3 blocked: allocation export: allocation GET /admin/allocation/assignments answered 500:",
+    "INV4 blocked: scanning exports: scanning GET /admin/batches answered 500:",
+    "INV5 blocked: exports: scanning GET /admin/sheets answered 500:",
+    "INV2 must hold but is n/a: not exercised by this scenario; self-check unavailable from allocation"
+   ],
+   "faults": []
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "sources": {
-  "ledgerRuns": 96,
+  "ledgerRuns": 160,
   "runnerReport": false
  },
  "items": [
@@ -11,11 +11,11 @@
    "expected": "A timed-out payment is charged once, the same success callback arriving twice (one an hour late) confirms once, and a candidate sees only their own data.",
    "level": "minimum",
    "verdict": "PASS",
-   "evidence": "Scenario runner, full stack, commit ad7862b",
-   "ranAt": "2026-12-06T00:29:28.532Z",
-   "seed": 1,
-   "note": "INV1 PASS, INV10 PASS (6 wave 2 routes noted via RUNNER_PENDING_ROUTES)",
-   "commit": "ad7862b"
+   "evidence": "Scenario runner, full stack, commit 3cec59b",
+   "ranAt": "2026-12-06T05:59:06.159Z",
+   "seed": 2,
+   "note": "seed 2, G1 fresh stack (app containers restarted, runner reset): 155.2s; INV1 PASS,INV10 PASS",
+   "commit": "3cec59b"
   },
   {
    "id": "S2",
@@ -23,12 +23,12 @@
    "title": "Seat allocation: needs met, rerun identical",
    "expected": "No centre is over capacity, every ground-floor and scribe need is met, nobody is left unplaced beside a usable free seat, and the same input gives the same result.",
    "level": "minimum",
-   "verdict": "FAIL",
-   "evidence": "Scenario runner, full stack, commit 8c9b200",
-   "ranAt": "2026-12-06T02:09:38.788Z",
+   "verdict": "PASS",
+   "evidence": "Scenario runner, full stack, commit 3cec59b",
+   "ranAt": "2026-12-06T04:59:33.511Z",
    "seed": 1,
-   "note": "G1-lite seed 1, after the drain fix",
-   "commit": "8c9b200"
+   "note": "seed 1, G1 fresh stack (app containers restarted, runner reset): 213.7s; INV2 PASS,INV3 PASS",
+   "commit": "3cec59b"
   },
   {
    "id": "S4",
@@ -36,12 +36,12 @@
    "title": "Admit cards with a worker killed",
    "expected": "Every candidate ends with exactly one valid card and one PDF, even though a worker is killed halfway.",
    "level": "minimum",
-   "verdict": "FAIL",
-   "evidence": "Scenario runner, full stack, commit a2c2233",
-   "ranAt": "2026-12-06T00:17:21.150Z",
+   "verdict": "PASS",
+   "evidence": "Scenario runner, full stack, commit 3cec59b",
+   "ranAt": "2026-12-06T05:08:02.233Z",
    "seed": 1,
-   "note": "G1-lite seed 1, run 2 after stub reset",
-   "commit": "a2c2233"
+   "note": "seed 1, G1 fresh stack (app containers restarted, runner reset): 379.5s; INV2 PASS,INV3 PASS,INV8 PASS",
+   "commit": "3cec59b"
   },
   {
    "id": "S7",
@@ -49,12 +49,12 @@
    "title": "Upload breaks and resumes, batch sent twice",
    "expected": "A broken upload resumes, a batch sent twice stores each sheet once, and nothing in the manifest is lost.",
    "level": "minimum",
-   "verdict": "NA",
-   "evidence": "Not yet run through the scenario runner. Integration suite of the same flow: 14 of 14 tests passed (supporting evidence only)",
-   "ranAt": "2026-12-05T21:46:00Z",
-   "seed": null,
-   "note": null,
-   "commit": null
+   "verdict": "PASS",
+   "evidence": "Scenario runner, full stack, commit 3cec59b",
+   "ranAt": "2026-12-06T05:12:46.377Z",
+   "seed": 1,
+   "note": "seed 1, G1 fresh stack (app containers restarted, runner reset): 221.0s; INV4 PASS,INV5 PASS",
+   "commit": "3cec59b"
   },
   {
    "id": "S10",
@@ -62,12 +62,12 @@
    "title": "Revised key: three answers changed, one question dropped",
    "expected": "Every mark is rescored at the final key, normalised and published as a new numbered revision with an explanation.",
    "level": "minimum",
-   "verdict": "NA",
-   "evidence": "Not yet run through the scenario runner. Scoring integration suite: 32 of 32 tests passed (supporting evidence only)",
-   "ranAt": "2026-12-06T00:02:21.116Z",
-   "seed": null,
-   "note": null,
-   "commit": null
+   "verdict": "PASS",
+   "evidence": "Scenario runner, full stack, commit 3cec59b",
+   "ranAt": "2026-12-06T05:55:19.134Z",
+   "seed": 1,
+   "note": "seed 1, G1 fresh stack (app containers restarted, runner reset): 220.2s; INV4 PASS,INV5 PASS,INV7 PASS",
+   "commit": "3cec59b"
   },
   {
    "id": "Chaos",
@@ -192,12 +192,12 @@
    "title": "The pure rules are proven by unit tests",
    "expected": "Payment confirm order, allocation rule, scoring, retry classes and the runner's own verdicts.",
    "level": null,
-   "verdict": "FAIL",
-   "evidence": "Type check, lints and unit tests, commit 55eba52",
-   "ranAt": "2026-12-06T02:39:18.372Z",
+   "verdict": "PASS",
+   "evidence": "Type check, lints and unit tests, 885 of 885 tests passed, commit 3cec59b",
+   "ranAt": "2026-12-06T04:46:09.490Z",
    "seed": null,
-   "note": "lint:clock fails on web/src/design/compound.tsx and ui.tsx from the web foundation merge (not G1-lite code); typecheck and dashes ok",
-   "commit": "55eba52"
+   "note": "INV7 oracle zero delta",
+   "commit": "3cec59b"
   },
   {
    "id": "INV1",
@@ -207,8 +207,8 @@
    "expected": "Zero violations, judged from outside evidence on a non-empty population.",
    "verdict": "PASS",
    "evidence": "Scenario runner, scenario 1, outside evidence",
-   "seed": 1,
-   "ranAt": "2026-12-06T00:29:28.532Z",
+   "seed": 2,
+   "ranAt": "2026-12-06T05:59:06.159Z",
    "note": null
   },
   {
@@ -315,8 +315,8 @@
    "expected": "Zero violations, judged from outside evidence on a non-empty population.",
    "verdict": "PASS",
    "evidence": "Scenario runner, scenario 1, outside evidence",
-   "seed": 1,
-   "ranAt": "2026-12-06T00:29:28.532Z",
+   "seed": 2,
+   "ranAt": "2026-12-06T05:59:06.159Z",
    "note": null
   }
  ],

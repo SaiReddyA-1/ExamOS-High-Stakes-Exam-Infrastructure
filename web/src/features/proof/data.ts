@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api";
-import type { LedgerFile, RequirementsFile } from "./types";
+import type { LedgerFile, RequirementsFile, ScenarioRunsFile } from "./types";
 
 async function getStatic<T>(name: string, signal: AbortSignal): Promise<T> {
   let res: Response;
@@ -26,4 +26,8 @@ export function useRequirements() {
 
 export function useLedger() {
   return useQuery({ queryKey: ["proof", "ledger"], queryFn: ({ signal }) => getStatic<LedgerFile>("ledger.json", signal), ...STATIC });
+}
+
+export function useScenarioRuns() {
+  return useQuery({ queryKey: ["proof", "scenario-runs"], queryFn: ({ signal }) => getStatic<ScenarioRunsFile>("scenario-runs.json", signal), ...STATIC });
 }

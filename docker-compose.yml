@@ -44,13 +44,16 @@ x-node-env: &node-env
 # Demo staff logins (dev-only passwords). registration seeds them; runner and seed log in with them.
 x-staff-users: &staff-users '[{"username":"controller","password":"dev-only-controller","role":"controller"},{"username":"reviewer","password":"dev-only-reviewer","role":"reviewer"},{"username":"helpdesk","password":"dev-only-helpdesk","role":"helpdesk"},{"username":"dept1","password":"dev-only-dept1","role":"department","departmentId":"D1"},{"username":"dept2","password":"dev-only-dept2","role":"department","departmentId":"D2"}]'
 
-# Queues the runner may leave full when it waits for a quiet system. notifications is still a wave 2 stub
-# (its workers declare the topology but consume nothing), so its queues only grow. lookup is built and its
-# queues must drain. Removed when notifications lands: then every queue must drain.
-x-idle-queues: &idle-queues notifications.events,notify.sms,notify.whatsapp,notify.webhook
-# Routes of the wave 2 work still open (notifications, objections in scoring): a runner probe that finds one
+# Queues the runner may leave full when it waits for a quiet system. Empty: every queue must drain.
+x-idle-queues: &idle-queues ""
+# Routes of the wave 2 work still open (objections in scoring): a runner probe that finds one
 # missing notes it instead of blocking the check. Removed when those land.
-x-pending-routes: &pending-routes notifications,scoring:/objections,scoring:/me/objections
+x-pending-routes: &pending-routes scoring:/objections,scoring:/me/objections
+
+# Notifications settings shared by its api, workers and the two vendor simulators (receipts use the same key).
+x-notify-env: &notify-env
+  PUBLIC_BASE_URL: http://localhost:8080
+  VENDOR_RECEIPT_KEY: dev-only-vendor-key
 
 # scoring api and scoring-worker read the same tunables (services/scoring/src/config.ts).
 x-scoring-env: &scoring-env
@@ -345,7 +348,9 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: notifications
+      <<: *notify-env
       PORT: "4008"
+      NOTIFY_TICK_MS: "500"
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     ports:
       - "4008:4008"
@@ -359,6 +364,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: notify-sms-worker
+      <<: *notify-env
       CHANNEL: sms
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     depends_on: *infra-ready
@@ -370,6 +376,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: notify-whatsapp-worker
+      <<: *notify-env
       CHANNEL: whatsapp
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     depends_on: *infra-ready
@@ -381,6 +388,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: notify-webhook-worker
+      <<: *notify-env
       CHANNEL: webhook
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     depends_on: *infra-ready
@@ -405,6 +413,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: sim-sms
+      <<: *notify-env
       PORT: "4102"
     ports:
       - "4102:4102"
@@ -417,6 +426,7 @@ services:
     environment:
       <<: *node-env
       SERVICE_NAME: sim-whatsapp
+      <<: *notify-env
       PORT: "4103"
     ports:
       - "4103:4103"

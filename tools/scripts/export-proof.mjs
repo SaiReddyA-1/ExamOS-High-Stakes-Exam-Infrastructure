@@ -5,8 +5,9 @@
 //
 // Reads the run ledger (one JSON object per line) and the latest runner report if one exists, strips
 // machine paths and anything personal, and writes ledger.json and requirements.json. The page only
-// reads those two files. Nothing here is invented: a requirement with no run behind it is "NA".
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// reads those files. Run-level data (scenario-runs.json) is parsed from runner JSON records (--report files) or, when
+// those are missing, from the runner's text output; it is also copied to docs/proof/runs/index.json. Nothing here is invented: a requirement with no run behind it is "NA".
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -256,6 +257,164 @@ const numbers = [
     source: "README.md and docs/TESTING.md, last npm run check" },
 ];
 
+// ---------- scenario runs (runner records or runner text output) ----------
+
+const runDirs = [
+  ...(arg("runs") ? [arg("runs")] : []),
+  ...(process.env.PROOF_RUN_DIRS ? process.env.PROOF_RUN_DIRS.split(";") : []),
+  join(root, "docs", "proof", "runs"),
+  ...["g1", "g1lite"].flatMap((d) => [
+    join(root, ".tmp", "main", d),
+    join(root, "..", ".tmp", "main", d),
+    join(root, "..", "..", ".tmp", "main", d),
+  ]),
+].filter((d) => d && existsSync(d));
+
+const SCENARIO_TITLES = {
+  1: "Pay once despite gateway faults",
+  2: "Seat allocation, needs met, rerun identical",
+  4: "Admit cards, worker killed",
+  7: "Upload breaks and resumes, batch sent twice",
+  10: "Revised key: 3 changed, 1 dropped",
+  chaos: "Restarts of infrastructure and a service mid flow",
+};
+// Fault counts come only from numbers the scenario itself reported as evidence.
+const FAULT_FROM_EVIDENCE = [
+  ["timeouts", "gateway timeouts"],
+  ["duplicateCallbacks", "duplicate callbacks"],
+  ["declinedThenPaid", "declined then paid"],
+  ["duplicateUploadsOfB", "duplicate uploads"],
+];
+
+const toInt = (v) => Number.parseInt(v, 10);
+const resultOf = (w) => (w === "PASS" ? "PASS" : w === "BLOCKED" ? "BLOCKED" : "FAIL");
+const statusOf = (w) => ({ PASS: "hold", FAIL: "fail", blocked: "blocked", "n/a": "na" })[w] ?? "na";
+
+function parseEvidence(line) {
+  const out = {};
+  for (const part of line.replace(/^\s*scenario evidence:\s*/, "").split(/,\s+(?=[A-Za-z]+ )/)) {
+    const m = part.match(/^([A-Za-z]+) (.+)$/);
+    if (m) out[m[1]] = /^\d+(\.\d+)?$/.test(m[2].trim()) ? Number(m[2]) : clean(m[2].trim());
+  }
+  return out;
+}
+
+function shapeRun(base) {
+  const ev = base.evidence ?? {};
+  const faults = FAULT_FROM_EVIDENCE.filter(([k]) => typeof ev[k] === "number").map(([k, name]) => ({ name, count: ev[k] }));
+  if (ev.killedAtPercent !== undefined) faults.push({ name: "worker killed mid run", count: 1 });
+  if (ev.storedAtBreak !== undefined) faults.push({ name: "upload broken then resumed", count: 1 });
+  if (base.scenario === "10") faults.push({ name: "answer key changes (3 changed, 1 dropped)", count: 4 });
+  return { ...base, faults };
+}
+
+function parseTextRun(text, file, mtime) {
+  const lines = text.split(/\r?\n/);
+  const head = lines[0]?.match(/commit ([0-9a-f]{7,40}), started (\S+)/);
+  const hdr = lines.find((l) => /scenario runner\s+seed \d+/.test(l))?.match(/seed (\d+)\s+scale (\w+)/);
+  const row = lines.find((l) => /^\s*(\d+|chaos)\s+\S.*(?:PASS|FAIL|BLOCKED)\s+[\d.]+s\s*$/i.test(l) && /hold,/.test(l));
+  if (!hdr || !row) return null;
+  const rm = row.match(/^\s*(\d+|chaos)\s+(.*?)\s{2,}(.*?)\s+(\d+) hold, (\d+) fail, (\d+) n\/a(?:, (\d+) blocked)?\s*(PASS|FAIL|BLOCKED)\s+([\d.]+)s\s*$/);
+  if (!rm) return null;
+  const evLine = lines.find((l) => /^\s*scenario evidence:/.test(l));
+  const reasons = lines.filter((l) => /^\s*why:/.test(l)).map((l) => clean(l.replace(/^\s*why:\s*/, "").replace(/\{.*$/s, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "[id]")).slice(0, 200));
+  const invariants = [];
+  let cur = null;
+  for (const l of lines) {
+    const im = l.match(/^\s{4,8}(INV\d+)\s+(PASS|FAIL|blocked|n\/a)\s+(.*)$/);
+    if (im) {
+      cur = { id: im[1], status: statusOf(im[2]), title: clean(im[3].replace(/\s{3,}\(.*$/, "")), rowsChecked: 0, violations: 0, checks: 0 };
+      invariants.push(cur);
+      continue;
+    }
+    const em = l.match(/^\s{10,}(simulator-ledger|runner-oracle|public-api|object-store|service-self-check)\s+.*: checked (\d+), violations (\d+)\s*$/);
+    if (em && cur) {
+      cur.rowsChecked += toInt(em[2]);
+      cur.violations += toInt(em[3]);
+      cur.checks += 1;
+    } else if (/^\s{0,8}\S/.test(l) && !/^\s*note:/.test(l)) cur = /^\s{6}INV/.test(l) ? cur : null;
+  }
+  return shapeRun({
+    scenario: rm[1], title: SCENARIO_TITLES[rm[1]] ?? clean(rm[2]), seed: toInt(hdr[1]), scale: hdr[2],
+    commit: head?.[1] ?? null, at: head?.[2] ?? mtime, source: "runner text output",
+    verdict: resultOf(rm[8]), durationS: Number(rm[9]),
+    faultsText: clean(rm[3]) || "none",
+    invariantTotals: { hold: toInt(rm[4]), fail: toInt(rm[5]), na: toInt(rm[6]), blocked: toInt(rm[7] ?? "0") },
+    invariants, evidence: evLine ? parseEvidence(evLine) : {}, reasons,
+  });
+}
+
+function fromRunRecord(rec, file, mtime) {
+  if (rec?.format !== "examos-run/1" || !Array.isArray(rec.scenarios)) return [];
+  return rec.scenarios.map((sc) => {
+    const invs = (sc.invariants ?? []).map((inv) => {
+      const ev = inv.evidence ?? [];
+      return {
+        id: inv.id, status: { PASS: "hold", FAIL: "fail", BLOCKED: "blocked", NA: "na" }[inv.status] ?? "na", title: clean(inv.title ?? ""),
+        rowsChecked: ev.reduce((a, e) => a + (e.checked ?? 0), 0), violations: ev.reduce((a, e) => a + (e.violations ?? 0), 0), checks: ev.length,
+      };
+    });
+    const t = (st) => invs.filter((i) => i.status === st).length;
+    return shapeRun({
+      scenario: String(sc.id), title: SCENARIO_TITLES[sc.id] ?? clean(sc.title ?? ""), seed: num(rec.seed), scale: rec.scale ?? null,
+      commit: rec.commit ?? null, at: rec.at ?? mtime, source: "runner report",
+      verdict: resultOf(sc.result), durationS: num(sc.durationS ?? (sc.durationMs ? sc.durationMs / 1000 : null)),
+      faultsText: clean(Array.isArray(sc.faults) ? sc.faults.join(", ") : (sc.faultsText ?? "")) || "none",
+      invariantTotals: { hold: t("hold"), fail: t("fail"), na: t("na"), blocked: t("blocked") },
+      invariants: invs, evidence: sc.evidence ?? {}, reasons: (sc.reasons ?? []).map((r) => clean(String(r)).slice(0, 200)),
+    });
+  });
+}
+
+function collectScenarioRuns() {
+  const out = [];
+  const seen = new Set();
+  for (const dir of runDirs) {
+    for (const name of readdirSync(dir).sort()) {
+      if (!/^(s\d+|chaos).*\.(txt|json)$/i.test(name) && !(name.endsWith(".json") && dir.endsWith(join("proof", "runs")) && name !== "index.json")) continue;
+      const file = join(dir, name);
+      const mtime = statSync(file).mtime.toISOString().replace(/\.\d+Z$/, "Z");
+      let runs = [];
+      try {
+        const text = readFileSync(file, "utf8");
+        runs = name.endsWith(".json") ? fromRunRecord(JSON.parse(text), file, mtime) : [parseTextRun(text, file, mtime)].filter(Boolean);
+      } catch {
+        runs = [];
+      }
+      for (const r of runs) {
+        const key = `${r.scenario}|${r.seed}|${r.at}|${r.durationS}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(r);
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+const indexPath = join(root, "docs", "proof", "runs", "index.json");
+let scenarioRuns = collectScenarioRuns();
+// With no run output to read (a clean checkout), keep the data already saved in the repo.
+if (!scenarioRuns.length && existsSync(indexPath)) {
+  try {
+    scenarioRuns = JSON.parse(readFileSync(indexPath, "utf8")).runs ?? [];
+  } catch {
+    scenarioRuns = [];
+  }
+}
+const scenarioOut = {
+  format: "examos-scenario-runs/1",
+  note: "One entry per scenario run, failed and blocked runs included. Parsed from the runner's own output; no machine paths.",
+  totals: {
+    runs: scenarioRuns.length,
+    pass: scenarioRuns.filter((r) => r.verdict === "PASS").length,
+    fail: scenarioRuns.filter((r) => r.verdict === "FAIL").length,
+    blocked: scenarioRuns.filter((r) => r.verdict === "BLOCKED").length,
+  },
+  runs: scenarioRuns,
+};
+
 // ---------- write ----------
 
 const outDir = join(root, "web", "public", "proof");
@@ -281,4 +440,9 @@ const reqOut = {
 
 writeFileSync(join(outDir, "ledger.json"), `${JSON.stringify(ledgerOut, null, 1)}\n`, "utf8");
 writeFileSync(join(outDir, "requirements.json"), `${JSON.stringify(reqOut, null, 1)}\n`, "utf8");
-console.log(`proof export: ${runs.length} runs, ${reqOut.items.length} items, runner report ${report ? "used" : "absent"}`);
+writeFileSync(join(outDir, "scenario-runs.json"), `${JSON.stringify(scenarioOut, null, 1)}\n`, "utf8");
+if (scenarioRuns.length) {
+  mkdirSync(dirname(indexPath), { recursive: true });
+  writeFileSync(indexPath, `${JSON.stringify(scenarioOut, null, 1)}\n`, "utf8");
+}
+console.log(`proof export: ${scenarioRuns.length} scenario runs, ${runs.length} runs, ${reqOut.items.length} items, runner report ${report ? "used" : "absent"}`);

@@ -510,3 +510,39 @@
     animation: none;
   }
 }
+
+/* analytics */
+.proof-axis-ink {
+  fill: var(--text);
+}
+.proof-cell-word {
+  font-family: var(--font-mono);
+  font-size: var(--type-md);
+  font-weight: 500;
+  fill: var(--text);
+  letter-spacing: 0.02em;
+}
+.proof-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-sm, 13px);
+  max-width: 68ch;
+}
+.proof-hbar {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: hbar-grow 300ms var(--ease-out) calc(var(--i, 0) * 30ms) both;
+}
+@keyframes hbar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proof-hbar {
+    animation: none;
+  }
+}

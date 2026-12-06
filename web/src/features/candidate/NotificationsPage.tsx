@@ -75,7 +75,7 @@ export function NotificationsPage() {
               </thead>
               <tbody>
                 {q.data.flatMap((n) => {
-                  const smsFailed = n.deliveries.some((d) => d.channel === "sms" && d.status === "failed");
+                  const smsFailed = n.deliveries.some((d) => d.channel === "sms" && (d.status === "failed" || d.status === "unconfirmed"));
                   const list = n.deliveries.length ? n.deliveries : [null];
                   return list.map((d, i) => (
                     <tr key={`${n.notificationId}-${d?.channel ?? "none"}-${i}`}>

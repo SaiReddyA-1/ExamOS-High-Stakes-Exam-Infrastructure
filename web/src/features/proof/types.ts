@@ -67,3 +67,38 @@ export interface SelfCheckRow {
   checked: number;
   violations: number;
 }
+
+/** scenario-runs.json, written by tools/scripts/export-proof.mjs. */
+export interface ScenarioInvariant {
+  id: string;
+  status: "hold" | "fail" | "blocked" | "na";
+  title: string;
+  rowsChecked: number;
+  violations: number;
+  checks: number;
+}
+
+export interface ScenarioRun {
+  scenario: string;
+  title: string;
+  seed: number | null;
+  scale: string | null;
+  commit: string | null;
+  at: string;
+  source: string;
+  verdict: "PASS" | "FAIL" | "BLOCKED";
+  durationS: number | null;
+  faultsText: string;
+  faults: { name: string; count: number }[];
+  invariantTotals: { hold: number; fail: number; na: number; blocked: number };
+  invariants: ScenarioInvariant[];
+  evidence: Record<string, string | number>;
+  reasons: string[];
+}
+
+export interface ScenarioRunsFile {
+  format: string;
+  note: string;
+  totals: { runs: number; pass: number; fail: number; blocked: number };
+  runs: ScenarioRun[];
+}

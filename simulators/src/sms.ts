@@ -1,21 +1,12 @@
-// Stub until P0-B merges: the main session switches this to createApp.
-import express from "express";
+// SMS vendor simulator (PLAN H). Accepts 100 messages a second, silently drops 2%, sends receipts and answers status queries.
+import { z } from "zod";
+import { simulatorsApi } from "@ph/contracts";
+import { BaseMessageSchema, startVendorSim } from "./lib/vendor.js";
 
-const app = express();
-const service = process.env["SERVICE_NAME"] ?? "sim-sms";
-const port = Number(process.env["PORT"] ?? 4102);
-
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok", service });
-});
-
-// Built in wave 2. Until then the stub holds no state, so a reset has nothing to clear; the runner resets every simulator before a scenario.
-if (process.env["CONTROL_API"] === "on") {
-  app.post("/control/reset", (_req, res) => {
-    res.json({ reset: true, stub: true });
-  });
-}
-
-app.listen(port, () => {
-  process.stdout.write(`${service} stub listening on ${port}\n`);
+startVendorSim({
+  channel: "sms",
+  basePath: "/sms",
+  defaultPort: 4102,
+  faultsSchema: simulatorsApi.SmsFaultsSchema,
+  bodySchema: BaseMessageSchema.extend({ text: z.string().min(1).max(1000) }),
 });

@@ -4,6 +4,7 @@ import { LiveInvariants } from "./Live";
 import { NumbersVsTargets } from "./Numbers";
 import { RequirementsBoard } from "./Requirements";
 import { TestHistory } from "./History";
+import { Analytics } from "./Analytics";
 import "./proof.css";
 
 const SECTIONS = [
@@ -11,6 +12,7 @@ const SECTIONS = [
   { id: "live", n: "2", title: "Live invariants" },
   { id: "numbers", n: "3", title: "Numbers against targets" },
   { id: "history", n: "4", title: "Test history" },
+  { id: "analytics", n: "5", title: "Analytics" },
 ] as const;
 
 export function ProofPage() {
@@ -59,6 +61,10 @@ export function ProofPage() {
       <section id="history" aria-labelledby="h-history" className="proof-section">
         <h2 id="h-history" className="proof-h2">4. Test history</h2>
         <TestHistory />
+      </section>
+      <section id="analytics" aria-labelledby="h-analytics" className="proof-section">
+        <h2 id="h-analytics" className="proof-h2">5. Analytics</h2>
+        <Analytics />
       </section>
     </div>
   );

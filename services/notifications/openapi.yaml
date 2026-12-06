@@ -1,0 +1,152 @@
+openapi: 3.0.3
+info:
+  title: ExamOS notifications
+  version: 1.0.0
+  description: >
+    Result and admit card notices over SMS and WhatsApp. One delivery per (notification, channel), a write-ahead
+    `sending` row before every vendor call, a shared per-second limiter, receipts, and a fallback to the other channel
+    after the receipt timeout. Messages carry the candidate id and one link, never marks. /health, /ops and /control
+    come from the platform. Department webhooks are added by a later package.
+servers:
+  - url: http://localhost:8080/api/notifications
+security:
+  - bearer: []
+paths:
+  /vendors/sms/receipts:
+    post:
+      summary: Delivery receipt from the SMS vendor
+      description: Not a user route. The shared key in the x-vendor-key header is the credential. 404 for an unknown client reference, 401 for a wrong key. A repeat is harmless (`applied` false).
+      security: []
+      parameters:
+        - { name: x-vendor-key, in: header, required: true, schema: { type: string } }
+      requestBody: { $ref: "#/components/requestBodies/Receipt" }
+      responses:
+        "200": { $ref: "#/components/responses/ReceiptHandled" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /vendors/whatsapp/receipts:
+    post:
+      summary: Delivery receipt from the WhatsApp vendor
+      description: Same rules as the SMS receipts. WhatsApp receipts arrive late, and a late `delivered` after the timeout still counts.
+      security: []
+      parameters:
+        - { name: x-vendor-key, in: header, required: true, schema: { type: string } }
+      requestBody: { $ref: "#/components/requestBodies/Receipt" }
+      responses:
+        "200": { $ref: "#/components/responses/ReceiptHandled" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /me/notifications:
+    get:
+      summary: The caller's own messages, newest first (at most 200), with the state of each channel
+      description: Role candidate. The candidate id comes from the token.
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Notification" }
+  /admin/notifications/summary:
+    get:
+      summary: Counts of notifications and of deliveries by status
+      description: Role controller. Every status is present, zero when empty.
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications, deliveries]
+                properties:
+                  notifications: { type: integer }
+                  deliveries:
+                    type: object
+                    additionalProperties: { type: integer }
+  /admin/unreached:
+    get:
+      summary: Candidates no channel has reached
+      description: Role controller or helpdesk. A notification with nothing delivered and nothing still in flight, or with no contact on file.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 5000, default: 1000 } }
+      responses:
+        "200":
+          description: Unreached list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [candidateId, kind]
+                      properties:
+                        candidateId: { type: string, example: C0000123 }
+                        kind: { $ref: "#/components/schemas/Kind" }
+        "400": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  requestBodies:
+    Receipt:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [clientRef, status, at]
+            properties:
+              clientRef: { type: string, description: The delivery id sent to the vendor }
+              status: { type: string, enum: [delivered, failed] }
+              at: { type: string, format: date-time }
+  responses:
+    ReceiptHandled:
+      description: Handled
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, applied]
+            properties:
+              ok: { type: boolean }
+              applied: { type: boolean }
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  traceId: { type: string }
+  schemas:
+    Kind:
+      type: string
+      enum: [result, result_corrected, admit_card_reissued]
+    Notification:
+      type: object
+      required: [notificationId, kind, deliveries]
+      properties:
+        notificationId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/Kind" }
+        deliveries:
+          type: array
+          items:
+            type: object
+            required: [channel, status]
+            properties:
+              channel: { type: string, enum: [sms, whatsapp] }
+              status: { type: string, enum: [queued, sending, accepted, delivered, unconfirmed, failed] }
