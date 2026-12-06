@@ -16,6 +16,7 @@ Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Arc
 | [Design principles](docs/DESIGN.md) | 15 system design principles as applied, with the alternative rejected, the cost and the source |
 | [Decision records](docs/DECISIONS.md) | Every major choice, why, and what was turned down |
 | [Testing](docs/TESTING.md) | Test pyramid, scenario runner rules, invariants and their outside evidence, the run ledger |
+| [Operations](docs/operations.md) | Measured load numbers, scaling arithmetic to 9 lakh, deployment design, runbook, rough monthly cost |
 | [Event catalogue](docs/events.md) | Every event, producer, consumers and shape |
 | [Solution document](docs/solution.md) | Problem, requirements, design and trade-offs in full |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | Commands and conventions; security model and known gaps |
