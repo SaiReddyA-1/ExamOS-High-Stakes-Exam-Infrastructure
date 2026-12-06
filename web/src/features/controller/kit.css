@@ -752,3 +752,13 @@
     text-align: left;
   }
 }
+.ck-echo {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  font-family: var(--font-mono);
+  font-size: var(--type-md);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+}

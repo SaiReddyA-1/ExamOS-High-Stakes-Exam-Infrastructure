@@ -318,10 +318,16 @@ export function RevisionDetailPage() {
                 <Field
                   label="Publish at (IST)"
                   type="datetime-local"
+                  lang="en-IN"
                   mono
                   value={local}
                   error={timeError}
                   onChange={(e) => setLocal(e.target.value)}
+                  action={
+                    <output className="ck-echo">
+                      {toIso(local) ? fmtDateTime(toIso(local)!) : "Enter a date and time"}
+                    </output>
+                  }
                 />
                 <Button onClick={askApprove}>Approve revision {n}</Button>
               </div>
