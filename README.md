@@ -8,6 +8,25 @@ A government recruitment exam has no second chance: a candidate charged twice, a
 
 Contents: [The problem](#the-problem) . [Guarantees](#what-it-guarantees) . [Architecture](#architecture) . [One candidate, step by step](#one-candidate-through-the-system) . [Design principles](#key-design-principles) . [Decisions](#key-decisions) . [Numbers](#numbers-measured) . [Testing](#how-it-is-tested) . [Status](#honest-status) . [Run it](#run-it) . [Repository map](#repository-map) . [Roadmap](#roadmap)
 
+## Screenshots
+
+Real data from the running stack (`docker compose up -d --build`, then `docker compose run --rm seed`: 600 candidates, 6 centres, 3 shifts). Click any image for full size.
+
+<table>
+<tr>
+<td width="25%" align="center"><a href="docs/screenshots/public-home.png"><img src="docs/screenshots/public-home.png" alt="Public result lookup" width="100%"></a><br><sub>Public result lookup</sub></td>
+<td width="25%" align="center"><a href="docs/screenshots/cand-status.png"><img src="docs/screenshots/cand-status.png" alt="Candidate status timeline" width="100%"></a><br><sub>Candidate status timeline</sub></td>
+<td width="25%" align="center"><a href="docs/screenshots/cand-admit.png"><img src="docs/screenshots/cand-admit.png" alt="Admit card with QR" width="100%"></a><br><sub>Admit card with QR</sub></td>
+<td width="25%" align="center"><a href="docs/screenshots/cand-results.png"><img src="docs/screenshots/cand-results.png" alt="Results and revision history" width="100%"></a><br><sub>Results and revision history</sub></td>
+</tr>
+<tr>
+<td width="25%" align="center"><a href="docs/screenshots/ctl-overview.png"><img src="docs/screenshots/ctl-overview.png" alt="Controller pipeline and publication gate" width="100%"></a><br><sub>Controller pipeline and publication gate</sub></td>
+<td width="25%" align="center"><a href="docs/screenshots/ctl-allocation.png"><img src="docs/screenshots/ctl-allocation.png" alt="Seat allocation and centre occupancy" width="100%"></a><br><sub>Seat allocation and centre occupancy</sub></td>
+<td width="25%" align="center"><a href="docs/screenshots/ctl-pipeline.png"><img src="docs/screenshots/ctl-pipeline.png" alt="Scoring pipeline with retry" width="100%"></a><br><sub>Scoring pipeline with retry</sub></td>
+<td width="25%" align="center"><a href="docs/screenshots/proof.png"><img src="docs/screenshots/proof.png" alt="Live proof page" width="100%"></a><br><sub>Live proof page</sub></td>
+</tr>
+</table>
+
 ## The problem
 
 The brief describes a fictional state recruitment board. About 900,000 people (9 lakh) apply for about 3,200 posts. The exam runs in three shifts over two days at 450 centres in 30 districts, on paper answer sheets that are scanned at 30 district hubs and scored afterwards.
