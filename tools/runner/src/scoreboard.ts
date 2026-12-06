@@ -26,7 +26,7 @@ export function countStatuses(results: readonly InvariantResult[]): Counts {
 export const countsText = (c: Counts) => `${c.hold} hold, ${c.fail} fail, ${c.na} n/a${c.blocked > 0 ? `, ${c.blocked} blocked` : ""}`;
 
 export function formatHeader(seed: number, scale: Scale): string {
-  return `ParikshaHub scenario runner   seed ${seed}   scale ${scale}   stack: 8 services, 7 worker kinds, 5 simulators\n\n`
+  return `ExamOS scenario runner   seed ${seed}   scale ${scale}   stack: 8 services, 7 worker kinds, 5 simulators\n\n`
     + ` ${"#".padEnd(W.id)}${"Scenario".padEnd(W.title)}${"Faults injected".padEnd(W.faults)}${"Invariants".padEnd(W.invariants)}${"Result".padEnd(W.result)}${"Time".padStart(W.time)}`;
 }
 
@@ -76,7 +76,7 @@ export function formatScoreboard(outcomes: readonly ScenarioOutcome[], opts: { s
 
 // The `invariants` command: one row per invariant.
 export function formatInvariantTable(results: readonly InvariantResult[], verbose: boolean): string {
-  const head = `ParikshaHub invariant check (current state, no scenario: ctx.world is empty)\n\n ${"Invariant".padEnd(11)}${"Status".padEnd(8)}${"Name".padEnd(52)}Evidence or reason`;
+  const head = `ExamOS invariant check (current state, no scenario: ctx.world is empty)\n\n ${"Invariant".padEnd(11)}${"Status".padEnd(8)}${"Name".padEnd(52)}Evidence or reason`;
   const rows = results.map((r) => {
     const status = r.status === "NA" ? "n/a" : r.status === "BLOCKED" ? "blocked" : r.status;
     const why = r.status === "NA" ? (r.naReason ?? "") : r.status === "BLOCKED" ? (r.blockedReason ?? "") : r.evidence.map((e) => `${e.source} ${e.checked}/${e.violations}`).join(", ");

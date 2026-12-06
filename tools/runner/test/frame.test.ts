@@ -24,7 +24,7 @@ const outcome = (over: Partial<ScenarioOutcome>): ScenarioOutcome => ({
 describe("scoreboard", () => {
   it("prints the header and a row exactly as PLAN.md G.1", () => {
     expect(formatHeader(42, "small")).toBe(
-      "ParikshaHub scenario runner   seed 42   scale small   stack: 8 services, 7 worker kinds, 5 simulators\n\n"
+      "ExamOS scenario runner   seed 42   scale small   stack: 8 services, 7 worker kinds, 5 simulators\n\n"
       + " #   Scenario                              Faults injected                          Invariants                Result   Time");
     expect(formatRow(outcome({}))).toBe(
       " 1   Pay once despite gateway faults       timeout, 2 callbacks, +1h late           2 hold, 0 fail, 8 n/a     PASS     6.2s");

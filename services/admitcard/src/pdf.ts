@@ -24,7 +24,7 @@ function field(doc: PDFKit.PDFDocument, label: string, value: string, y: number)
 /** One page A4 admit card. Throws if the photo is not a PNG or JPEG pdfkit can read. */
 export async function buildCardPdf(content: CardContent): Promise<Buffer> {
   const qr = await QRCode.toBuffer(content.verifyUrl, { type: "png", margin: 1, width: 220, errorCorrectionLevel: "M" });
-  const doc = new PDFDocument({ size: "A4", margin: 50, info: { Title: "Admit card", Author: "ParikshaHub" } });
+  const doc = new PDFDocument({ size: "A4", margin: 50, info: { Title: "Admit card", Author: "ExamOS" } });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => {

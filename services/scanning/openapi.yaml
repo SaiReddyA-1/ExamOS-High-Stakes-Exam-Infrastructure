@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: ParikshaHub scanning service
+  title: ExamOS scanning service
   version: 1.0.0
   description: Batches, manifests, sheet intake, review, attendance and intake close. Hubs and centres use X-Api-Key, staff use a bearer token.
 paths:

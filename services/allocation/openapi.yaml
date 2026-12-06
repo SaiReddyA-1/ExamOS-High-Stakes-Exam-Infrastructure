@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: ParikshaHub allocation service
+  title: ExamOS allocation service
   version: 1.0.0
   description: >
     Centres and seats, deterministic seat allocation, the assignment export and the candidate's own seat.

@@ -33,7 +33,7 @@ export function App() {
 
   return (
     <main>
-      <h1>ParikshaHub</h1>
+      <h1>ExamOS</h1>
       <p>Service status (placeholder page until the real screens land).</p>
       <ul>
         {SERVICES.map((service) => (

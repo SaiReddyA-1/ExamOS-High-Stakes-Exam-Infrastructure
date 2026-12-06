@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: ParikshaHub scoring
+  title: ExamOS scoring
   version: 1.0.0
   description: >
     Answer keys as versioned data, chunked rescoring, normalisation and result revisions. Every route needs a bearer

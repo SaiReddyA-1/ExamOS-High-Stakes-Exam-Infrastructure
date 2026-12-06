@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: ParikshaHub admitcard
+  title: ExamOS admitcard
   version: 1.0.0
   description: Admit card runs, the card export and the public QR check. /health, /ops and /control come from the platform.
 servers:

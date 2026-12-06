@@ -1,6 +1,6 @@
 # Decision records
 
-Short records of the decisions that shape ParikshaHub. Each one says what we decided, why, what we turned down, and ends with a "Grounded in" line: the source, its exact title, the principle we took, and why it fits here. Full citations (URLs, editions) are in section 13 of `docs/solution.md`. Principles are in our own words. Sources that were not verified are not used. A record states a decision, not a test result: whether a scenario passes is shown only by the generated table in `docs/solution.md`.
+Short records of the decisions that shape ExamOS. Each one says what we decided, why, what we turned down, and ends with a "Grounded in" line: the source, its exact title, the principle we took, and why it fits here. Full citations (URLs, editions) are in section 13 of `docs/solution.md`. Principles are in our own words. Sources that were not verified are not used. A record states a decision, not a test result: whether a scenario passes is shown only by the generated table in `docs/solution.md`.
 
 Index: D-01 broker, D-02 outbox and inbox, D-03 read-time publish gate, D-04 claim-check snapshots, D-05 one image run with tsx, D-06 one PostgreSQL instance and the connection budget, D-07 clock in Redis with business and technical time, D-08 SeaweedFS as the S3 store, D-09 payment attempts, D-10 simulated OMR, D-11 no deployment, D-12 versioned events, D-13 completeness gate and revision pipeline, D-14 priorities and back-pressure, D-15 deterministic allocation with an amendment log, D-16 simulators and outside evidence, D-17 authorisation and data minimisation.
 
@@ -60,7 +60,7 @@ Why: logical isolation is what the brief asks ("no service reads another's datab
 
 Turned down: a server per service (the right deployment for production, noted as not built); a shared schema (breaks the ownership rule).
 
-Grounded in: Richardson, microservices.io, "Pattern: Database per service": each service owns its data and others use events or its API. Helland, "Life beyond Distributed Transactions: an Apostate's Opinion": scale with small entities, local transactions and messages between them. This fits because each ParikshaHub service has a different owner, lifecycle and external party.
+Grounded in: Richardson, microservices.io, "Pattern: Database per service": each service owns its data and others use events or its API. Helland, "Life beyond Distributed Transactions: an Apostate's Opinion": scale with small entities, local transactions and messages between them. This fits because each ExamOS service has a different owner, lifecycle and external party.
 
 ## D-07 The clock is told, in Redis, with business time and technical time kept apart
 
