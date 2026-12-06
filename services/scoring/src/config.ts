@@ -11,6 +11,10 @@ const ScoringEnvSchema = z.object({
   CHUNK_STALE_MS: z.coerce.number().int().min(1_000).default(120_000),
   /** real-time interval of the worker ticks (chunk sweeper, waiting pipeline steps) */
   SCORING_TICK_MS: z.coerce.number().int().min(100).default(3_000),
+  /** real time a normalise step may wait for completeness before it fails with an ops.alert */
+  STEP_WAIT_LIMIT_MS: z.coerce.number().int().min(1_000).default(1_800_000),
+  /** how often the sweeper re-enqueues one lost chunk before it fails the chunk and the run with an ops.alert */
+  CHUNK_MAX_SWEEPS: z.coerce.number().int().min(1).default(5),
   /** prefetch of scoring.jobs per worker process */
   SCORING_JOBS_PREFETCH: z.coerce.number().int().min(1).max(50).default(2),
 });

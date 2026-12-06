@@ -20,7 +20,9 @@ await assertTopology(deps);
 startRelay(deps);
 consumeJobs(deps, "scoring.jobs", { prefetch: config.SCORING_JOBS_PREFETCH }, jobHandler(db));
 const stopTick = every("scoring.worker-tick", config.SCORING_TICK_MS, () =>
-  workerTick({ db, staleMs: config.CHUNK_STALE_MS, depth: managementDepth(config) }),
+  workerTick({
+    db, staleMs: config.CHUNK_STALE_MS, stepWaitLimitMs: config.STEP_WAIT_LIMIT_MS, chunkMaxSweeps: config.CHUNK_MAX_SWEEPS, depth: managementDepth(config),
+  }),
 );
 logger.info({ prefetch: config.SCORING_JOBS_PREFETCH }, "scoring worker started");
 

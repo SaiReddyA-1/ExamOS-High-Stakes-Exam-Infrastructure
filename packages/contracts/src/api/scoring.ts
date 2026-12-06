@@ -15,6 +15,8 @@ export const PutProvisionalKeyRequestSchema = z.object({
 export const KeyRevisionRequestSchema = z.object({
   reason: z.string().min(1),
   final: z.boolean(),
+  /** the key version the caller saw as latest: a stale or repeated submit gets 409 KEY_VERSION_CHANGED (audit D1) */
+  baseVersion: z.number().int().positive().optional(),
   changes: z.array(
     z.object({
       questionNo: QuestionNoSchema,

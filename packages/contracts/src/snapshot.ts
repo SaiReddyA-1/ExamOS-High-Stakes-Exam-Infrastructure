@@ -16,7 +16,8 @@ const QuestionChangeSchema = z.object({
 
 export const SnapshotExplanationSchema = z.object({
   previousRevision: z.number().int().positive(),
-  rawBefore: Decimal2Schema,
+  /** null for a candidate who was not in the previous revision (a first published mark) */
+  rawBefore: Decimal2Schema.nullable(),
   rawAfter: Decimal2Schema,
   normalisedBefore: Decimal2Schema.nullable(),
   normalisedAfter: Decimal2Schema.nullable(),

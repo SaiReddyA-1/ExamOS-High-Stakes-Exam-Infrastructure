@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotEntry } from "@ph/contracts";
-import { explain, isChanged, normalisationNote, questionChanges, type EntryMarks, type KeyVersionData } from "../src/domain/explain.js";
+import { explain, explainNewEntrant, isChanged, normalisationNote, questionChanges, type EntryMarks, type KeyVersionData } from "../src/domain/explain.js";
 import { applyChanges } from "../src/domain/keys.js";
 import { buildSnapshot } from "../src/domain/snapshot.js";
 import type { KeyItem } from "../src/domain/score.js";
@@ -70,6 +70,27 @@ describe("explanation and change flag", () => {
     expect(normalisationNote(n1, n1)).toBeNull();
     expect(normalisationNote(null, null)).toBeNull();
     expect(normalisationNote(n1, n2)).toContain("Normalisation version 1 to 2");
+  });
+});
+
+describe("new entrant", () => {
+  const after: EntryMarks = { sheetId: "s9", keyVersion: 2, normalisationVersion: 1, rawHundredths: 4100, normalisedHundredths: 4388, rank: 3 };
+  const norm = { version: 1, shiftId: "S2", shift: { mean: "40.000000", sd: "5.000000" }, overall: { mean: "42.000000", sd: "6.000000" } };
+
+  it("explains a first published mark with null before values and says why", () => {
+    const e = explainNewEntrant({ previousRevision: 4, after, normAfter: norm });
+    expect(e).toMatchObject({ previousRevision: 4, rawBefore: null, rawAfter: "41.00", normalisedBefore: null, normalisedAfter: "43.88", questions: [] });
+    expect(e.normalisationNote).toContain("First published mark: this candidate was not in revision 4.");
+    expect(e.normalisationNote).toContain("shift S2 mean 40.000000");
+  });
+
+  it("is a valid snapshot line (the contract allows a null rawBefore)", () => {
+    const entry: SnapshotEntry = {
+      candidateId: "C0000009", shiftId: "S2", sheetId: "s9", imageSha256: "b".repeat(64), keyVersion: 2, normalisationVersion: 1,
+      raw: "41.00", normalised: "43.88", correct: 50, wrong: 5, blank: 95, dropped: 0, rank: 3, selectedPost: null, departmentId: null,
+      changed: true, explanation: explainNewEntrant({ previousRevision: 4, after, normAfter: norm }),
+    };
+    expect(() => buildSnapshot([entry])).not.toThrow();
   });
 });
 

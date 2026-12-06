@@ -40,8 +40,11 @@ export async function listPipeline(db: NodePgDatabase): Promise<RunView[]> {
   for (const r of rescores) {
     out.push({
       id: r.id, trigger: `key ${r.shiftId} v${r.keyVersion} published`, createdAt: r.createdAt,
-      status: r.status === "completed" ? "completed" : "running",
-      steps: [{ step: `rescore ${r.done}/${r.total} chunks`, status: r.status === "completed" ? "done" : "running", error: null, attempts: 0 }],
+      status: r.status === "completed" ? "completed" : r.status === "failed" ? "failed" : "running",
+      steps: [{
+        step: `rescore ${r.done}/${r.total} chunks`, status: r.status === "completed" ? "done" : r.status === "failed" ? "failed" : "running",
+        error: r.status === "failed" ? "a chunk keeps getting lost; POST /admin/pipeline/:id/retry puts it back" : null, attempts: 0,
+      }],
     });
   }
   out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
@@ -51,8 +54,9 @@ export async function listPipeline(db: NodePgDatabase): Promise<RunView[]> {
 async function retryRescore(db: NodePgDatabase, runId: string): Promise<number> {
   return db.transaction(async (tx) => {
     const pending = await rows<{ chunkNo: number }>(tx, sql`
-      update rescore_chunks set enqueued_at = ${realTs(clock.realNow())}, started_at = null
-      where run_id = ${runId} and status = 'pending' returning chunk_no as "chunkNo"`);
+      update rescore_chunks set enqueued_at = ${realTs(clock.realNow())}, started_at = null, sweeps = 0, status = 'pending'
+      where run_id = ${runId} and status in ('pending', 'failed') returning chunk_no as "chunkNo"`);
+    await tx.execute(sql`update rescore_runs set status = 'running' where run_id = ${runId} and status = 'failed'`);
     for (const c of pending) await enqueue(tx, "scoring.jobs", { kind: "rescore_chunk", runId, chunkNo: c.chunkNo }, { priority: CHUNK_PRIORITY });
     return pending.length;
   });
@@ -74,7 +78,7 @@ export async function retryPipeline(db: NodePgDatabase, id: string): Promise<{ r
       select kind_of_revision as kind, reason from pipeline_runs where id::text = ${id} for update`);
     if (!run) throw notFound("PIPELINE_RUN_NOT_FOUND", "no such pipeline run");
     const step = await one<{ step: string }>(tx, sql`
-      update pipeline_steps set status = 'pending', attempts = 0, error = null, enqueued_at = ${realTs(clock.realNow())}
+      update pipeline_steps set status = 'pending', attempts = 0, error = null, waiting_since = null, enqueued_at = ${realTs(clock.realNow())}
       where run_id = ${id}::uuid and status in ('failed', 'waiting') returning step`);
     if (!step) throw conflict("NOTHING_TO_RETRY", "no step of this run is failed or waiting");
     await tx.execute(sql`update pipeline_runs set status = 'running' where id = ${id}::uuid`);

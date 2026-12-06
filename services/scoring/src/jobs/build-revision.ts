@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { SNAPSHOT_BUCKET, snapshotKey, type SnapshotEntry } from "@ph/contracts";
-import { RetryableError, crashPoint, logger, storage, type Tx } from "@ph/platform";
+import { crashPoint, logger, storage, type Tx } from "@ph/platform";
 import { one } from "../db/client.js";
 import { latestKeys } from "../db/keys.js";
 import { lockGlobal } from "../db/locks.js";
@@ -36,20 +36,25 @@ async function reserve(db: NodePgDatabase, runId: string): Promise<BuildPlan | n
     await lockGlobal(tx, "revisions");
     const existing = await one<{ revisionNo: number; status: string }>(tx, sql`
       select revision_no as "revisionNo", status from result_revisions where pipeline_run_id = ${runId}`);
+    // What the public saw last: entries are diffed against it, whatever drafts exist in between (audit F1).
+    const approved = await one<{ n: number | null }>(tx, sql`select max(revision_no)::int as n from result_revisions where status = 'approved'`);
+    const baseRevision = approved?.n ?? null;
     let revisionNo = existing?.revisionNo;
+    // A retry of a failed build takes its own number back.
+    if (existing?.status === "failed") {
+      await tx.execute(sql`update result_revisions set status = 'building' where revision_no = ${existing.revisionNo}`);
+    }
     if (revisionNo === undefined) {
       const next = await one<{ n: number }>(tx, sql`select coalesce(max(revision_no), 0)::int + 1 as n from result_revisions`);
       revisionNo = next?.n ?? 1;
       await tx.execute(sql`
-        insert into result_revisions (revision_no, kind, reason, key_versions, normalisation_version, status, snapshot_key, supersedes, pipeline_run_id)
+        insert into result_revisions (revision_no, kind, reason, key_versions, normalisation_version, status, snapshot_key, supersedes, base_revision, pipeline_run_id)
         values (${revisionNo}, ${run.kind}, ${run.reason}, ${JSON.stringify(run.keyVersions)}::jsonb, ${normalisationVersion}, 'building',
-                ${snapshotKey(revisionNo)}, ${revisionNo > 1 ? revisionNo - 1 : null}, ${runId})`);
+                ${snapshotKey(revisionNo)}, ${baseRevision}, ${baseRevision}, ${runId})`);
+    } else {
+      await tx.execute(sql`update result_revisions set base_revision = ${baseRevision} where revision_no = ${revisionNo} and status = 'building'`);
     }
-    if (revisionNo > 1) {
-      const prev = await one<{ status: string }>(tx, sql`select status from result_revisions where revision_no = ${revisionNo - 1}`);
-      if (prev?.status === "building") throw new RetryableError(`prerequisite: revision ${revisionNo - 1} is still building`);
-    }
-    return { revisionNo, kind: run.kind, keyVersions: run.keyVersions, normalisationVersion };
+    return { revisionNo, kind: run.kind, keyVersions: run.keyVersions, normalisationVersion, baseRevision };
   });
 }
 

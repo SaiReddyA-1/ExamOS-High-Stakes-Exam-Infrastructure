@@ -3,7 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { clock, enqueue, logger, type Tx } from "@ph/platform";
 import { one } from "../db/client.js";
 import { latestKeys } from "../db/keys.js";
-import { lockGlobal, realTs } from "../db/locks.js";
+import { lockGlobal, lockShift, realTs } from "../db/locks.js";
 import { gapFill } from "../db/scores.js";
 import { STEP_PRIORITY, completenessBlockers, keyVersionsText, type KeyVersions } from "../usecases/pipeline.js";
 
@@ -24,6 +24,9 @@ export async function lockStep(tx: Tx, runId: string, step: string): Promise<Ste
 
 export async function failRun(tx: Tx, runId: string, step: string, error: string): Promise<void> {
   await tx.execute(sql`update pipeline_steps set status = 'failed', error = ${error} where run_id = ${runId} and step = ${step}`);
+  if (step === "build_revision") {
+    await tx.execute(sql`update result_revisions set status = 'failed' where pipeline_run_id = ${runId} and status = 'building'`);
+  }
   await tx.execute(sql`update pipeline_runs set status = 'failed' where id = ${runId}`);
   logger.warn({ pipelineRunId: runId, step, error }, "pipeline step failed");
 }
@@ -94,13 +97,18 @@ export async function runNormalise(db: NodePgDatabase, runId: string): Promise<v
   await db.transaction(async (tx) => {
     const run = await lockStep(tx, runId, "normalise");
     if (!run || (run.status !== "pending" && run.status !== "waiting")) return;
+    // INV5 (audit F4): no sheet.read may change a score or a response of these shifts while the parameters and the
+    // marks are computed. sheet.read holds the shift lock shared, so this exclusive lock waits for the ones in
+    // flight and holds the next ones back until commit. Always in shift order, so two steps cannot deadlock.
+    for (const shiftId of Object.keys(run.keyVersions).sort()) await lockShift(tx, shiftId, "exclusive");
     const stale = await staleReason(tx, run.keyVersions);
     if (stale) return failRun(tx, runId, "normalise", `keys changed since this run started: ${stale}`);
     const heads = (await latestKeys(tx)).filter((h) => run.keyVersions[h.shiftId] === h.version);
     for (const head of heads) await gapFill(tx, head);
     const blockers = await completenessBlockers(tx, run.keyVersions);
     if (blockers.length > 0) {
-      await tx.execute(sql`update pipeline_steps set status = 'waiting', error = ${`waiting for: ${blockers.map((b) => b.detail).join("; ")}`}
+      await tx.execute(sql`update pipeline_steps set status = 'waiting', error = ${`waiting for: ${blockers.map((b) => b.detail).join("; ")}`},
+        waiting_since = coalesce(waiting_since, ${realTs(clock.realNow())})
         where run_id = ${runId} and step = 'normalise'`);
       logger.info({ pipelineRunId: runId, blockers: blockers.length }, "normalise waiting for completeness");
       return;
@@ -108,7 +116,7 @@ export async function runNormalise(db: NodePgDatabase, runId: string): Promise<v
     const reason = `normalisation of ${keyVersionsText(run.keyVersions)}`;
     const version = await storeParameters(tx, run.keyVersions, runId, reason);
     const marks = await storeNormalisedMarks(tx, version, run.keyVersions);
-    await tx.execute(sql`update pipeline_steps set status = 'done', error = null, normalisation_version = ${version}
+    await tx.execute(sql`update pipeline_steps set status = 'done', error = null, waiting_since = null, normalisation_version = ${version}
       where run_id = ${runId} and step = 'normalise'`);
     await tx.execute(sql`update pipeline_steps set status = 'pending', enqueued_at = ${realTs(clock.realNow())}
       where run_id = ${runId} and step = 'build_revision'`);

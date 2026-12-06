@@ -200,7 +200,9 @@ describe("scoring pipeline: provisional, revised key with 3 changes and 1 drop, 
     for (const e of entries) {
       expect(e.changed, e.candidateId).toBe(true);
       if (Number(e.candidateId.slice(1)) === HELD_BACK) {
-        expect(e.explanation).toBeNull(); // not in revision 1, so nothing to compare with
+        // not in revision 1: a first published mark, with null "before" values and a note
+        expect(e.explanation).toMatchObject({ previousRevision: 1, rawBefore: null, normalisedBefore: null, rawAfter: e.raw, normalisedAfter: e.normalised, questions: [] });
+        expect(e.explanation?.normalisationNote).toContain("First published mark");
         continue;
       }
       expect(e.explanation?.previousRevision).toBe(1);
@@ -241,7 +243,7 @@ describe("scoring pipeline: provisional, revised key with 3 changes and 1 drop, 
 
   it("rebuilding revision 2 from the database gives the same snapshot bytes (deterministic build)", async () => {
     const rev = (await api<RevisionView & { keyVersions: Record<string, number>; normalisationVersion: number }>("GET", "/admin/revisions/2")).body;
-    const entries = await computeEntries(drizzle(pool), { revisionNo: 2, kind: "final", keyVersions: rev.keyVersions, normalisationVersion: rev.normalisationVersion });
+    const entries = await computeEntries(drizzle(pool), { revisionNo: 2, kind: "final", keyVersions: rev.keyVersions, normalisationVersion: rev.normalisationVersion, baseRevision: 1 });
     expect(buildSnapshot(entries).sha256).toBe(rev.snapshot.sha256);
   });
 

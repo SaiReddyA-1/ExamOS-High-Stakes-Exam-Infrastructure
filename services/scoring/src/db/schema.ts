@@ -120,7 +120,7 @@ export const rescoreRuns = pgTable(
   },
   (t) => [
     uniqueIndex("uq_rescore_runs_key").on(t.shiftId, t.keyVersion),
-    check("ck_rescore_runs_status", sql`${t.status} in ('running', 'completed')`),
+    check("ck_rescore_runs_status", sql`${t.status} in ('running', 'completed', 'failed')`),
     check("ck_rescore_runs_progress", sql`${t.doneChunks} between 0 and ${t.totalChunks}`),
   ],
 );
@@ -138,11 +138,13 @@ export const rescoreChunks = pgTable(
     enqueuedAt: timestamp("enqueued_at", { withTimezone: true, mode: "string" }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }),
     attempts: integer("attempts").notNull().default(0),
+    // How often the sweeper put this chunk back on the queue; past a cap the chunk fails with an alert.
+    sweeps: integer("sweeps").notNull().default(0),
     doneAt: timestamp("done_at", { withTimezone: true, mode: "string" }),
   },
   (t) => [
     primaryKey({ name: "pk_rescore_chunks", columns: [t.runId, t.chunkNo] }),
-    check("ck_rescore_chunks_status", sql`${t.status} in ('pending', 'done')`),
+    check("ck_rescore_chunks_status", sql`${t.status} in ('pending', 'done', 'failed')`),
     index("ix_rescore_chunks_pending").on(t.enqueuedAt).where(sql`status = 'pending'`),
   ],
 );
@@ -189,6 +191,8 @@ export const pipelineSteps = pgTable(
     error: text("error"),
     attempts: integer("attempts").notNull().default(0),
     enqueuedAt: timestamp("enqueued_at", { withTimezone: true, mode: "string" }),
+    // Technical time the step first began waiting for completeness; past a limit the step fails with an alert.
+    waitingSince: timestamp("waiting_since", { withTimezone: true, mode: "string" }),
     normalisationVersion: integer("normalisation_version"),
     revisionNo: integer("revision_no"),
   },
@@ -263,16 +267,18 @@ export const resultRevisions = pgTable(
     meritHash: text("merit_hash"),
     gateEvidence: jsonb("gate_evidence"),
     supersedes: integer("supersedes"),
+    // The approved revision this one was diffed against when it was built (null for the first revision).
+    baseRevision: integer("base_revision"),
     pipelineRunId: uuid("pipeline_run_id").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("uq_result_revisions_pipeline_run").on(t.pipelineRunId),
     check("ck_result_revisions_kind", sql`${t.kind} in ('provisional', 'final', 'correction')`),
-    check("ck_result_revisions_status", sql`${t.status} in ('building', 'draft', 'approved')`),
+    check("ck_result_revisions_status", sql`${t.status} in ('building', 'draft', 'approved', 'failed')`),
     // INV7: a revision always says why it exists.
     check("ck_result_revisions_reason", sql`length(trim(${t.reason})) > 0`),
-    check("ck_result_revisions_snapshot", sql`${t.status} = 'building' or ${t.snapshotSha256} is not null`),
+    check("ck_result_revisions_snapshot", sql`${t.status} in ('building', 'failed') or ${t.snapshotSha256} is not null`),
     check("ck_result_revisions_publish_at", sql`${t.status} <> 'approved' or ${t.publishAt} is not null`),
     // INV5: a final or correction revision always names its normalisation version.
     check("ck_result_revisions_normalisation", sql`${t.kind} = 'provisional' or ${t.normalisationVersion} is not null`),
