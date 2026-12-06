@@ -31,16 +31,19 @@
   padding: 0 12px;
   font-size: 14px;
 }
-.btn:active {
-  transform: scale(0.98);
+.btn:active,
+.monoid-copy:active {
+  transform: scale(0.97);
 }
 .btn-primary {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
-.btn-primary:hover {
-  background: var(--primary-hover);
-  color: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    background: var(--primary-hover);
+    color: var(--on-primary);
+  }
 }
 .btn-primary:active {
   background: var(--primary-active);
@@ -50,24 +53,30 @@
   color: var(--primary);
   border-color: var(--primary);
 }
-.btn-secondary:hover {
-  background: var(--primary-tint);
-  color: var(--primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover {
+    background: var(--primary-tint);
+    color: var(--primary-hover);
+  }
 }
 .btn-ghost {
   background: transparent;
   color: var(--primary);
 }
-.btn-ghost:hover {
-  background: var(--primary-tint);
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover {
+    background: var(--primary-tint);
+  }
 }
 .btn-danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-primary);
 }
-.btn-danger:hover {
-  background: var(--danger-hover);
-  color: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover {
+    background: var(--danger-hover);
+    color: var(--on-primary);
+  }
 }
 .btn[aria-busy="true"] {
   cursor: progress;
@@ -85,7 +94,7 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.6s linear infinite;
 }
 @keyframes spin {
   to {
@@ -133,8 +142,10 @@
   border-radius: var(--radius-md);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
-.input:hover {
-  border-color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .input:hover {
+    border-color: var(--text);
+  }
 }
 .input-mono {
   font-family: var(--font-mono);
@@ -281,8 +292,20 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: var(--skel-min, 0);
   opacity: 0;
-  animation: fade-in var(--dur-base) var(--ease-out) 150ms forwards;
+  animation: fade-in var(--dur-base) var(--ease-out) 100ms forwards;
+}
+/* skeleton and content share one grid cell: the content fades in over the skeleton, no blank frame, no jump */
+.swap {
+  display: grid;
+}
+.swap > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.swap-in {
+  animation: fade-in var(--dur-base) var(--ease-in-out) both;
 }
 .skel {
   position: relative;
@@ -323,14 +346,9 @@
   grid-template-columns: 1fr 1fr;
   column-gap: 32px;
 }
-@media (max-width: 639px) {
-  .kv-2 {
-    grid-template-columns: 1fr;
-  }
-}
 .kv-row {
   display: grid;
-  grid-template-columns: minmax(110px, 160px) 1fr;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
   gap: 16px;
   align-items: baseline;
   padding: 10px 0;
@@ -344,25 +362,52 @@
   border-top: 0;
   padding-top: 0;
 }
+.kv-2 .kv-row:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .kv dt {
   font-size: 13px;
-  line-height: 18px;
+  line-height: 24px;
   font-weight: 500;
   color: var(--muted);
 }
 .kv dd {
   min-width: 0;
+  line-height: 24px;
   overflow-wrap: anywhere;
+}
+.kv dd.mono,
+.kv dd .mono {
+  line-height: 24px;
+}
+.kv .monoid,
+.kv .monoid-value {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.kv .monoid-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kv-large {
   font-size: 20px !important;
   line-height: 28px !important;
   font-weight: 500;
 }
+@media (max-width: 639px) {
+  .kv-2 {
+    grid-template-columns: 1fr;
+  }
+  .kv-2 .kv-row:nth-child(2) {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+}
 @media (max-width: 479px) {
   .kv-row {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: 0;
   }
 }
 
@@ -390,10 +435,12 @@
   border-radius: var(--radius-sm);
   color: var(--primary);
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.monoid-copy:hover {
-  background: var(--primary-tint);
+@media (hover: hover) and (pointer: fine) {
+  .monoid-copy:hover {
+    background: var(--primary-tint);
+  }
 }
 
 /* ---------- error and empty ---------- */
@@ -548,17 +595,17 @@
 .step-done .step-marker {
   background: var(--success-text);
   border-color: var(--success-text);
-  color: #fff;
+  color: var(--on-primary);
 }
 .step-current .step-marker {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-primary);
 }
 .step-blocked .step-marker {
   border-color: var(--danger-text);
   background: var(--danger-text);
-  color: #fff;
+  color: var(--on-primary);
 }
 .step-body {
   flex: 1;
@@ -647,8 +694,10 @@
   vertical-align: top;
   border-top: 1px solid var(--border);
 }
-.table tbody tr:hover {
-  background: var(--bg);
+@media (hover: hover) and (pointer: fine) {
+  .table tbody tr:hover {
+    background: var(--bg);
+  }
 }
 .table .num {
   text-align: right;
@@ -669,4 +718,178 @@
 .table .monoid-value {
   overflow-wrap: normal;
   white-space: nowrap;
+}
+
+/* scroll regions: edge shadows show there is more, a hint line names the gesture */
+.table-wrap {
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right center / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(24, 33, 43, 0.18), transparent) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(24, 33, 43, 0.18), transparent) right center / 10px 100% no-repeat scroll,
+    var(--surface);
+}
+.scroll-hint {
+  display: none;
+  margin: 0;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+@media (max-width: 639px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+
+/* stacked rows: add class "table-stack" to a .table and data-label="Column name" to every td.
+   Below 640 px each row becomes a labelled key-value block; from 640 px it is an ordinary table. */
+@media (max-width: 639px) {
+  .table-wrap-stack {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+  }
+  .table-stack caption {
+    display: block;
+    padding: 0 0 8px;
+    border-bottom: 0;
+  }
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .table-stack tr {
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 4px 16px;
+  }
+  .table-stack td {
+    display: grid;
+    grid-template-columns: minmax(96px, 36%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .table-stack td:first-child {
+    border-top: 0;
+  }
+  .table-stack td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+  }
+  .table-stack td:not([data-label])::before {
+    content: none;
+  }
+  .table-stack td:not([data-label]) {
+    display: block;
+  }
+  .table-stack .num {
+    text-align: left;
+  }
+  .table-stack .mono-cell,
+  .table-stack .monoid,
+  .table-stack .monoid-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+@media (hover: hover) and (pointer: fine) {
+    .table-stack tbody tr:hover {
+      background: var(--surface);
+    }
+}
+}
+
+/* ---------- file input ---------- */
+input[type="file"] {
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 14px;
+}
+input[type="file"]::file-selector-button {
+  min-height: var(--control-h-dense);
+  margin-right: 12px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+input[type="file"]:active::file-selector-button {
+  background: var(--primary-tint);
+}
+@media (hover: hover) and (pointer: fine) {
+  input[type="file"]::file-selector-button:hover {
+    background: var(--primary-tint);
+  }
+}
+
+/* ---------- dialogs: shared enter and exit (200 ms, opacity and scale .97, backdrop fade) ---------- */
+dialog.dialog,
+dialog.ck-dialog {
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity var(--dur-dialog) var(--ease-out), transform var(--dur-dialog) var(--ease-out),
+    overlay var(--dur-dialog) allow-discrete, display var(--dur-dialog) allow-discrete;
+}
+dialog.dialog[open],
+dialog.ck-dialog[open] {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+dialog.dialog::backdrop,
+dialog.ck-dialog::backdrop {
+  opacity: 0;
+  transition: opacity var(--dur-dialog) var(--ease-out), overlay var(--dur-dialog) allow-discrete,
+    display var(--dur-dialog) allow-discrete;
+}
+dialog.dialog[open]::backdrop,
+dialog.ck-dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog.dialog[open],
+  dialog.ck-dialog[open] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  dialog.dialog[open]::backdrop,
+  dialog.ck-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* ---------- press feedback for every control ---------- */
+button:not(.btn):not(:disabled):active,
+[role="tab"]:active,
+.topnav a:active,
+.seg-item:active {
+  transform: scale(0.98);
 }

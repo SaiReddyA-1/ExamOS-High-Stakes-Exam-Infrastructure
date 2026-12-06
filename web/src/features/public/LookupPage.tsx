@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import type { LookupRequest, LookupResponse, RevisionView } from "../../lib/types";
 import { api, ApiError } from "../../lib/api";
-import { fmtDateTime, fmtPublishAt } from "../../lib/format";
+import { NOT_YET, fmtDateTime, fmtInt, fmtPublishAt } from "../../lib/format";
 import {
   Banner,
   Button,
@@ -55,7 +55,7 @@ function ResultView({ data }: { data: Extract<LookupResponse, { published: true 
   const history = [...data.revisions].sort((a, b) => b.revisionNo - a.revisionNo);
   return (
     <div className="result-region fade-in">
-      <Panel eyebrow={`Revision ${cur.revisionNo} · ${KIND[cur.kind]}`} title="Your result">
+      <Panel eyebrow={`Revision ${fmtInt(cur.revisionNo)} · ${KIND[cur.kind]}`} title="Your result">
         <div className="result-head">
           <div className="marks">
             <span className="marks-value">{headline}</span>
@@ -70,18 +70,18 @@ function ResultView({ data }: { data: Extract<LookupResponse, { published: true 
         <KeyValue
           items={[
             { label: "Raw marks", value: e.raw, mono: true },
-            { label: "Normalised marks", value: e.normalised ?? "Not yet calculated", mono: e.normalised !== null },
-            { label: "Rank", value: e.rank === null ? "Not ranked" : String(e.rank), mono: e.rank !== null },
+            { label: "Normalised marks", value: e.normalised ?? NOT_YET, mono: e.normalised !== null },
+            { label: "Rank", value: e.rank === null ? NOT_YET : fmtInt(e.rank), mono: e.rank !== null },
             { label: "Shift", value: e.shiftId, mono: true },
-            { label: "Answers", value: `${e.correct} correct, ${e.wrong} wrong, ${e.blank} blank` },
+            { label: "Answers", value: `${fmtInt(e.correct)} correct, ${fmtInt(e.wrong)} wrong, ${fmtInt(e.blank)} blank` },
             { label: "Published", value: fmtDateTime(cur.publishAt) },
           ]}
         />
         {cur.reason ? <p className="privacy-note">Reason for this revision: {cur.reason}</p> : null}
       </Panel>
 
-      <TableWrap label="Revision history, scroll sideways if the table is wider than the screen">
-        <table className="table">
+      <TableWrap stack label="Revision history">
+        <table className="table table-stack">
           <caption>Revision history</caption>
           <thead>
             <tr>
@@ -99,11 +99,11 @@ function ResultView({ data }: { data: Extract<LookupResponse, { published: true 
           <tbody>
             {history.map((r) => (
               <tr key={r.revisionNo}>
-                <td className="mono-cell">{r.revisionNo} · {KIND[r.kind]}</td>
-                <td className="mono-cell">{fmtDateTime(r.publishAt)}</td>
-                <td>{r.reason || "None given"}</td>
-                <td className="num">{r.entry.normalised ?? r.entry.raw}</td>
-                <td className="num">{r.entry.rank ?? "None"}</td>
+                <td className="mono-cell" data-label="Revision">{fmtInt(r.revisionNo)} · {KIND[r.kind]}</td>
+                <td className="mono-cell" data-label="Published">{fmtDateTime(r.publishAt)}</td>
+                <td data-label="Reason">{r.reason || NOT_YET}</td>
+                <td className="num" data-label="Marks">{r.entry.normalised ?? r.entry.raw}</td>
+                <td className="num" data-label="Rank">{r.entry.rank === null ? NOT_YET : fmtInt(r.entry.rank)}</td>
               </tr>
             ))}
           </tbody>

@@ -24,8 +24,10 @@
   letter-spacing: -0.01em;
   text-decoration: none;
 }
-.wordmark:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .wordmark:hover {
+    color: var(--text);
+  }
 }
 .topnav {
   display: flex;
@@ -42,10 +44,13 @@
   font-weight: 500;
   font-size: 15px;
   text-decoration: none;
-  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
-.topnav a:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .topnav a:hover {
+    color: var(--text);
+  }
 }
 .topnav a[aria-current="page"] {
   color: var(--primary);
@@ -120,20 +125,25 @@
 .footer-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 16px 24px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px 32px;
-}
-.footer-small {
+  gap: 4px 32px;
   font-size: 13px;
   line-height: 18px;
   color: var(--muted);
 }
+.footer-inner .footer-time {
+  font-size: 13px;
+  line-height: 18px;
+}
+.footer-wide {
+  max-width: 1400px;
+}
 @media (max-width: 639px) {
   .footer-inner {
-    padding: 16px;
+    padding: 12px 16px;
   }
 }
 
@@ -150,4 +160,50 @@
 }
 .link-plain {
   font-weight: 500;
+}
+
+/* staff roles: an inverse bar the full width of the window, aligned with the console below it */
+.topbar-staff {
+  background: var(--inverse);
+  color: var(--on-inverse);
+  box-shadow: none;
+}
+.topbar-staff .topbar-inner {
+  max-width: 1400px;
+}
+.topbar-staff .wordmark {
+  color: var(--on-inverse);
+}
+.topbar-staff .topnav a {
+  color: var(--on-inverse-muted);
+}
+.topbar-staff .topnav a[aria-current="page"] {
+  color: var(--on-inverse);
+  border-bottom-color: var(--focus-inverse);
+}
+@media (hover: hover) and (pointer: fine) {
+  .topbar-staff .wordmark:hover,
+  .topbar-staff .topnav a:hover {
+    color: var(--on-inverse);
+  }
+  .topbar-staff .btn-ghost:hover {
+    background: var(--rule-inverse);
+  }
+}
+.topbar-staff .btn-ghost {
+  color: var(--on-inverse);
+}
+.topbar-staff .whoami-id {
+  background: var(--rule-inverse);
+  color: var(--on-inverse);
+}
+.whoami-role {
+  color: var(--on-inverse-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (max-width: 639px) {
+  .topbar-staff .whoami {
+    margin-left: auto;
+  }
 }

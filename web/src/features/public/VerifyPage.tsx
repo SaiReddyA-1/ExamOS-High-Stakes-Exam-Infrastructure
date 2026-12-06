@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { VerifyResponse } from "../../lib/types";
 import { api } from "../../lib/api";
+import { NOT_YET, fmtInt } from "../../lib/format";
 import {
   ErrorState,
   Icon,
@@ -57,7 +58,7 @@ export function VerifyPage() {
 
   const v = q.data;
   const verdict = verdictOf(v);
-  const dash = "Not shown";
+  const dash = NOT_YET;
   return (
     <div className="page page-narrow fade-in">
       <div className={`verdict verdict-${verdict.tone}`}>
@@ -77,7 +78,7 @@ export function VerifyPage() {
               { label: "Name", value: v.maskedName ?? dash },
               { label: "Centre", value: v.centreName ?? dash },
               { label: "Shift", value: v.shiftId ?? dash, mono: v.shiftId !== null },
-              { label: "Seat", value: v.seatNo === null ? dash : String(v.seatNo), mono: v.seatNo !== null },
+              { label: "Seat", value: v.seatNo === null ? dash : fmtInt(v.seatNo), mono: v.seatNo !== null },
             ]}
           />
         </Panel>

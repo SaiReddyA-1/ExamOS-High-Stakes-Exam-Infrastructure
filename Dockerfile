@@ -27,6 +27,8 @@ USER node
 CMD ["node", "-e", "console.log('set a command for this container')"]
 
 FROM deps AS webbuild
+ARG VITE_DEMO_LOGINS=false
+ENV VITE_DEMO_LOGINS=$VITE_DEMO_LOGINS
 COPY . .
 RUN npm run build -w @ph/web
 

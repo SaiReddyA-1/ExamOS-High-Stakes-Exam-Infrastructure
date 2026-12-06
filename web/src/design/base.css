@@ -72,9 +72,11 @@ a {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
-a:hover {
-  color: var(--primary-hover);
-  text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    color: var(--primary-hover);
+    text-decoration-thickness: 2px;
+  }
 }
 
 button,
@@ -139,7 +141,7 @@ h1:focus-visible {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -155,8 +157,10 @@ h1:focus-visible {
   }
 }
 
-.route-enter {
-  animation: rise-in var(--dur-slow) var(--ease-out) both;
+/* page content only: the shell and persistent layouts stay mounted, so scroll and focus are kept */
+.route-enter,
+.main .page {
+  animation: rise-in var(--dur-route) var(--ease-out) both;
 }
 .fade-in {
   animation: fade-in var(--dur-base) var(--ease-out) both;
