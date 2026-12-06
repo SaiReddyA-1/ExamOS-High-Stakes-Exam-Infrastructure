@@ -140,7 +140,6 @@ export function ObjectionsPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Answer key objections"
         documentTitle="Objections"
         lead={`If you believe an answer in the key is wrong, file an objection for that question. Each one costs ${rupees(feeAmount)}, refunded if it is upheld.`}

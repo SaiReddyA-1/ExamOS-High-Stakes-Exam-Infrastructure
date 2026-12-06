@@ -49,7 +49,6 @@ export function NotificationsPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Messages sent to you"
         documentTitle="Messages"
         lead="Every text and WhatsApp message about your record, and whether it reached you. If a text does not arrive we try WhatsApp."

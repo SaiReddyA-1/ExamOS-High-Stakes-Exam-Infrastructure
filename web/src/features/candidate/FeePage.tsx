@@ -94,7 +94,6 @@ export function FeePage() {
   return (
     <CandidatePage narrow>
       <PageHeading
-        eyebrow="Candidate record"
         title="Examination fee"
         documentTitle="Fee"
         lead="The fee is created when your application is submitted. Paying twice for the same order is never charged twice."

@@ -76,7 +76,6 @@ export function AdmitCardPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Admit card"
         documentTitle="Admit card"
         lead="Your card carries a QR code the invigilator scans at the gate. Only the newest version is accepted."

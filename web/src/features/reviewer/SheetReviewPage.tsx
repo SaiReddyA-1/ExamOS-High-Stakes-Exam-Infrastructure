@@ -194,12 +194,12 @@ function SheetEditor({ sheet }: { sheet: ReviewSheet }) {
               { label: "Sheet", value: sheet.sheetId.slice(0, 13), mono: true },
               { label: "Candidate", value: sheet.candidateId ?? "Not printed on sheet", mono: true },
               { label: "Shift", value: sheet.shiftId, mono: true },
-              {
-                label: "Why it is here",
-                value: <Badge look={sheet.reason === "conflict" ? { tone: "danger", icon: "cross", label: "Conflicting readings" } : { tone: "warning", icon: "alert", label: "Unreadable marks" }} />,
-              },
             ]}
           />
+          <p className="rv-why">
+            <span className="rv-why-label">Why it is here</span>
+            <Badge look={sheet.reason === "conflict" ? { tone: "danger", icon: "cross", label: "Conflicting readings" } : { tone: "warning", icon: "alert", label: "Unreadable marks" }} />
+          </p>
           <ProgressBar
             value={confirmedCount}
             max={Math.max(1, flaggedList.length)}

@@ -84,7 +84,6 @@ export function ResultsPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Your results"
         documentTitle="Results"
         lead="Every published revision of your marks, with the reason each one changed. Marks are read from the published record only."

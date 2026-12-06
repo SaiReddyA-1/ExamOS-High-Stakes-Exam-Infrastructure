@@ -67,7 +67,6 @@ export function PhotoPage() {
   return (
     <CandidatePage narrow>
       <PageHeading
-        eyebrow="Candidate record"
         title="Update your photo"
         documentTitle="Photo"
         lead="Your photo is printed on your admit card. Replacing it issues a new card."

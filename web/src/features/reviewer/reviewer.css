@@ -280,3 +280,15 @@ kbd {
 .rv-row-confirmed .rv-flag {
   color: var(--success-text);
 }
+
+.rv-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.rv-why-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}

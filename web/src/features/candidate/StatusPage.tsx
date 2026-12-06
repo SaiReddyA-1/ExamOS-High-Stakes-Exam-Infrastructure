@@ -160,7 +160,6 @@ export function StatusPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Where you are"
         documentTitle="My status"
         lead="One view of your application, from first step to final result. This page updates by itself while something is pending."

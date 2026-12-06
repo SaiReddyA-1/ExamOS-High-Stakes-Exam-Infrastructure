@@ -67,7 +67,6 @@ export function ApplicationPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Your application"
         documentTitle="Application"
         lead="What you submitted. Once an application is confirmed it is read-only here. To change your photo, use the Photo page."
