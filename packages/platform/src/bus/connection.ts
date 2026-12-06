@@ -105,6 +105,35 @@ export function isBusConnected(deps: BusDeps): boolean {
 }
 
 /**
+ * The broker's own count of ready messages, read with a passive declare on a short-lived channel. Unlike the
+ * management API (statistics refreshed about every 5 s, later under load: G1-lite saw 0 for more than 5 s while
+ * 1,600 messages waited), this is the queue's current length. null when the bus is down or the queue is missing.
+ */
+const countChannels = new WeakMap<ChannelModel, Promise<Channel>>();
+
+export async function readyCount(deps: BusDeps, queue: string): Promise<number | null> {
+  const { manager } = getConnection(deps);
+  const connection = manager.connection;
+  if (!manager.isConnected() || !connection) return null;
+  try {
+    // One channel per connection, kept: opening one per poll would churn channels on a broker already under load.
+    let channel = countChannels.get(connection);
+    if (!channel) {
+      const created = connection.createChannel();
+      countChannels.set(connection, created);
+      created.then((c) => {
+        c.on("error", () => undefined);   // a missing queue closes the channel with 404: an answer, not a fault
+        c.on("close", () => { if (countChannels.get(connection) === created) countChannels.delete(connection); });
+      }, () => countChannels.delete(connection));
+      channel = created;
+    }
+    const ok = await (await channel).checkQueue(queue);
+    return ok.messageCount;
+  } catch {
+    return null;
+  }
+}
+/**
  * Publishes one persistent message and resolves only when the broker has confirmed it.
  * While the broker is away the message waits in memory; after 10 s the promise rejects
  * (the message may still arrive later, which at-least-once delivery allows).

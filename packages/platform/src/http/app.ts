@@ -6,6 +6,7 @@ import { clock } from "../clock.js";
 import type { Config } from "../config.js";
 import { logger } from "../logger.js";
 import { currentTraceId, newTraceId, runInTrace } from "../trace.js";
+import { readyCount } from "../bus/connection.js";
 import { buildBusDeps } from "../runtime.js";
 import { controlRouter } from "./control.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
@@ -94,7 +95,8 @@ export function createApp(deps: AppDeps): Express {
 
   const queues = queuesOf(config.SERVICE_NAME, deps.queues);
   const mgmt = createMgmtClient(config);
-  app.use("/ops", opsRouter({ service: config.SERVICE_NAME, pool: deps.pool, queues, mgmt }));
+  const busDeps = app.locals.busDeps as ReturnType<typeof buildBusDeps>;
+  app.use("/ops", opsRouter({ service: config.SERVICE_NAME, pool: deps.pool, queues, mgmt, readyCount: (q) => readyCount(busDeps, q) }));
   if (config.CONTROL_API) {
     app.use("/control", controlRouter({ pool: deps.pool, queues, mgmt, resetTables: deps.resetTables }));
   }

@@ -14,9 +14,21 @@ export interface OpsDeps {
   pool: pg.Pool;
   queues: string[];
   mgmt: MgmtClient;
+  /** Exact ready count from the broker (AMQP passive declare); null when it cannot be read. */
+  readyCount?: (queue: string) => Promise<number | null>;
 }
 
 const UNDEFINED_TABLE = "42P01";
+
+/**
+ * Management statistics lag behind the queue (refreshed about every 5 s, later under load), so a fresh burst can
+ * read as 0. The broker's exact ready count, when it could be read, wins whenever it is larger: never "quiet"
+ * while messages wait. Unacked comes from the statistics only (bounded by the consumers' prefetch).
+ */
+export function mergeReady<T extends { exists: boolean; ready: number }>(depth: T, exact: number | null): T {
+  if (exact === null) return depth;
+  return { ...depth, exists: true, ready: Math.max(depth.ready, exact) };
+}
 
 async function selectIfTable(pool: pg.Pool, text: string, values: unknown[]): Promise<Record<string, unknown>[]> {
   try {
@@ -100,7 +112,10 @@ export function opsRouter(deps: OpsDeps): Router {
   router.get("/queues", async (_req, res) => {
     const names = deps.queues.flatMap((q) => [q, dlqOf(q)]);
     const [queues, outbox] = await Promise.all([
-      Promise.all(names.map(async (name) => ({ name, ...(await deps.mgmt.depth(name)) }))),
+      Promise.all(names.map(async (name) => {
+        const [depth, exact] = await Promise.all([deps.mgmt.depth(name), deps.readyCount ? deps.readyCount(name) : Promise.resolve(null)]);
+        return { name, ...mergeReady(depth, exact) };
+      })),
       outboxBacklog(deps.pool),
     ]);
     res.json({ queues, outbox });
