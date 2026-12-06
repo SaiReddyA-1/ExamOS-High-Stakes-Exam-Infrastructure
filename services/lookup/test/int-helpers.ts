@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import amqplib from "amqplib";
-import { createDb, initPlatform, loadConfig, signToken, type Config } from "@ph/platform";
+import { clock, createDb, initPlatform, loadConfig, signToken, type Config } from "@ph/platform";
+import { syntheticDob } from "../src/domain/synthetic.js";
 import { SNAPSHOT_BUCKET, encodeSnapshotLine, snapshotKey, type SnapshotEntry } from "@ph/contracts";
 import { storage } from "@ph/platform";
 
@@ -74,7 +75,14 @@ export async function inChunks<T, R>(items: T[], width: number, fn: (item: T) =>
 }
 
 export const candidateId = (n: number): string => `C${String(n).padStart(7, "0")}`;
-export const dobOf = (n: number): string => new Date(Date.UTC(1990, 0, 1) + (n % 9000) * 86_400_000).toISOString().slice(0, 10);
+export const dobOf = (n: number): string => syntheticDob(n);
+
+/** An ISO time `ms` after `baseIso`. */
+export function isoPlus(baseIso: string, ms: number): string {
+  const d = new Date(0);
+  d.setTime(Date.parse(baseIso) + ms);
+  return d.toISOString();
+}
 
 // ---- processes, started through the stack script (the same commands a person types) ----
 
@@ -109,7 +117,7 @@ export async function openPublisher(ctx: Ctx): Promise<Publisher> {
   const ch = await conn.createConfirmChannel();
   return {
     event: (type, subject, payload, version = 1, id = randomUUID()) => {
-      const env = { id, type, version, occurredAt: new Date().toISOString(), producer: "test", traceId: randomUUID(), subject, payload };
+      const env = { id, type, version, occurredAt: clock.iso(), producer: "test", traceId: randomUUID(), subject, payload };
       return new Promise((resolve, reject) => {
         ch.publish("ph.events", `${type}.v${version}`, Buffer.from(JSON.stringify(env)), {
           persistent: true, contentType: "application/json", messageId: env.id, type, headers: { "x-trace-id": env.traceId },
@@ -127,7 +135,7 @@ export function confirmed(n: number): Record<string, unknown> {
   const id = candidateId(n);
   return {
     candidateId: id, name: `Test Person ${n}`, dob: dobOf(n), phone: "9000000000", whatsappOptIn: false,
-    districtPrefs: ["D1", "D2", "D3"], needs: { groundFloor: false, scribe: false }, appliedAt: new Date().toISOString(),
+    districtPrefs: ["D1", "D2", "D3"], needs: { groundFloor: false, scribe: false }, appliedAt: clock.iso(),
     photo: { version: 1, objectKey: "photos/x.png", sha256: "a".repeat(64) }, postPrefs: [],
   };
 }

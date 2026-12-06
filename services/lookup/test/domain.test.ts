@@ -71,6 +71,13 @@ describe("synthetic data", () => {
     expect(syntheticDob(31)).toBe("1990-02-01");
     expect(candidateIdOf(42)).toBe("C0000042");
   });
+  it("matches the calendar for every one of the 9,000 days", () => {
+    const d = new Date(0);
+    for (let n = 0; n < 9000; n += 1) {
+      d.setTime(Date.UTC(1990, 0, 1) + n * 86_400_000);
+      expect(syntheticDob(n)).toBe(d.toISOString().slice(0, 10));
+    }
+  });
   it("is deterministic for a seed and changes with it", () => {
     expect(syntheticBody(7, 1, 100)).toEqual(syntheticBody(7, 1, 100));
     expect(syntheticBody(7, 1, 100)).not.toEqual(syntheticBody(7, 2, 100));

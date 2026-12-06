@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { redis, signToken, storage } from "@ph/platform";
+import { clock, redis, signToken, storage } from "@ph/platform";
 import {
-  advanceClock, apiIsUp, candidateId, confirmed, dobOf, http, inChunks, killProc, openPublisher, putSnapshot, qrToken, setup,
+  advanceClock, apiIsUp, candidateId, confirmed, dobOf, http, inChunks, isoPlus, killProc, openPublisher, putSnapshot, qrToken, setup,
   snapshotEntry, startProc, tokenFor, waitFor, type Ctx, type Publisher,
 } from "./int-helpers.js";
 
@@ -65,7 +65,7 @@ describe("publish gate with scoring stopped", () => {
     }
     const snap = await putSnapshot(1, Array.from({ length: N }, (_, i) => snapshotEntry(i + 1)));
     const now = (await http<{ now: string }>(ctx, "POST", "/control/clock", { body: { advanceMs: 0 } })).body.now;
-    publishAt = new Date(Date.parse(now) + 10 * 60_000).toISOString();
+    publishAt = isoPlus(now, 10 * 60_000);
     approvedEventId = randomUUID();
     await pub.event("result.revision.approved", "revision-1", {
       revisionNo: 1, kind: "provisional", reason: "first publication", publishAt, snapshot: snap, keyVersions: { S1: 1, S2: 1, S3: 1 },
@@ -150,9 +150,9 @@ describe("failed attempts", () => {
 describe("admit cards and the QR check", () => {
   const card = (id: string, cardId: string, version: number, token: string) => ({
     cardId, candidateId: id, cardVersion: version, assignmentVersion: version, photoVersion: 1, objectKey: `cards/${cardId}.pdf`, qrToken: token,
-    reason: "bulk", centreId: "K1", centreName: "North School", shiftId: "S2", seatNo: 10 + version, maskedName: "T*** P****", issuedAt: new Date().toISOString(),
+    reason: "bulk", centreId: "K1", centreName: "North School", shiftId: "S2", seatNo: 10 + version, maskedName: "T*** P****", issuedAt: clock.iso(),
   });
-  const invalidated = (id: string, cardId: string, version: number, token = "") => ({ cardId, candidateId: id, cardVersion: version, status: "superseded", reason: `replaced ${token}`, at: new Date().toISOString() });
+  const invalidated = (id: string, cardId: string, version: number, token = "") => ({ cardId, candidateId: id, cardVersion: version, status: "superseded", reason: `replaced ${token}`, at: clock.iso() });
   const settled = async (token: string, want: string): Promise<Verify> => waitFor(`${token} ${want}`, async () => {
     const v = (await verify(token)).body;
     return v.status === want ? v : undefined;
@@ -203,7 +203,7 @@ describe("admit cards and the QR check", () => {
       shift: { id: "S2", date: "2026-12-20", reportingTime: "08:00" }, seatNo: 17, seatType: "general", reason: "initial", runId: "r1", previous: null,
     });
     await pub.event("admitcard.issued", id, {
-      card: { id: "card-d1", version: 1, objectKey: "cards/card-d1.pdf", qrToken: t, issuedAt: new Date().toISOString() },
+      card: { id: "card-d1", version: 1, objectKey: "cards/card-d1.pdf", qrToken: t, issuedAt: clock.iso() },
       candidate: { id, maskedName: "T*** P****" },
       seat: { centreId: "K1", centreName: "North School", shiftId: "S2", seatNo: 17, assignmentVersion: 1 },
       photoVersion: 1, cause: "bulk",
@@ -270,7 +270,7 @@ describe("helpdesk, departments, alerts", () => {
       snapshotEntry(3, { rank: 3, selectedPost: null }),
     ]);
     const now = (await http<{ now: string }>(ctx, "POST", "/control/clock", { body: { advanceMs: 0 } })).body.now;
-    const later = new Date(Date.parse(now) + 5 * 60_000).toISOString();
+    const later = isoPlus(now, 5 * 60_000);
     await pub.event("result.revision.approved", "revision-2", {
       revisionNo: 2, kind: "correction", reason: "normalisation corrected", publishAt: later, snapshot: snap, keyVersions: { S1: 1, S2: 1, S3: 1 },
       normalisationVersion: 2, supersedes: 1, changedCount: 2,
@@ -358,7 +358,7 @@ describe("rebuild and synthetic data", () => {
 
   it("loads a synthetic revision for the load test and serves it", async () => {
     const now = (await http<{ now: string }>(ctx, "POST", "/control/clock", { body: { advanceMs: 0 } })).body.now;
-    const r = await http<{ revisionNo: number }>(ctx, "POST", "/control/synthetic-revision", { body: { count: 2000, seed: 7, publishAt: new Date(Date.parse(now) - 1000).toISOString() } });
+    const r = await http<{ revisionNo: number }>(ctx, "POST", "/control/synthetic-revision", { body: { count: 2000, seed: 7, publishAt: isoPlus(now, -1000) } });
     expect(r.status).toBe(201);
     expect(r.body.revisionNo).toBe(3);
     const hit = await lookup(1500);
