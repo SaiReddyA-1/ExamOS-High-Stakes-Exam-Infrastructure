@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import type { StatusLook } from "./status";
 import { StatusBadge } from "./ui";
+import { browserNowMs } from "../lib/clock";
 
 /* ---------- Page heading: one h1, focus moves here on route change ---------- */
 
@@ -67,24 +68,24 @@ export function Countdown({
   onZero?: () => void;
   label?: string;
 }) {
-  const offset = useRef(Date.parse(serverNowIso) - Date.now());
+  const offset = useRef(Date.parse(serverNowIso) - browserNowMs());
   const target = Date.parse(targetIso);
-  const remaining = () => target - (Date.now() + offset.current);
+  const remaining = () => target - (browserNowMs() + offset.current);
   const [left, setLeft] = useState(remaining);
   const [spoken, setSpoken] = useState("");
   const fired = useRef(false);
   const said = useRef(new Set<string>());
 
   useEffect(() => {
-    offset.current = Date.parse(serverNowIso) - Date.now();
+    offset.current = Date.parse(serverNowIso) - browserNowMs();
     fired.current = false;
     said.current = new Set();
-    setLeft(target - (Date.now() + offset.current));
+    setLeft(target - (browserNowMs() + offset.current));
   }, [serverNowIso, target]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      const r = target - (Date.now() + offset.current);
+      const r = target - (browserNowMs() + offset.current);
       setLeft(r);
       const sec = Math.floor(r / 1000);
       const say = (k: string, text: string) => {

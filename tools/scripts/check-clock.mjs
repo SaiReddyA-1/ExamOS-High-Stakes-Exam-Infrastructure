@@ -5,7 +5,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 
-const ALLOWED = "packages/platform/src/clock.ts";
+const ALLOWED_FILES = ["packages/platform/src/clock.ts", "web/src/lib/clock.ts"];
+const ALLOWED = ALLOWED_FILES.join(" or ");
 // Patterns are assembled so this file does not match itself.
 const BS = String.fromCharCode(92);
 const nowCall = new RegExp("Date" + BS + ".now" + BS + "s*" + BS + "(");
@@ -22,7 +23,7 @@ const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
 })
   .split("\0")
   .filter(Boolean)
-  .filter((f) => [".ts", ".tsx"].includes(extname(f)) && f !== ALLOWED);
+  .filter((f) => [".ts", ".tsx"].includes(extname(f)) && !ALLOWED_FILES.includes(f));
 
 let failures = 0;
 for (const file of files) {

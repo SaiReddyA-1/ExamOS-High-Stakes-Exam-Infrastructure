@@ -1,3 +1,4 @@
+import { dateFromMs } from "../lib/clock";
 import {
   useEffect,
   useId,
@@ -106,7 +107,7 @@ export function dobToIso(v: DobValue): string | null {
   const d = Number(v.d);
   const m = Number(v.m);
   const y = Number(v.y);
-  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dt = dateFromMs(Date.UTC(y, m - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
