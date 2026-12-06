@@ -1,6 +1,8 @@
 // Drift found by the G1 gate runs (five scenarios, three seeds, full compose stack). Each test failed before its fix.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSimulatorClients, HUB_RUN_TIMEOUT_MS } from "../src/clients/simulators.js";
+import { explainProblems } from "../src/invariants/inv07.js";
+import type { KeyRecord } from "../src/world.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -17,5 +19,32 @@ describe("hub upload and resume wait for the whole hub run (S7 seed 1 r2: the 15
     await sims.hub.ledger();
     expect(timeouts).toEqual([HUB_RUN_TIMEOUT_MS, HUB_RUN_TIMEOUT_MS, 15_000]);
     expect(HUB_RUN_TIMEOUT_MS).toBeGreaterThanOrEqual(300_000);
+  });
+});
+
+// S10 seed 1 r2: scoring lists every question whose key changed (PLAN R-HD2), with delta 0.00 where this
+// candidate's mark stayed the same; the oracle called each of those a violation (436 entries).
+
+describe("INV7 explanation lists key changes that left a mark unchanged", () => {
+  const marking = { correct: "4", wrong: "-1", blank: "0" };
+  const k1: KeyRecord = { shiftId: "S1", keyVersion: 1, final: false, marking, items: [{ questionNo: 1, accepted: ["A"] }, { questionNo: 2, accepted: ["B"] }, { questionNo: 3, accepted: ["C"] }] };
+  const k2: KeyRecord = { shiftId: "S1", keyVersion: 2, final: true, marking, items: [{ questionNo: 1, accepted: ["B"] }, { questionNo: 2, accepted: ["B"] }, { questionNo: 3, accepted: ["C"] }] };
+  const keys = new Map([["S1|1", k1], ["S1|2", k2]]);
+  const answers = "CBC";   // question 1: C is wrong on both keys, so its mark does not change
+  const prev = { candidateId: "C0000001", shiftId: "S1", keyVersion: 1, raw: "7.00", normalised: null, rank: null };
+  const next = (questions: { questionNo: number; delta: string }[]) => ({
+    ...prev, keyVersion: 2, changed: true,
+    explanation: { previousRevision: 1, rawBefore: "7.00", rawAfter: "7.00", normalisedBefore: null, normalisedAfter: null, normalisationNote: null,
+      questions: questions.map((q) => ({ ...q, yourAnswer: answers[q.questionNo - 1], before: "-1.00", after: "-1.00" })) },
+  });
+
+  it("accepts a key-changed question listed with delta 0", () => {
+    expect(explainProblems(next([{ questionNo: 1, delta: "0.00" }]) as never, prev as never, answers, keys)).toEqual([]);
+  });
+  it("still fails a key-changed question listed with a delta when the mark did not change", () => {
+    expect(explainProblems(next([{ questionNo: 1, delta: "+1.00" }]) as never, prev as never, answers, keys)).toHaveLength(1);
+  });
+  it("still fails a listed question whose key and mark did not change", () => {
+    expect(explainProblems(next([{ questionNo: 2, delta: "0.00" }]) as never, prev as never, answers, keys)).toEqual(["question 2 is listed but neither its key nor its mark changed"]);
   });
 });

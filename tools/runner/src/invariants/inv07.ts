@@ -31,7 +31,23 @@ export function evaluateRevisionList(items: readonly RevisionSummary[], built: r
 const differs = (a: SnapshotEntry, b: SnapshotEntry) =>
   a.raw !== b.raw || a.normalised !== b.normalised || a.rank !== b.rank || a.selectedPost !== b.selectedPost;
 
-// Questions listed in the explanation must be exactly those whose mark changed, with that change.
+// Questions whose key item differs between two key versions (another accepted answer, or dropped).
+export function keyChangedQuestions(before: KeyRecord, after: KeyRecord): Set<number> {
+  const b = new Map(before.items.map((i) => [i.questionNo, i]));
+  const out = new Set<number>();
+  for (const item of after.items) {
+    const old = b.get(item.questionNo);
+    if (!old) continue;
+    const same = (old.dropped ?? false) === (item.dropped ?? false) && old.accepted.length === item.accepted.length && old.accepted.every((o, i) => o === item.accepted[i]);
+    if (!same) out.add(item.questionNo);
+  }
+  return out;
+}
+
+// Questions listed in the explanation: every question whose mark changed, with that change. PLAN R-HD2 also has
+// the explanation show each question whose key changed, with the candidate's answer and the mark difference, so
+// such a question may be listed when its mark did not change for this candidate, but only with a delta of 0.
+// A listed question whose key did not change and whose mark did not change is still a violation.
 export function explainProblems(next: SnapshotEntry, prev: SnapshotEntry, answers: string | undefined, keys: ReadonlyMap<string, KeyRecord>): string[] {
   const ex = next.explanation;
   if (!next.changed) return ["entry differs from the previous revision but changed is false"];
@@ -49,7 +65,12 @@ export function explainProblems(next: SnapshotEntry, prev: SnapshotEntry, answer
     if (got === undefined) out.push(`question ${q} changed the mark but is not listed`);
     else if (parseDelta(got) !== d) out.push(`question ${q} delta ${got} differs from the oracle`);
   }
-  for (const q of listed.keys()) if (!want.has(q)) out.push(`question ${q} is listed but its mark did not change`);
+  const keyChanged = keyChangedQuestions(before, after);
+  for (const [q, d] of listed) {
+    if (want.has(q)) continue;
+    if (!keyChanged.has(q)) out.push(`question ${q} is listed but neither its key nor its mark changed`);
+    else if (parseDelta(d) !== 0n) out.push(`question ${q} is listed with delta ${d}, but its mark did not change`);
+  }
   return out;
 }
 
