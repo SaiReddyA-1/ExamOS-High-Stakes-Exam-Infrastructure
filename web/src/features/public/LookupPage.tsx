@@ -68,13 +68,12 @@ function ResultView({ data }: { data: Extract<LookupResponse, { published: true 
           ) : null}
         </div>
         <KeyValue
-          columns={2}
           items={[
             { label: "Raw marks", value: e.raw, mono: true },
             { label: "Normalised marks", value: e.normalised ?? "Not yet calculated", mono: e.normalised !== null },
             { label: "Rank", value: e.rank === null ? "Not ranked" : String(e.rank), mono: e.rank !== null },
             { label: "Shift", value: e.shiftId, mono: true },
-            { label: "Correct / wrong / blank", value: `${e.correct} / ${e.wrong} / ${e.blank}`, mono: true },
+            { label: "Answers", value: `${e.correct} correct, ${e.wrong} wrong, ${e.blank} blank` },
             { label: "Published", value: fmtDateTime(cur.publishAt) },
           ]}
         />
@@ -87,7 +86,6 @@ function ResultView({ data }: { data: Extract<LookupResponse, { published: true 
           <thead>
             <tr>
               <th scope="col">Revision</th>
-              <th scope="col">Kind</th>
               <th scope="col">Published</th>
               <th scope="col">Reason</th>
               <th scope="col" className="num">
@@ -101,8 +99,7 @@ function ResultView({ data }: { data: Extract<LookupResponse, { published: true 
           <tbody>
             {history.map((r) => (
               <tr key={r.revisionNo}>
-                <td className="mono-cell">{r.revisionNo}</td>
-                <td>{KIND[r.kind]}</td>
+                <td className="mono-cell">{r.revisionNo} · {KIND[r.kind]}</td>
                 <td className="mono-cell">{fmtDateTime(r.publishAt)}</td>
                 <td>{r.reason || "None given"}</td>
                 <td className="num">{r.entry.normalised ?? r.entry.raw}</td>

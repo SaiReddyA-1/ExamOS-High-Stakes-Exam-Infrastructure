@@ -7,6 +7,7 @@ export const router = createBrowserRouter([
   {
     element: <Shell />,
     errorElement: <RouteError />,
+    hydrateFallbackElement: <p className="sr-only" role="status">Loading</p>,
     children: [
       { index: true, lazy: async () => ({ Component: (await import("../features/public/LookupPage")).LookupPage }) },
       { path: "verify/:token", lazy: async () => ({ Component: (await import("../features/public/VerifyPage")).VerifyPage }) },

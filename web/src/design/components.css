@@ -661,3 +661,12 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ids inside tables stay on one line; the table scrolls instead of breaking them */
+.table .monoid {
+  white-space: nowrap;
+}
+.table .monoid-value {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}

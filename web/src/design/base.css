@@ -96,8 +96,7 @@ h1:focus {
   outline: none;
 }
 h1:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
+  outline: none; /* h1 is focused programmatically on route change and is not a control */
 }
 
 .mono {
