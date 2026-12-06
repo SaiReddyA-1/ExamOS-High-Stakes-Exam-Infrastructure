@@ -181,7 +181,7 @@ kbd {
   border: 0;
   border-left: 3px solid transparent;
   min-width: 0;
-  transition: background-color var(--dur-base) var(--ease-out);
+  transition: background-color var(--dur-fast) ease;
 }
 .rv-row-check {
   background: var(--warning-tint);

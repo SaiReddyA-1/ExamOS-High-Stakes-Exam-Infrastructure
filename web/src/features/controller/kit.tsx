@@ -351,6 +351,7 @@ interface ToastItem {
   id: number;
   tone: "success" | "danger" | "info";
   text: string;
+  leaving?: boolean;
 }
 const ToastCtx = createContext<(tone: ToastItem["tone"], text: string) => void>(() => undefined);
 export const useToast = () => useContext(ToastCtx);
@@ -358,7 +359,10 @@ export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
-  const dismiss = useCallback((id: number) => setItems((l) => l.filter((t) => t.id !== id)), []);
+  const dismiss = useCallback((id: number) => {
+    setItems((l) => l.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    window.setTimeout(() => setItems((l) => l.filter((t) => t.id !== id)), 150);
+  }, []);
   const push = useCallback(
     (tone: ToastItem["tone"], text: string) => {
       const id = ++seq.current;
@@ -373,7 +377,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="ck-toasts on-inverse">
         {items.map((t) => (
-          <div key={t.id} className={`ck-toast ck-toast-${t.tone}`} role={t.tone === "danger" ? "alert" : "status"}>
+          <div key={t.id} className={`ck-toast ck-toast-${t.tone}`} data-leaving={t.leaving ? "true" : undefined} role={t.tone === "danger" ? "alert" : "status"}>
             <Icon name={t.tone === "danger" ? "alert" : t.tone === "success" ? "check" : "info"} size={18} />
             <span>{t.text}</span>
             <button type="button" className="ck-toast-x" aria-label="Dismiss message" onClick={() => dismiss(t.id)}>

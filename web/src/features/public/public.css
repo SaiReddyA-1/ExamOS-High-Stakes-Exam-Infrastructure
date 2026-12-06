@@ -41,7 +41,7 @@
   font-weight: 500;
   font-size: var(--type-md);
   cursor: pointer;
-  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 .seg-item + .seg-item {
   border-left: 1px solid var(--border-strong);
