@@ -283,7 +283,9 @@ export function ObjectionsPage() {
                               <span className="muted">Fee order not found</span>
                             )
                           ) : (
-                            <span className="mono">{rupees(feeAmount)} paid</span>
+                            <span>
+                              <span className="mono">{rupees(feeAmount)}</span> paid
+                            </span>
                           )}
                         </td>
                         <td data-label="Outcome">

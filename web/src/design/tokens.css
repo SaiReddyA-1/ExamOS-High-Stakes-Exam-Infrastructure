@@ -40,7 +40,18 @@
   --neutral-tint: #eaecef;
   --neutral-edge: #7c8490;
 
-  /* type */
+  /* type scale (px): 12, 13, 14, 16, 20, 24, 32, 40; staff h1 and the verify stamp are the only extras */
+  --type-xs: 12px;
+  --type-sm: 13px;
+  --type-md: 14px;
+  --type-body: 16px;
+  --type-h2: 20px;
+  --type-h1: 24px;
+  --type-title: 32px;
+  --type-countdown: 40px;
+  --type-h1-staff: 28px;
+  --type-stamp: 56px;
+  --type-stamp-sm: 44px;
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 

@@ -63,9 +63,9 @@ export function RevisionsPage() {
                 <td>
                   <StatusTag status={r.status} />
                 </td>
-                <td className="mono-cell">{r.publishAt ? fmtDateTime(r.publishAt) : <span className="ck-muted">Not scheduled</span>}</td>
+                <td className={r.publishAt ? "mono-cell" : "nowrap-cell"}>{r.publishAt ? fmtDateTime(r.publishAt) : <span className="ck-muted">Not scheduled</span>}</td>
                 <td className="num">{fmtInt(r.entryCount)}</td>
-                <td className="mono-cell">{r.supersedes ? `Revision ${r.supersedes}` : <span className="ck-muted">None</span>}</td>
+                <td className={r.supersedes ? "mono-cell" : "nowrap-cell"}>{r.supersedes ? `Revision ${r.supersedes}` : <span className="ck-muted">None</span>}</td>
               </tr>
             ))}
           </tbody>

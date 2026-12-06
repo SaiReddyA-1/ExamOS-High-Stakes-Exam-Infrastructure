@@ -66,7 +66,7 @@ export function ReviewQueuePage() {
                   <tr key={it.sheetId}>
                     <td className="mono-cell">{it.sheetId.slice(0, 13)}</td>
                     <td className="mono-cell">{it.shiftId}</td>
-                    <td className="mono-cell">{it.candidateId ?? <span className="ck-muted">Not printed on sheet</span>}</td>
+                    <td className={it.candidateId ? "mono-cell" : "nowrap-cell"}>{it.candidateId ?? <span className="ck-muted">Not printed on sheet</span>}</td>
                     <td className="ck-wrap">
                       <Badge look={REASON[it.reason].look} />
                       <span className="ck-hint"> {REASON[it.reason].hint}</span>

@@ -30,7 +30,7 @@
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   color: var(--muted);
   font-weight: 500;
-  font-size: 15px;
+  font-size: var(--type-md);
   text-decoration: none;
   transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out),
     border-color var(--dur-base) var(--ease-out);
@@ -47,7 +47,7 @@
 }
 .ck-nav-badge {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--type-xs);
   padding: 0 6px;
   border-radius: var(--radius-sm);
   background: var(--warning-tint);
@@ -80,7 +80,7 @@
   gap: 4px;
 }
 .ck-head .page-title {
-  font-size: 28px;
+  font-size: var(--type-h1-staff);
   line-height: 36px;
 }
 .ck-head-actions {
@@ -120,7 +120,7 @@
     padding: 20px 16px 48px;
   }
   .ck-head .page-title {
-    font-size: 24px;
+    font-size: var(--type-h1);
     line-height: 32px;
   }
 }
@@ -131,7 +131,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 18px;
   color: var(--muted);
 }
@@ -193,7 +193,7 @@
   background: var(--danger-text);
 }
 .ck-progress-text {
-  font-size: 12px;
+  font-size: var(--type-xs);
   line-height: 16px;
   color: var(--muted);
   white-space: nowrap;
@@ -219,7 +219,7 @@
   gap: 2px;
 }
 .ck-stat dt {
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 18px;
   font-weight: 500;
   color: var(--muted);
@@ -230,12 +230,18 @@
   flex-direction: column;
 }
 .ck-stat-value {
-  font-size: 24px;
+  font-size: var(--type-h1);
   line-height: 32px;
   font-weight: 500;
 }
+.ck-stat-word {
+  font-size: var(--type-md);
+  line-height: 32px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .ck-stat-hint {
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 18px;
   color: var(--muted);
 }
@@ -379,7 +385,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  font-size: 13px;
+  font-size: var(--type-sm);
   color: var(--muted);
 }
 
@@ -415,7 +421,7 @@
   font-weight: 600;
 }
 .ck-tab-count {
-  font-size: 12px;
+  font-size: var(--type-xs);
   padding: 0 6px;
   border-radius: var(--radius-sm);
   background: var(--sunken);
@@ -438,7 +444,7 @@
   gap: 16px;
 }
 .ck-dialog-title {
-  font-size: 20px;
+  font-size: var(--type-h2);
   line-height: 28px;
 }
 .ck-dialog-body {
@@ -478,7 +484,7 @@
   color: var(--on-inverse);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
-  font-size: 14px;
+  font-size: var(--type-md);
   line-height: 20px;
   animation: rise-in var(--dur-base) var(--ease-out) both;
 }
@@ -545,7 +551,7 @@
   font-weight: 600;
 }
 .ck-check-detail {
-  font-size: 14px;
+  font-size: var(--type-md);
   line-height: 20px;
   color: var(--muted);
 }
@@ -562,7 +568,7 @@
   background: var(--sunken);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-xs);
   line-height: 18px;
   white-space: pre-wrap;
   word-break: break-word;
@@ -619,7 +625,7 @@
   font-weight: 600;
 }
 .ck-tl-meta {
-  font-size: 13px;
+  font-size: var(--type-sm);
   color: var(--muted);
 }
 
@@ -635,7 +641,7 @@
   }
 }
 .ck-hint {
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 18px;
   color: var(--muted);
 }
@@ -646,10 +652,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 24px;
-  font-size: 14px;
+  font-size: var(--type-md);
 }
 .ck-kv-inline dt {
-  font-size: 12px;
+  font-size: var(--type-xs);
   color: var(--muted);
   font-weight: 500;
 }
@@ -674,7 +680,7 @@
   background: transparent;
   white-space: nowrap;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--type-md);
 }
 .ck-stage-n {
   display: inline-block;
@@ -690,7 +696,7 @@
   max-width: 220px;
 }
 .ck-stage-count {
-  font-size: 16px;
+  font-size: var(--type-body);
   line-height: 24px;
   font-weight: 500;
 }

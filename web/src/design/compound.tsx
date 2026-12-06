@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import type { StatusLook } from "./status";
 import { StatusBadge } from "./ui";
@@ -107,7 +107,7 @@ export function Countdown({
 
   const p = parts(left);
   const cells: Array<[string, string]> = [
-    [String(p.d), "days"],
+    [two(p.d), "days"],
     [two(p.h), "hours"],
     [two(p.m), "minutes"],
     [two(p.s), "seconds"],
@@ -117,11 +117,19 @@ export function Countdown({
       <p className="overline">{label}</p>
       <div className="countdown-cells" aria-hidden="true">
         {cells.map(([v, l], i) => (
-          <div className="countdown-cell" key={l}>
-            <span className="countdown-digit mono">{v}</span>
-            <span className="countdown-unit">{l}</span>
-            {i < 3 ? <span className="countdown-sep mono">:</span> : null}
-          </div>
+          <Fragment key={l}>
+            <span className="countdown-digit mono" style={{ gridColumn: 2 * i + 1, gridRow: 1 }}>
+              {v}
+            </span>
+            <span className="countdown-unit" style={{ gridColumn: 2 * i + 1, gridRow: 2 }}>
+              {l}
+            </span>
+            {i < 3 ? (
+              <span className="countdown-sep mono" style={{ gridColumn: 2 * i + 2, gridRow: 1 }}>
+                :
+              </span>
+            ) : null}
+          </Fragment>
         ))}
       </div>
       <p className="sr-only">

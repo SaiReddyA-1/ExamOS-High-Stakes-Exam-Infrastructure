@@ -275,7 +275,7 @@ export function ResultsPage() {
               </span>
               <span>
                 Normalisation version{" "}
-                {e.normalisationVersion === null ? <span className="mono">Not yet</span> : <MonoId value={String(e.normalisationVersion)} label="Copy normalisation version" />}
+                {e.normalisationVersion === null ? <span>Not yet</span> : <MonoId value={String(e.normalisationVersion)} label="Copy normalisation version" />}
               </span>
               <span>
                 Shift <MonoId value={e.shiftId} label="Copy shift" />

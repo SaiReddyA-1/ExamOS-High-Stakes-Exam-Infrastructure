@@ -203,7 +203,7 @@ function AlertsTab() {
                     </td>
                     <td className="mono-cell">{a.code}</td>
                     <td className="ck-wrap">{a.message}</td>
-                    <td className="mono-cell" title={fmtDateTime(a.occurredAt)}>
+                    <td className="nowrap-cell" title={fmtDateTime(a.occurredAt)}>
                       {fmtAgo(a.occurredAt)}
                     </td>
                     <td>{trace(a) ? <ShortHash value={trace(a)} label={`Copy trace id of alert ${a.code}`} /> : <span className="ck-muted">None</span>}</td>

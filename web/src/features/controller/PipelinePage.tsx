@@ -30,7 +30,9 @@ function StepRow({ s }: { s: PipelineStep }) {
         <div className="ck-tl-head">
           <span className="ck-tl-title">{title}</span>
           <StatusTag status={s.status} />
-          {s.attempts > 0 ? <span className="ck-tl-meta mono">{s.attempts === 1 ? "1 attempt" : `${s.attempts} attempts`}</span> : null}
+          {s.attempts > 0 ? <span className="ck-tl-meta">
+              <span className="mono">{s.attempts}</span> {s.attempts === 1 ? "attempt" : "attempts"}
+            </span> : null}
         </div>
         {c ? (
           <div style={{ maxWidth: 360, marginTop: 6 }}>

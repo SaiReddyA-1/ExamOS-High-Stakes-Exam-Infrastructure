@@ -20,7 +20,7 @@
   gap: 10px;
   color: var(--text);
   font-weight: 600;
-  font-size: 20px;
+  font-size: var(--type-h2);
   letter-spacing: -0.01em;
   text-decoration: none;
 }
@@ -42,7 +42,7 @@
   border-bottom: 2px solid transparent;
   color: var(--muted);
   font-weight: 500;
-  font-size: 15px;
+  font-size: var(--type-md);
   text-decoration: none;
   transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
@@ -103,13 +103,13 @@
   gap: 8px;
 }
 .page-title {
-  font-size: 32px;
+  font-size: var(--type-title);
   line-height: 40px;
   letter-spacing: -0.015em;
 }
 @media (max-width: 639px) {
   .page-title {
-    font-size: 26px;
+    font-size: var(--type-h1);
     line-height: 34px;
   }
 }
@@ -130,12 +130,12 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 32px;
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 18px;
   color: var(--muted);
 }
 .footer-inner .footer-time {
-  font-size: 13px;
+  font-size: var(--type-sm);
   line-height: 18px;
 }
 .footer-wide {
@@ -199,7 +199,7 @@
 }
 .whoami-role {
   color: var(--on-inverse-muted);
-  font-size: 13px;
+  font-size: var(--type-sm);
   font-weight: 500;
 }
 @media (max-width: 639px) {

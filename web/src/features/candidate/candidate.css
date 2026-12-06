@@ -52,7 +52,7 @@
   }
   .cnav a {
     padding: 0 10px;
-    font-size: 14px;
+    font-size: var(--type-md);
   }
   .cbody {
     gap: 24px;
@@ -106,7 +106,7 @@
   font-weight: 500;
 }
 .check-hint {
-  font-size: 14px;
+  font-size: var(--type-md);
   color: var(--muted);
 }
 .form-grid {
@@ -137,7 +137,7 @@
 .form-section > legend {
   float: left;
   width: 100%;
-  font-size: 18px;
+  font-size: var(--type-body);
   line-height: 26px;
   font-weight: 600;
   padding: 0;
@@ -162,7 +162,7 @@
   padding: 16px 20px;
 }
 .error-summary h2 {
-  font-size: 16px;
+  font-size: var(--type-body);
   line-height: 24px;
   margin-bottom: 8px;
 }
@@ -194,7 +194,7 @@
   gap: 16px;
 }
 .dialog-title {
-  font-size: 20px;
+  font-size: var(--type-h2);
   line-height: 28px;
 }
 .dialog-text {
@@ -230,14 +230,14 @@
 .amount {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 40px;
+  font-size: var(--type-countdown);
   line-height: 48px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 @media (max-width: 639px) {
   .amount {
-    font-size: 32px;
+    font-size: var(--type-title);
     line-height: 40px;
   }
 }
@@ -318,7 +318,7 @@
 }
 .progress-label {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-sm);
 }
 
 /* ---------- results ---------- */
@@ -362,7 +362,7 @@
   }
 }
 .why-sentence {
-  font-size: 17px;
+  font-size: var(--type-body);
   line-height: 26px;
   max-width: 62ch;
 }

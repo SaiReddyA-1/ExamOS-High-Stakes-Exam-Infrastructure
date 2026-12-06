@@ -155,12 +155,12 @@ export function ProgressBar({
 
 /* ---------- stat ---------- */
 
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
+export function Stat({ label, value, hint, tone, plain }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone; plain?: boolean }) {
   return (
     <div className={`ck-stat${tone ? ` ck-stat-${tone}` : ""}`}>
       <dt>{label}</dt>
       <dd>
-        <span className="ck-stat-value mono">{value}</span>
+        <span className={plain ? "ck-stat-value ck-stat-word" : "ck-stat-value mono"}>{value}</span>
         {hint ? <span className="ck-stat-hint">{hint}</span> : null}
       </dd>
     </div>
