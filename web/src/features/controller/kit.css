@@ -755,6 +755,12 @@
 .ck-check-info svg {
   color: var(--info-text);
 }
+.ck-table tbody th.ck-stage-name {
+  border-top: 1px solid var(--border);
+}
+.ck-table tbody tr:first-child th.ck-stage-name {
+  border-top: 0;
+}
 .ck-table th.ck-stage-name {
   background: transparent;
   white-space: nowrap;
@@ -821,4 +827,14 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--text);
+}
+.ck-inline-field .field-row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+@media (max-width: 639px) {
+  .ck-echo {
+    min-height: 0;
+    white-space: normal;
+  }
 }

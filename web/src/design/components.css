@@ -346,7 +346,7 @@
 .kv-2 {
   grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) minmax(110px, 160px) minmax(0, 1fr);
   column-gap: 0;
-  align-items: baseline;
+  align-items: start;
 }
 .kv-2 .kv-row {
   display: contents;
