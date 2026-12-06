@@ -56,28 +56,225 @@ Each invariant is enforced first by the database where a rule can be a constrain
 
 ## Architecture
 
+Four diagrams show how the system is put together. Each one is drawn from the code and the compose file. Process-level detail, what Redis holds and the object-store layout are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+### 1. System context and containers
+
+Browsers reach one web container: nginx serves the React app and proxies `/api/<service>/` to the eight services. Services talk to each other only through RabbitMQ events and jobs, never through each other's databases.
+
+```mermaid
+flowchart LR
+  subgraph People["People"]
+    CAND["Candidate"]
+    CTRL["Controller"]
+    REV["Reviewer"]
+    HELP["Helpdesk"]
+    DEPT["Department user"]
+  end
+
+  subgraph WEBC["Web container (port 8080)"]
+    APP["React app: public lookup and verify, candidate area, controller console, reviewer queue, live proof page"]
+    NGX["nginx: reverse proxy and per-IP rate limit 10r/s, burst 20, on login and public lookup, answers 429"]
+  end
+
+  subgraph SVC["Services: one api process each, plus the workers shown"]
+    REG["registration: api"]
+    PAY["payments: api with reconciler"]
+    ALLOC["allocation: api, worker"]
+    ADM["admitcard: api, worker x2"]
+    SCAN["scanning: api, ingest worker"]
+    SCORE["scoring: api, worker x2"]
+    LOOK["lookup: api, projector"]
+    NOTIF["notifications (in progress): api, sms, whatsapp and webhook workers"]
+  end
+
+  subgraph STORES["Shared infrastructure"]
+    MQ[("RabbitMQ: ph.events, ph.jobs, retry tiers, dead letters")]
+    PG[("PostgreSQL 17: one database and one login per service")]
+    RD[("Redis: clock offset, login and lookup limiters, lookup cache, in-flight marks, fault plans")]
+    S3[("SeaweedFS S3: photos, admit-cards, sheets, snapshots")]
+  end
+
+  subgraph SIMS["Simulators"]
+    SGW["sim-gateway: payment gateway"]
+    SHUB["sim-hub: scanning hub"]
+    SSTUB["sim-sms, sim-whatsapp, sim-department: stubs that answer health and reset"]
+  end
+
+  subgraph TOOLS["Tools (compose profile tools)"]
+    RUN["scenario runner"]
+    SEED["demo seed"]
+  end
+
+  CAND & CTRL & REV & HELP & DEPT -->|"browser"| APP
+  APP -->|"/api/service/..."| NGX
+  NGX -->|"HTTP"| SVC
+
+  SVC -->|"outbox relay publishes, consumers ack after commit"| MQ
+  SVC -->|"own database each"| PG
+  SVC -->|"counters, cache, marks"| RD
+
+  REG -->|"photos"| S3
+  ADM -->|"reads photos, writes admit-cards"| S3
+  SCAN -->|"sheets"| S3
+  SCORE -->|"writes snapshots"| S3
+  LOOK -->|"reads snapshots and admit-cards"| S3
+
+  PAY -->|"charge, status query, refund"| SGW
+  SGW -->|"signed callback"| PAY
+  SHUB -->|"manifest and sheet upload"| SCAN
+
+  RUN -->|"scenarios, fault switches, Docker kill through the socket"| SVC
+  RUN -->|"control and ledgers"| SIMS
+  RUN -->|"waits for queues to drain"| MQ
+  SEED -->|"same client code as the runner"| SVC
 ```
-                 web (React health page)  .  nginx (per-IP rate limit on login and public lookup)
-                                              |  /api/<service>/
-   +-------------+-----------+------------+---+--------+-----------+-----------+  +---------------------+
-   registration   payments    allocation   admitcard    scanning    scoring       lookup, notifications
-   api            api,        api,         api,         api,        api,          (next wave: stubs that
-                  reconciler  worker       worker       ingest      worker         declare their queues)
-                                                        worker
-   +------+------+-----+-----+------+------+------+-----+------+----+------+-----+
-          | each service: own database, own login, outbox and inbox tables  |
-          | relay publishes committed outbox rows; consumers ack after commit
-   +------v-----------------------------------------------------------------v--------------------------+
-   | RabbitMQ: ph.events (topic) -> one durable queue per consuming service                              |
-   |           ph.jobs (direct)  -> allocation.jobs, admitcard.generate (priority), scanning.ingest,     |
-   |                                scoring.jobs (priority), notify.* (declared)                         |
-   |           ph.wait.5s / 30s / 120s (retry tiers)        <queue>.dlq (dead letters)                    |
-   +----------------------------------------------------------------------------------------------------+
-   PostgreSQL 17 (one instance, one database and one login per service)   Redis (clock offset, limiter,
-   SeaweedFS S3 API (buckets photos, admit-cards, sheets, snapshots)       in-flight marks, fault plans)
-   Simulators: payment gateway and scanning hub (full, with fault switches and ledgers);
-               SMS, WhatsApp, department endpoint (stubs that answer reset)
-   Tools: scenario runner (seeded, fault injection, Docker kill through the socket), demo seed, tests
+
+### 2. Event flow for one candidate
+
+The events that carry one applicant from application to a published result. Each arrow is an event published through the producer's outbox; the consumers named are the ones registered in the contracts.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Cand as Candidate
+  participant Reg as registration
+  participant Pay as payments
+  participant Alloc as allocation
+  participant Card as admitcard
+  participant Scan as scanning
+  participant Score as scoring
+  participant Look as lookup
+
+  Cand->>Reg: POST application with Idempotency-Key
+  Reg->>Pay: application.submitted
+  Note over Pay: creates the one fee order
+  Pay->>Reg: fee.paid (also to lookup)
+  Reg->>Alloc: application.confirmed (also admitcard, scoring, lookup, notifications)
+  Note over Alloc: controller starts a run, worker computes the seats
+  Alloc->>Card: seat.assigned (also to lookup)
+  Alloc->>Look: allocation.completed
+  Card->>Look: admitcard.issued (also to notifications)
+  Note over Scan: exam day, hub uploads sheets, centre posts attendance
+  Scan->>Look: sheet.received
+  Scan->>Score: sheet.read (also to lookup)
+  Note over Score: scores the response at the current key
+  Note over Scan: controller closes intake once nothing is open or unread
+  Scan->>Score: intake.closed
+  Score->>Look: key.published (revised key)
+  Score->>Score: rescore.completed (last chunk of the rescore run)
+  Note over Score: normalises and builds the revision and its snapshot
+  Note over Score: controller approves with publishAt at least 60 s ahead
+  Score->>Look: result.revision.approved (also to notifications)
+  Look-->>Cand: result shown only once the clock passes publishAt
+```
+
+### 3. Messaging topology
+
+Every process asserts the whole topology on connect, so no event can be published to a topic with a consumer queue missing. Events fan out by routing key `<type>.v<n>`; jobs go to exactly one queue named by the routing key. Priority exists only on the four queues marked.
+
+```mermaid
+flowchart LR
+  OUT["Outbox relays of all services"]
+
+  OUT -->|"events, key type.vN"| EVX{{"ph.events (topic)"}}
+  OUT -->|"jobs, key is the queue name"| JBX{{"ph.jobs (direct)"}}
+
+  subgraph EVQ["Event queues, each bound only to the types its service consumes"]
+    QR["registration.events"]
+    QP["payments.events"]
+    QA["allocation.events"]
+    QC["admitcard.events"]
+    QS["scoring.events"]
+    QL["lookup.events"]
+    QLC["lookup.critical: result.revision.approved, admitcard.invalidated, centre.cancelled, selection.changed"]
+    QN["notifications.events (declared, no consumer yet)"]
+  end
+
+  subgraph JQ["Job queues"]
+    JA["allocation.jobs"]
+    JC["admitcard.generate (priority 0 to 10)"]
+    JS["scanning.ingest"]
+    JR["scoring.jobs (priority 0 to 10)"]
+    JN1["notify.sms (priority 0 to 10)"]
+    JN2["notify.whatsapp (priority 0 to 10)"]
+    JN3["notify.webhook"]
+  end
+
+  EVX --> QR & QP & QA & QC & QS & QL & QLC & QN
+  JBX --> JA & JC & JS & JR & JN1 & JN2 & JN3
+```
+
+What happens when a handler does not succeed. The same rules apply to every queue above; each one has its own `<queue>.dlq`.
+
+```mermaid
+flowchart TB
+  Q["any event or job queue"] -->|"deliver, prefetch limited"| H["handler (one transaction)"]
+  H -->|"commit, then ack"| OK["done"]
+
+  H -->|"ordinary error, attempt 1"| W5["ph.wait.5s (TTL 5 s)"]
+  H -->|"ordinary error, attempt 2"| W30["ph.wait.30s (TTL 30 s)"]
+  H -->|"ordinary error, attempt 3 or 4"| W120["ph.wait.120s (TTL 120 s)"]
+  W5 -->|"TTL expires, back to the same queue"| Q
+  W30 --> Q
+  W120 --> Q
+
+  H -->|"infrastructure error: database, Redis, storage or network down"| PAUSE["pause 1 to 5 s, republish to the same queue, attempts unchanged"]
+  PAUSE --> Q
+
+  H -->|"worker process dies mid-handler"| RD["redelivery counted, copy marked suspect and run alone, attempts plus 1"]
+  RD --> Q
+
+  H -->|"attempt 5, a PermanentError, or a message that fails its schema"| DLQ[("queue.dlq (dead letters)")]
+  RD -->|"counted 5 times: poison quarantine"| DLQ
+  DLQ -.->|"also writes an ops.alert event"| ALERT["ops.alert"]
+```
+
+### 4. Transactional outbox and idempotent inbox
+
+A state change and the message it causes commit together; the relay delivers at least once; the consumer's inbox row and its effect commit together, so a duplicate does nothing.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant API as Producer (api or worker)
+  participant PDB as Producer database
+  participant Relay as Outbox relay
+  participant MQ as RabbitMQ
+  participant Con as Consumer
+  participant CDB as Consumer database
+
+  rect rgb(235, 240, 250)
+    Note over API,PDB: one transaction
+    API->>PDB: business write
+    API->>PDB: insert outbox row (event or job, validated against its schema)
+  end
+  PDB-->>API: commit
+
+  loop every 100 ms when idle
+    rect rgb(235, 245, 235)
+      Note over Relay,PDB: one transaction
+      Relay->>PDB: lock up to 200 unpublished rows (SKIP LOCKED), highest priority then seq
+      Relay->>MQ: publish with publisher confirms
+      MQ-->>Relay: confirm
+      Relay->>PDB: set published_at on confirmed rows only
+    end
+  end
+  Note over Relay,MQ: a crash before commit leaves rows unpublished, so they are sent again
+
+  MQ->>Con: deliver message
+  rect rgb(250, 240, 235)
+    Note over Con,CDB: handleOnce, one transaction
+    Con->>CDB: insert inbox row (consumer, event id), do nothing on conflict
+    alt row inserted
+      Con->>CDB: apply the effect (and any new outbox rows)
+    else duplicate
+      Note over Con: skip the effect
+    end
+  end
+  CDB-->>Con: commit
+  Con->>MQ: ack
+  Note over Con,MQ: a crash after commit and before ack redelivers, and the inbox row makes it a no-op
 ```
 
 | Service | Owns | Processes |
