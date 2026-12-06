@@ -298,55 +298,6 @@
 .ck-inline-field .field {
   min-width: 160px;
 }
-.ck-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  transition: border-color var(--dur-base) var(--ease-out);
-}
-.ck-stage-success {
-  border-top-color: var(--success-edge);
-}
-.ck-stage-warning {
-  border-top-color: var(--warning-edge);
-}
-.ck-stage-danger {
-  border-top-color: var(--danger-edge);
-}
-.ck-stage-info {
-  border-top-color: var(--info-edge);
-}
-.ck-stage-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-.ck-stage-head h3 {
-  font-size: 15px;
-  line-height: 22px;
-}
-.ck-stage-count {
-  font-size: 26px;
-  line-height: 32px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-.ck-stage-note {
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--muted);
-}
-.ck-stage a {
-  font-weight: 500;
-  font-size: 14px;
-}
-
 /* ---------- tables ---------- */
 .ck-table th.num,
 .ck-table td.num {
@@ -481,12 +432,6 @@
   color: var(--text);
   box-shadow: var(--shadow-overlay);
 }
-.ck-dialog::backdrop {
-  background: rgba(24, 33, 43, 0.5);
-}
-.ck-dialog[open] {
-  animation: rise-in var(--dur-slow) var(--ease-out) both;
-}
 .ck-dialog form {
   display: flex;
   flex-direction: column;
@@ -538,10 +483,10 @@
   animation: rise-in var(--dur-base) var(--ease-out) both;
 }
 .ck-toast-danger {
-  border-left: 4px solid #ff9a93;
+  border-left: 4px solid var(--on-inverse-danger);
 }
 .ck-toast-success {
-  border-left: 4px solid #8fd6ac;
+  border-left: 4px solid var(--on-inverse-success);
 }
 .ck-toast-x {
   margin-left: auto;
@@ -725,15 +670,38 @@
 .ck-check-info svg {
   color: var(--info-text);
 }
-.ck-stages {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+.ck-table th.ck-stage-name {
+  background: transparent;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 15px;
 }
-@media (min-width: 1240px) {
-  .ck-stages {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
+.ck-stage-n {
+  display: inline-block;
+  min-width: 1.2em;
+  color: var(--muted);
+  font-weight: 400;
+}
+.ck-stage-progress {
+  min-width: 190px;
+}
+.ck-stage-progress .ck-progress {
+  margin-top: 6px;
+  max-width: 220px;
+}
+.ck-stage-count {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.ck-stage-detail {
+  color: var(--muted);
+  min-width: 14em;
+}
+.ck-stage-action {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 500;
 }
 
 .ck-main > *,

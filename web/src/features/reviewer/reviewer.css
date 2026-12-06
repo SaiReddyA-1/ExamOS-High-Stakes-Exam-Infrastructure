@@ -93,9 +93,45 @@ kbd {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-@media (min-width: 1360px) {
-  .rv-blocks {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+/* five blocks of 30: the last one spans both columns and splits its rows in two, so the grid has no empty cell */
+.rv-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rv-letters-2 {
+  display: none;
+}
+@media (min-width: 640px) {
+  .rv-block:last-child {
+    grid-column: 1 / -1;
+  }
+  .rv-rows-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(16, auto);
+    grid-auto-flow: column;
+    column-gap: 24px;
+  }
+  .rv-rows-split .rv-letters-2 {
+    display: grid;
+  }
+}
+.rv-side .badge {
+  white-space: normal;
+  max-width: 100%;
+}
+.rv-side .kv-row dd {
+  min-width: 0;
+}
+.rv-side .panel .btn.rv-void {
+  background: transparent;
+  color: var(--danger-text);
+  border-color: var(--danger-edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-side .panel .btn.rv-void:hover {
+    background: var(--danger-tint);
   }
 }
 @media (max-width: 639px) {
@@ -174,6 +210,15 @@ kbd {
   height: 28px;
   cursor: pointer;
 }
+@media (max-width: 639px) {
+  .rv-bubbles {
+    grid-template-columns: repeat(5, 34px);
+  }
+  .rv-bubble {
+    width: 34px;
+    height: 32px;
+  }
+}
 .rv-bubble input {
   position: absolute;
   inset: 0;
@@ -205,7 +250,7 @@ kbd {
 .rv-bubble input:checked + .rv-dot {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   font-weight: 600;
 }
 /* a blank answer has no letter: a filled dot inside the ring instead */
@@ -214,7 +259,7 @@ kbd {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-primary);
 }
 .rv-bubble input:focus-visible + .rv-dot {
   outline: 2px solid var(--focus);
@@ -234,4 +279,16 @@ kbd {
 }
 .rv-row-confirmed .rv-flag {
   color: var(--success-text);
+}
+
+.rv-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.rv-why-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
 }

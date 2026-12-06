@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, EmptyState, ErrorState, Panel, Skeleton, SkeletonRegion } from "../../design";
 import { ApiError } from "../../lib/api";
@@ -56,7 +56,7 @@ export function AdmitCardsPage() {
 
   return (
     <div className="ck-main ck-fade">
-      <ConsoleHead eyebrow="Controller" title="Admit card runs" lead="Cards are generated in the background after allocation. Progress here follows the run every 2 seconds while it works.">
+      <ConsoleHead title="Admit card runs" lead="Cards are generated in the background after allocation. Progress here follows the run every 2 seconds while it works.">
         <LiveStamp updatedAt={runs.dataUpdatedAt} everySec={running ? 2 : 10} fetching={runs.isFetching} onRefresh={() => void qc.invalidateQueries({ queryKey: ["cards"] })} />
         <Button onClick={() => start.mutate()} loading={start.isPending}>
           Start run
@@ -64,6 +64,7 @@ export function AdmitCardsPage() {
       </ConsoleHead>
 
       {runs.isPending ? (
+        <div style={{ "--skel-min": "300px" } as CSSProperties}>
         <SkeletonRegion label="Loading admit card runs">
           <div className="panel">
             <Skeleton w="25%" h={20} />
@@ -75,6 +76,7 @@ export function AdmitCardsPage() {
             </div>
           </div>
         </SkeletonRegion>
+        </div>
       ) : runs.isError ? (
         <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
       ) : !latest ? (
@@ -98,7 +100,6 @@ export function AdmitCardsPage() {
             <Stat label="Generated" value={fmtInt(latest.done)} {...(latest.status === "completed" ? { tone: "success" as const } : {})} />
             <Stat label="Pending" value={fmtInt(latest.pending)} />
             <Stat label="Rate" value={rate === null ? "Measuring" : `${fmtInt(rate)} / min`} hint={eta ? `about ${eta} min left` : undefined} />
-            <Stat label="Dead letters" value={fmtInt(dead)} tone={dead > 0 ? "danger" : "success"} hint={dead > 0 ? "needs a person" : "none"} />
           </dl>
           {latest.pending > 0 && latest.status === "completed" ? (
             <Banner tone="warning" title={`${fmtInt(latest.pending)} cards are still pending.`}>

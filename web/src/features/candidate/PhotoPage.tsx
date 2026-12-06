@@ -67,7 +67,6 @@ export function PhotoPage() {
   return (
     <CandidatePage narrow>
       <PageHeading
-        eyebrow="Candidate record"
         title="Update your photo"
         documentTitle="Photo"
         lead="Your photo is printed on your admit card. Replacing it issues a new card."
@@ -138,7 +137,7 @@ export function PhotoPage() {
           </Button>
           {app.data ? (
             <span className="muted">
-              Current photo: version <span className="mono">{app.data.photoVersion ?? "none"}</span>
+              Current photo: version <span className="mono">{app.data.photoVersion ?? "Not yet"}</span>
             </span>
           ) : null}
         </div>

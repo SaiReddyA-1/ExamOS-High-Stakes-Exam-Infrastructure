@@ -24,7 +24,6 @@ export function ReviewQueuePage() {
     <div className="rv-page rv-fade">
       <div className="ck-head">
         <PageHeading
-          eyebrow="Reviewer"
           title="Review queue"
           documentTitle={title}
           lead="Sheets the machine could not settle. Open one, check the flagged answers against the paper, then resolve it."

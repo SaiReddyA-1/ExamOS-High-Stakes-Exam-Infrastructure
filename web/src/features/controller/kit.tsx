@@ -77,6 +77,9 @@ export function fmtAgo(iso: string | null | undefined, now = browserNowMs()): st
   return `${Math.floor(s / 86400)} d ago`;
 }
 
+/** Server strings arrive in lower case ("centre cancelled"); show them capitalised, no added punctuation. */
+export const cap = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
 export const pct = (value: number, max: number): number => (max <= 0 ? 0 : Math.min(100, Math.round((value / max) * 100)));
 
 /** Middle-truncated hash with a copy button (the full value is the copied text and the accessible name). */

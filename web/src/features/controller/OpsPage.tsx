@@ -199,7 +199,7 @@ function AlertsTab() {
                   <tr key={a.eventId}>
                     <td>
                       <Badge look={LOOK[a.severity]!} />
-                      {a.acknowledged ? <span className="ck-hint"> acknowledged</span> : null}
+                      {a.acknowledged ? <> <Badge look={{ tone: "neutral", icon: "check", label: "Acknowledged" }} /></> : null}
                     </td>
                     <td className="mono-cell">{a.code}</td>
                     <td className="ck-wrap">{a.message}</td>
@@ -331,7 +331,7 @@ export function OpsPage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Operations"
         lead="Queues and dead letters across the services, alerts raised by the platform, and the invariants every service checks about its own data."
       />

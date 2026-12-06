@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, Countdown, EmptyState, ErrorState, Field, Icon, KeyValue, Panel, Skeleton, SkeletonRegion, buttonClass } from "../../design";
@@ -21,7 +21,7 @@ export function RevisionsPage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Result revisions"
         lead="Each revision is a full set of results built from one answer key. Approving one schedules when candidates can see it."
       >
@@ -212,6 +212,7 @@ export function RevisionDetailPage() {
           Open a revision from the list.
         </EmptyState>
       ) : q.isPending ? (
+        <div style={{ "--skel-min": "420px" } as CSSProperties}>
         <SkeletonRegion label="Loading revision">
           <div className="panel">
             <Skeleton w="30%" h={20} />
@@ -224,6 +225,7 @@ export function RevisionDetailPage() {
             <Skeleton h={44} />
           </div>
         </SkeletonRegion>
+        </div>
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : rev ? (

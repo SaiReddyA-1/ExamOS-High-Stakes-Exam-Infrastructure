@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, EmptyState, ErrorState, Field, KeyValue, Panel, Skeleton, SkeletonRegion } from "../../design";
 import { ApiError } from "../../lib/api";
 import { allocation, type AllocationRun, type OccupancyItem } from "./api";
 import { ConsoleHead } from "./ConsoleLayout";
-import { DataTable, LiveStamp, ProgressBar, ShortHash, Stat, StatusTag, TableSkeleton, fmtInt, useToast } from "./kit";
+import { DataTable, cap, LiveStamp, ProgressBar, ShortHash, Stat, StatusTag, TableSkeleton, fmtInt, useToast } from "./kit";
 
 const PAGE = 10;
 const SEATS = ["general", "ground", "scribe"] as const;
@@ -63,7 +63,7 @@ function RunPanel({ run, capacity, onVerify, verifying }: { run: AllocationRun; 
           max={capacity}
           label="Seats assigned of total capacity"
           unit="seats"
-          tone={run.status === "failed" ? "danger" : live ? "primary" : run.unplaced > 0 ? "warning" : "success"}
+          tone={run.status === "failed" ? "danger" : live ? "primary" : "success"}
         />
       ) : null}
       <KeyValue
@@ -157,7 +157,7 @@ export function AllocationPage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Seat allocation"
         lead="Runs, verification and how full every centre is. The same seed always gives the same result hash."
       >
@@ -225,6 +225,7 @@ export function AllocationPage() {
         {verify.isError ? <ErrorState error={verify.error} title="The verification could not run." onRetry={() => verify.mutate()} /> : null}
 
         {runs.isPending ? (
+          <div style={{ "--skel-min": "380px" } as CSSProperties}>
           <SkeletonRegion label="Loading allocation runs">
             <div className="panel">
               <Skeleton w="20%" h={20} />
@@ -233,6 +234,7 @@ export function AllocationPage() {
               <Skeleton w="50%" h={16} />
             </div>
           </SkeletonRegion>
+          </div>
         ) : runs.isError ? (
           <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
         ) : latest ? (
@@ -396,7 +398,7 @@ export function AllocationPage() {
                 {unplaced.data.items.slice(0, 12).map((u) => (
                   <tr key={`${u.candidateId}-${u.runId}`}>
                     <td className="mono-cell">{u.candidateId}</td>
-                    <td>{u.reason}</td>
+                    <td>{cap(u.reason)}</td>
                   </tr>
                 ))}
               </tbody>

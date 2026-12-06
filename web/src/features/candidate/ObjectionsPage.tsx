@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, request } from "../../lib/api";
@@ -29,6 +30,7 @@ const OUTCOME: Record<ObjectionView["status"], StatusLook> = {
 
 function Skel() {
   return (
+    <div style={{ "--skel-min": "420px" } as CSSProperties}>
     <SkeletonRegion label="Loading objections">
       <div className="panel">
         <Skeleton w="30%" h={20} />
@@ -42,6 +44,7 @@ function Skel() {
         ))}
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 
@@ -137,7 +140,6 @@ export function ObjectionsPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Answer key objections"
         documentTitle="Objections"
         lead={`If you believe an answer in the key is wrong, file an objection for that question. Each one costs ${rupees(feeAmount)}, refunded if it is upheld.`}
@@ -250,8 +252,8 @@ export function ObjectionsPage() {
               Each one costs {rupees(feeAmount)}, refunded if it is upheld.
             </EmptyState>
           ) : (
-            <TableWrap label="Your objections, scroll sideways if the table is wider than the screen">
-              <table className="table">
+            <TableWrap stack label="Your objections, scroll sideways if the table is wider than the screen">
+              <table className="table table-stack">
                 <caption>Your objections</caption>
                 <thead>
                   <tr>
@@ -269,9 +271,9 @@ export function ObjectionsPage() {
                     const target = payTargets.get(o.objectionId);
                     return (
                       <tr key={o.objectionId}>
-                        <td className="num">{o.questionNo}</td>
-                        <td style={{ maxWidth: 320 }}>{o.claim.length > 120 ? `${o.claim.slice(0, 120)}...` : o.claim}</td>
-                        <td>
+                        <td data-label="Question" className="num">{o.questionNo}</td>
+                        <td data-label="Claim" style={{ maxWidth: 320 }}>{o.claim.length > 120 ? `${o.claim.slice(0, 120)}...` : o.claim}</td>
+                        <td data-label="Fee">
                           {o.status === "awaiting_payment" ? (
                             target ? (
                               <Button dense loading={pay.isPending && pay.variables === target.orderId} onClick={() => pay.mutate(target.orderId)} aria-label={`Pay ${rupees(target.amountPaise)} for the objection on question ${o.questionNo}`}>
@@ -284,10 +286,10 @@ export function ObjectionsPage() {
                             <span className="mono">{rupees(feeAmount)} paid</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Outcome">
                           <StatusBadge look={OUTCOME[o.status]} />
                         </td>
-                        <td>{o.refundStatus === "completed" ? `${rupees(feeAmount)} refunded` : o.refundStatus === "requested" ? "Refund in progress" : o.status === "upheld" ? "Refund will start soon" : "None due"}</td>
+                        <td data-label="Refund">{o.refundStatus === "completed" ? `${rupees(feeAmount)} refunded` : o.refundStatus === "requested" ? "Refund in progress" : o.status === "upheld" ? "Refund will start soon" : "None due"}</td>
                       </tr>
                     );
                   })}

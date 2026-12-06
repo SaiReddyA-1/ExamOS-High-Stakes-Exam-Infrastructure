@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { PageHeading } from "../../design";
 import { LiveInvariants } from "./Live";
 import { NumbersVsTargets } from "./Numbers";
@@ -13,8 +14,20 @@ const SECTIONS = [
 ] as const;
 
 export function ProofPage() {
+  const root = useRef<HTMLDivElement>(null);
+  /* the sticky chip row sits under the sticky top bar, whatever height that bar has at this width */
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>(".topbar");
+    const el = root.current;
+    if (!bar || !el) return;
+    const set = () => el.style.setProperty("--topbar-h", `${bar.getBoundingClientRect().height}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="page proof">
+    <div ref={root} className="page proof">
       <PageHeading
         eyebrow="Live proof"
         title="What was tested, and what held"

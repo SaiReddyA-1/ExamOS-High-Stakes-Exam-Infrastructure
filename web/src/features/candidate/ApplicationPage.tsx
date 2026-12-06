@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useBlocker, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,22 +29,27 @@ import {
 import { CandidatePage, CheckField, ConfirmDialog, SelectField } from "./parts";
 import { DISTRICTS, POSTS, type MyApplication } from "./data";
 import { sendJson } from "./http";
+import { fmtDay } from "./data";
 
 /* ---------- read-only view (/me/application) ---------- */
 
 function ApplicationSkeleton() {
   return (
+    <div style={{ "--skel-min": "400px" } as CSSProperties}>
     <SkeletonRegion label="Loading your application">
       <div className="panel">
         <Skeleton w="30%" h={20} />
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-          <div key={i} style={{ display: "flex", gap: 24 }}>
-            <Skeleton w="22%" h={14} />
-            <Skeleton w={i % 2 ? "46%" : "34%"} h={14} />
-          </div>
-        ))}
+        <div className="skel-kv2">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="skel-kv2-item">
+              <Skeleton w="40%" h={14} />
+              <Skeleton w={i % 2 ? "70%" : "55%"} h={18} />
+            </div>
+          ))}
+        </div>
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 
@@ -61,7 +67,6 @@ export function ApplicationPage() {
   return (
     <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Your application"
         documentTitle="Application"
         lead="What you submitted. Once an application is confirmed it is read-only here. To change your photo, use the Photo page."
@@ -95,7 +100,7 @@ export function ApplicationPage() {
               columns={2}
               items={[
                 { label: "Name", value: a.name },
-                { label: "Date of birth", value: a.dob, mono: true },
+                { label: "Date of birth", value: fmtDay(a.dob), mono: true },
                 { label: "Phone", value: a.phone, mono: true },
                 { label: "WhatsApp messages", value: a.whatsappOptIn ? "Yes, you opted in" : "No" },
                 { label: "District choices", value: a.districtPrefs.map((d, i) => `${i + 1}. ${d}`).join(", ") },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type MyStatus, type TimelineItem } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -18,6 +18,7 @@ import {
   type Step,
 } from "../../design";
 import "../public/public.css";
+import { CandidatePage } from "./parts";
 
 const LABELS: Record<string, string> = {
   "application.submitted": "Application submitted",
@@ -105,6 +106,7 @@ export function deriveSteps(timeline: TimelineItem[]): Step[] {
 
 function StatusSkeleton() {
   return (
+    <div style={{ "--skel-min": "560px" } as CSSProperties}>
     <SkeletonRegion label="Loading your status">
       <div className="panel">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
@@ -122,6 +124,7 @@ function StatusSkeleton() {
         <Skeleton h={18} />
       </div>
     </SkeletonRegion>
+    </div>
   );
 }
 
@@ -155,9 +158,8 @@ export function StatusPage() {
   const events = q.data ? [...q.data.timeline].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)) : [];
 
   return (
-    <div className="page">
+    <CandidatePage>
       <PageHeading
-        eyebrow="Candidate record"
         title="Where you are"
         documentTitle="My status"
         lead="One view of your application, from first step to final result. This page updates by itself while something is pending."
@@ -212,8 +214,8 @@ export function StatusPage() {
             />
           </Panel>
 
-          <TableWrap label="Activity log, scroll sideways if the table is wider than the screen">
-            <table className="table">
+          <TableWrap stack label="Activity log, scroll sideways if the table is wider than the screen">
+            <table className="table table-stack">
               <caption>Activity</caption>
               <thead>
                 <tr>
@@ -225,9 +227,9 @@ export function StatusPage() {
               <tbody>
                 {events.map((t) => (
                   <tr key={t.eventId}>
-                    <td className="mono-cell">{fmtDateTime(t.occurredAt)}</td>
-                    <td>{LABELS[t.type] ?? t.type}</td>
-                    <td>
+                    <td data-label="When" className="mono-cell">{fmtDateTime(t.occurredAt)}</td>
+                    <td data-label="What happened">{LABELS[t.type] ?? t.type}</td>
+                    <td data-label="Trace id">
                       <MonoId value={t.traceId} label={`Copy trace id for ${LABELS[t.type] ?? t.type}`} />
                     </td>
                   </tr>
@@ -237,6 +239,6 @@ export function StatusPage() {
           </TableWrap>
         </div>
       ) : null}
-    </div>
+    </CandidatePage>
   );
 }

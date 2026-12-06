@@ -5,14 +5,11 @@ import { Banner, EmptyState, Icon, Skeleton, SkeletonRegion } from "../../design
 import { fmtInt } from "../../lib/format";
 import { SHIFTS, admitcards, allocation, lookup, scanning, scoring, type AlertView } from "./api";
 import { ConsoleHead } from "./ConsoleLayout";
-import { Badge, LOOK, LiveStamp, ProgressBar, StatusTag, fmtAgo } from "./kit";
-
-type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+import { Badge, DataTable, LOOK, LiveStamp, ProgressBar, StatusTag, fmtAgo } from "./kit";
 
 function Stage({
   n,
   title,
-  tone,
   loading,
   failed,
   badge,
@@ -24,7 +21,6 @@ function Stage({
 }: {
   n: number;
   title: string;
-  tone: Tone;
   loading: boolean;
   failed: boolean;
   badge?: ReactNode;
@@ -35,33 +31,34 @@ function Stage({
   linkLabel: string;
 }) {
   return (
-    <li className={`ck-stage ck-stage-${failed ? "danger" : tone}`}>
-      <div className="ck-stage-head">
-        <h3>
-          <span className="overline">Stage {n}</span>
-          <br />
-          {title}
-        </h3>
-        {loading ? <Skeleton w={72} h={22} /> : failed ? <Badge look={LOOK["unreachable"]!} label="Not reachable" /> : badge}
-      </div>
-      {loading ? (
-        <SkeletonRegion label={`Loading ${title}`}>
-          <Skeleton w="40%" h={32} />
-          <Skeleton h={10} />
-        </SkeletonRegion>
-      ) : failed ? (
-        <p className="ck-stage-note">This stage could not be read. The other stages are unaffected.</p>
-      ) : (
-        <>
-          <p className="ck-stage-count mono">{count}</p>
-          {progress ? <ProgressBar value={progress.value} max={progress.max} label={progress.label} tone={progress.tone ?? "primary"} /> : null}
-          {note ? <p className="ck-stage-note">{note}</p> : null}
-        </>
-      )}
-      <Link to={to} aria-label={`${linkLabel}: ${title}`}>
-        {linkLabel}
-      </Link>
-    </li>
+    <tr>
+      <th scope="row" className="ck-stage-name">
+        <span className="mono ck-stage-n">{n}</span> {title}
+      </th>
+      <td>{loading ? <Skeleton w={72} h={22} /> : failed ? <Badge look={LOOK["unreachable"]!} label="Not reachable" /> : badge}</td>
+      <td className="ck-stage-progress">
+        {loading ? (
+          <SkeletonRegion label={`Loading ${title}`}>
+            <Skeleton w="60%" h={20} />
+          </SkeletonRegion>
+        ) : failed ? (
+          <span className="ck-hint">Not read</span>
+        ) : (
+          <>
+            <span className="mono ck-stage-count">{count}</span>
+            {progress ? <ProgressBar value={progress.value} max={progress.max} label={progress.label} tone={progress.tone ?? "primary"} hideText /> : null}
+          </>
+        )}
+      </td>
+      <td className="ck-stage-detail">
+        {loading ? <Skeleton w="80%" h={16} /> : failed ? "This stage could not be read. The other stages are unaffected." : note}
+      </td>
+      <td className="ck-stage-action">
+        <Link to={to} aria-label={`${linkLabel}: ${title}`}>
+          {linkLabel}
+        </Link>
+      </td>
+    </tr>
   );
 }
 
@@ -116,7 +113,7 @@ export function OverviewPage() {
   return (
     <div className="ck-main ck-fade">
       <ConsoleHead
-        eyebrow="Controller"
+       
         title="Pipeline overview"
         lead="Every stage from allocation to published results, and the conditions that must hold before results go out."
       >
@@ -130,11 +127,22 @@ export function OverviewPage() {
       ) : null}
 
       <h2 className="sr-only">Pipeline stages</h2>
-      <ol className="ck-stages" aria-label="Pipeline stages">
+      <DataTable label="Pipeline stages" caption="Pipeline stages" hideCaption>
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col">Status</th>
+            <th scope="col">Progress</th>
+            <th scope="col">Detail</th>
+            <th scope="col">
+              <span className="sr-only">Action</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
         <Stage
           n={1}
           title="Allocation"
-          tone={a?.status === "failed" ? "danger" : a?.status === "completed" ? (a.unplaced ? "warning" : "success") : "info"}
           loading={alloc.isPending}
           failed={alloc.isError}
           badge={a ? <StatusTag status={a.status} /> : <StatusTag status="queued" />}
@@ -146,7 +154,6 @@ export function OverviewPage() {
         <Stage
           n={2}
           title="Admit cards"
-          tone={c?.status === "completed" ? "success" : c ? "info" : "neutral"}
           loading={cards.isPending}
           failed={cards.isError}
           badge={c ? <StatusTag status={c.status} /> : <StatusTag status="queued" />}
@@ -159,7 +166,6 @@ export function OverviewPage() {
         <Stage
           n={3}
           title="Intake and review"
-          tone={openReviews > 0 ? "warning" : closed === SHIFTS.length ? "success" : "info"}
           loading={review.isPending || intake.isPending}
           failed={review.isError && intake.isError}
           badge={openReviews > 0 ? <Badge look={LOOK["open"]!} label={`${fmtInt(openReviews)} to review`} /> : <StatusTag status={closed === SHIFTS.length ? "closed" : "open"} />}
@@ -171,7 +177,6 @@ export function OverviewPage() {
         <Stage
           n={4}
           title="Scoring"
-          tone={failedPipe ? "danger" : runningPipe ? "info" : pipe.data?.items.length ? "success" : "neutral"}
           loading={pipe.isPending}
           failed={pipe.isError}
           badge={failedPipe ? <StatusTag status="failed" /> : runningPipe ? <StatusTag status="running" /> : <StatusTag status={pipe.data?.items.length ? "completed" : "queued"} />}
@@ -183,7 +188,6 @@ export function OverviewPage() {
         <Stage
           n={5}
           title="Results"
-          tone={latestRev?.status === "approved" ? "success" : latestRev ? "warning" : "neutral"}
           loading={revs.isPending}
           failed={revs.isError}
           badge={latestRev ? <StatusTag status={latestRev.status} /> : <StatusTag status="queued" />}
@@ -192,7 +196,8 @@ export function OverviewPage() {
           to={latestRev ? `/admin/revisions/${latestRev.revisionNo}` : "/admin/revisions"}
           linkLabel="Open"
         />
-      </ol>
+        </tbody>
+      </DataTable>
 
       <div className="ck-two">
         <section aria-labelledby="gate-h" className="stack">
