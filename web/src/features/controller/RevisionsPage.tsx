@@ -130,6 +130,30 @@ const GATE_LABEL: Record<string, string> = {
   intake: "Intake closed",
 };
 
+const GATE_MATCH: Record<string, RegExp> = {
+  order: /order/i,
+  base: /base|latest approved/i,
+  key: /key/i,
+  review: /review/i,
+  scores: /score/i,
+  intake: /intake/i,
+};
+
+/** One list: a refusal's blockers replace the matching stored row, or are added when the evidence has none. */
+function mergeBlockers(checks: Check[], blockers: GateBlocker[] | null): Check[] {
+  if (!blockers || blockers.length === 0) return checks;
+  const out = [...checks];
+  for (const b of blockers) {
+    const title = GATE_LABEL[b.gate] ?? b.gate;
+    const re = GATE_MATCH[b.gate];
+    const at = re ? out.findIndex((c) => re.test(c.title)) : out.findIndex((c) => c.title === title);
+    const row: Check = { title: at >= 0 ? out[at]!.title : title, detail: b.detail, pass: false };
+    if (at >= 0) out[at] = row;
+    else out.push(row);
+  }
+  return out;
+}
+
 function toIso(local: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
   const t = Date.parse(`${local}:00+05:30`);
@@ -162,7 +186,9 @@ export function RevisionDetailPage() {
 
   const rev = q.data?.data;
   const serverNow = q.data?.serverTime ?? browserNowMs();
-  const checks = evidenceChecks(rev?.gateEvidence);
+  const approved = rev?.status === "approved";
+  const stored = evidenceChecks(rev?.gateEvidence);
+  const checks = approved ? stored : mergeBlockers(stored, blockers);
 
   const askApprove = () => {
     const iso = toIso(local);
@@ -254,38 +280,15 @@ export function RevisionDetailPage() {
           </Panel>
 
           <section aria-labelledby="ev-h" className="stack">
-            <h2 id="ev-h">Gate evidence</h2>
+            <h2 id="ev-h">{approved ? "Gate evidence at approval" : "Gate evidence"}</h2>
             {checks.length > 0 ? (
-              <Checklist checks={checks} label="Gate evidence for this revision" />
+              <Checklist checks={checks} label={approved ? "Gate evidence stored at approval" : "Gate evidence for this revision"} />
             ) : (
               <EmptyState icon="info" title="No gate evidence is stored for this revision.">
                 Evidence is written when the gate runs at approval time. A refusal lists exactly what blocks it.
               </EmptyState>
             )}
           </section>
-
-          {blockers ? (
-            <section aria-labelledby="bl-h" className="stack" role="alert">
-              <h2 id="bl-h">Approval refused: {blockers.length === 1 ? "1 condition" : `${blockers.length} conditions`} not met</h2>
-              {blockers.length > 0 ? (
-                <Checklist
-                  label="Conditions that blocked approval"
-                  checks={blockers.map((b) => ({ title: GATE_LABEL[b.gate] ?? b.gate, detail: b.detail, pass: false }))}
-                />
-              ) : (
-                <Banner tone="danger" title={refusal?.message || "The platform refused this approval."} />
-              )}
-              <p className="ck-hint">
-                Nothing was changed. Fix the conditions above, then approve again.
-                {refusal?.traceId ? (
-                  <>
-                    {" "}
-                    Trace id <ShortHash value={refusal.traceId} label="Copy trace id" />
-                  </>
-                ) : null}
-              </p>
-            </section>
-          ) : null}
 
           {rev.status === "approved" && rev.publishAt ? (
             <Panel title="Publication">
@@ -304,6 +307,13 @@ export function RevisionDetailPage() {
                 The reason is fixed when the revision is built: <strong>{rev.reason}</strong>. The publication time is in Indian Standard Time and must be at least
                 60 seconds after the platform clock.
               </p>
+              {refusal && !approved ? (
+                <div role="alert">
+                  <Banner tone="danger" title={blockers && blockers.length > 0 ? `Approval refused: ${blockers.length === 1 ? "1 condition" : `${blockers.length} conditions`} not met.` : refusal.message || "The platform refused this approval."}>
+                    Nothing was changed. Fix the conditions marked not met above, then approve again. Trace id <ShortHash value={refusal.traceId} label="Copy trace id" />
+                  </Banner>
+                </div>
+              ) : null}
               <div className="ck-inline-field">
                 <Field
                   label="Publish at (IST)"

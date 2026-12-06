@@ -172,7 +172,7 @@ export function Stat({ label, value, hint, tone, plain }: { label: string; value
 export function LiveStamp({ updatedAt, everySec, fetching, onRefresh }: { updatedAt: number; everySec?: number; fetching?: boolean; onRefresh?: () => void }) {
   return (
     <div className="ck-live">
-      <span className={`ck-live-dot${fetching ? " ck-live-on" : ""}`} aria-hidden="true" />
+      <span className={`ck-live-dot${updatedAt ? "" : " ck-live-idle"}${fetching ? " ck-live-on" : ""}`} aria-hidden="true" />
       <span className="ck-live-text">
         {updatedAt ? `Updated ${fmtClock(updatedAt)} IST` : "Waiting for data"}
         {everySec ? `, refreshes every ${everySec} s` : ""}
@@ -404,10 +404,10 @@ export function TableSkeleton({ rows = 8, cols, label }: { rows?: number; cols: 
   );
 }
 
-export function DataTable({ label, caption, hideCaption, children }: { label: string; caption: string; hideCaption?: boolean; children: ReactNode }) {
+export function DataTable({ label, caption, hideCaption, fixed, children }: { label: string; caption: string; hideCaption?: boolean; fixed?: boolean; children: ReactNode }) {
   return (
     <TableWrap label={label}>
-      <table className="table ck-table">
+      <table className={fixed ? "table ck-table ck-table-fixed" : "table ck-table"}>
         <caption className={hideCaption ? "sr-only" : undefined}>{caption}</caption>
         {children}
       </table>

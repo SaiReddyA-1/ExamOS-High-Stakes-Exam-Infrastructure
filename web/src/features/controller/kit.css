@@ -147,6 +147,9 @@
   opacity: 1;
   transform: scale(1.35);
 }
+.ck-live-dot.ck-live-idle {
+  background: var(--border-strong);
+}
 .ck-link-btn {
   background: none;
   border: 0;
@@ -547,6 +550,22 @@
 .ck-check-fail svg {
   color: var(--danger-text);
 }
+.ck-check-loading {
+  border-left-color: var(--border);
+}
+.ck-check-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ck-table-fixed {
+  table-layout: fixed;
+  min-width: 860px;
+}
+.ck-table-fixed td,
+.ck-table-fixed th {
+  overflow-wrap: anywhere;
+}
 .ck-check-title {
   font-weight: 600;
 }
@@ -717,4 +736,7 @@
 
 .table-wrap {
   position: relative;
+}
+.ck-table-fixed tbody tr {
+  height: 64px;
 }
