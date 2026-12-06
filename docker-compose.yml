@@ -448,6 +448,9 @@ services:
     build:
       context: .
       target: web
+      args:
+        # Shows the labelled "Demo accounts" box on the staff sign-in. Set to false for a real deployment.
+        VITE_DEMO_LOGINS: "true"
     image: parikshahub-web:dev
     environment:
       # Per client IP on public result lookup and login (nginx limit_req). A load test from one IP can raise it.
