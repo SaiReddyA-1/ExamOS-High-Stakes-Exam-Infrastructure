@@ -5,15 +5,23 @@ export interface TakenMessage {
   properties: Record<string, unknown>;
 }
 
+/** Reads and small writes answer fast; a short limit keeps /ops/queues responsive when the broker is not. */
+export const MGMT_TIMEOUT_MS = 3000;
+/**
+ * Emptying a queue deletes every message on disk: tens of thousands of persistent messages (a queue with no
+ * consumer after a large run) take the broker longer than 3 s on a busy laptop, and a reset must not fail on it.
+ */
+export const MGMT_PURGE_TIMEOUT_MS = 60_000;
+
 /** Small client for the RabbitMQ management API of this process's own vhost. */
 export function createMgmtClient(config: Config) {
   const vhost = encodeURIComponent(config.RABBITMQ_VHOST);
-  const call = (method: string, path: string, body?: unknown): Promise<Response> =>
+  const call = (method: string, path: string, body?: unknown, timeoutMs = MGMT_TIMEOUT_MS): Promise<Response> =>
     fetch(`${config.MGMT_BASE_URL}/api${path}`, {
       method,
       headers: { authorization: config.MGMT_AUTH, "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
   return {
@@ -27,7 +35,7 @@ export function createMgmtClient(config: Config) {
 
     /** Removes every ready message of a queue; a missing queue is fine. */
     async purge(queue: string): Promise<void> {
-      const res = await call("DELETE", `/queues/${vhost}/${encodeURIComponent(queue)}/contents`);
+      const res = await call("DELETE", `/queues/${vhost}/${encodeURIComponent(queue)}/contents`, undefined, MGMT_PURGE_TIMEOUT_MS);
       if (!res.ok && res.status !== 404) throw new Error(`management API ${res.status}`);
     },
 
