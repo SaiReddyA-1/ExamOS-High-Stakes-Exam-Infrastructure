@@ -131,7 +131,7 @@ export async function runScenario(scenario: Scenario, env: RunnerEnv, seed: numb
     }
   }
   const invariants = await checkAllInvariants({
-    api: env.api, sims: env.sims, s3: env.s3, world: ctx.world, selfChecks: await collectSelfChecks(env.api), candidateToken: env.tokens.candidate,
+    api: env.api, sims: env.sims, s3: env.s3, world: ctx.world, selfChecks: await collectSelfChecks(env.api), candidateToken: env.tokens.candidate, pendingRoutes: env.config.pendingRoutes,
   });
   const { result, reasons } = judge(scenario.mustHold, invariants, runError);
   return {
@@ -143,6 +143,6 @@ export async function runScenario(scenario: Scenario, env: RunnerEnv, seed: numb
 // The `invariants` command: every check against the current state, with an empty world.
 export async function checkCurrentState(env: RunnerEnv): Promise<InvariantResult[]> {
   return checkAllInvariants({
-    api: env.api, sims: env.sims, s3: env.s3, world: newWorld(), selfChecks: await collectSelfChecks(env.api), candidateToken: env.tokens.candidate,
+    api: env.api, sims: env.sims, s3: env.s3, world: newWorld(), selfChecks: await collectSelfChecks(env.api), candidateToken: env.tokens.candidate, pendingRoutes: env.config.pendingRoutes,
   });
 }

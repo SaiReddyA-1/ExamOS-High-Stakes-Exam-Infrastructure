@@ -37,6 +37,9 @@ const schema = z.object({
   // Degraded mode only (PLAN B.4 rule 2): let S10 build the final draft by hand when the pipeline did not.
   RUNNER_ALLOW_MANUAL_FINAL: z.string().default("").transform((v) => v === "1" || v === "true"),
   QUIESCE_IDLE_QUEUES: z.string().default(""),
+  // Routes of a later wave that are not built yet (comma separated, `service` or `service:/path`). A probe of such a
+  // route that answers ROUTE_NOT_FOUND is noted instead of blocking the check; any other answer is judged as usual.
+  RUNNER_PENDING_ROUTES: z.string().default(""),
   QUIESCE_STABLE_MS: z.coerce.number().int().nonnegative().default(5500),
   // Centres post attendance with an X-Api-Key (seeded in compose); demo value by default.
   CENTRE_API_KEY: z.string().default("dev-only-centre-key"),
@@ -58,6 +61,7 @@ export interface RunnerConfig {
   quiesceTimeoutMs: number;
   quiesceStableMs: number;
   quiesceIdleQueues: string[];
+  pendingRoutes: string[];
   allowManualFinalDraft: boolean;
   centreApiKey: string;
   staffUsers: string | undefined;
@@ -81,6 +85,7 @@ export function loadRunnerConfig(env: Record<string, string | undefined> = proce
     quiesceStableMs: e.QUIESCE_STABLE_MS,
     allowManualFinalDraft: e.RUNNER_ALLOW_MANUAL_FINAL,
     quiesceIdleQueues: e.QUIESCE_IDLE_QUEUES.split(",").map((s) => s.trim()).filter((s) => s.length > 0),
+    pendingRoutes: e.RUNNER_PENDING_ROUTES.split(",").map((s) => s.trim()).filter((s) => s.length > 0),
     centreApiKey: e.CENTRE_API_KEY,
     staffUsers: e.STAFF_USERS,
   };

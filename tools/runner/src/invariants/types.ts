@@ -30,7 +30,21 @@ export interface CheckEnv {
   world: World;
   selfChecks: SelfCheckIndex;
   candidateToken(candidateId: string): string;
+  pendingRoutes?: readonly string[];   // RUNNER_PENDING_ROUTES: later-wave routes not built yet
 }
+
+// `lookup` names every route of a service, `scoring:/me/objections` one route and the paths below it.
+export function isPendingRoute(pending: readonly string[] | undefined, service: ServiceName, path: string): boolean {
+  const bare = path.split("?")[0] ?? path;
+  return (pending ?? []).some((entry) => {
+    const [svc, prefix] = entry.split(":", 2) as [string, string | undefined];
+    if (svc !== service) return false;
+    return prefix === undefined || bare === prefix || bare.startsWith(`${prefix}/`);
+  });
+}
+
+export const pendingNote = (service: ServiceName, method: string, path: string) =>
+  `${service} ${method} ${path} not checked: a later-wave route, not built yet (RUNNER_PENDING_ROUTES)`;
 
 // What an outside check module returns before the rule is applied.
 export interface CheckOutput {

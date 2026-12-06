@@ -9,7 +9,7 @@ import { UnreachableError } from "../clients/http.js";
 import { SERVICE_NAMES } from "../config.js";
 import type { ServiceName } from "../config.js";
 import type { ProbeCandidate, World } from "../world.js";
-import { errorText, evidence } from "./types.js";
+import { errorText, evidence, isPendingRoute, pendingNote } from "./types.js";
 import type { CheckEnv, CheckOutput } from "./types.js";
 
 export type ProbeKind = "foreign-object" | "staff-route" | "own-page" | "public-lookup" | "ops-route" | "control-route";
@@ -85,7 +85,7 @@ export function extraVerifyFields(body: unknown): string[] {
   return Object.keys(body).filter((k) => !VERIFY_FIELDS.has(k));
 }
 
-async function runProbes(env: CheckEnv, a: ProbeCandidate, b: ProbeCandidate, blockers: string[], token: string): Promise<Evidence> {
+async function runProbes(env: CheckEnv, a: ProbeCandidate, b: ProbeCandidate, blockers: string[], notes: string[], token: string): Promise<Evidence> {
   const secrets = secretsOf(b);
   const bad: unknown[] = [];
   let checked = 0;
@@ -93,6 +93,7 @@ async function runProbes(env: CheckEnv, a: ProbeCandidate, b: ProbeCandidate, bl
     try {
       const res = await env.api[probe.service].http.request(probe.method, probe.path, { token: probe.asCandidate ? token : null, body: probe.body });
       if (isMissingRoute(res) && probe.kind !== "control-route") {
+        if (isPendingRoute(env.pendingRoutes, probe.service, probe.path)) { notes.push(pendingNote(probe.service, probe.method, probe.path)); continue; }
         blockers.push(`${probe.service} ${probe.method} ${probe.path} answered ROUTE_NOT_FOUND: a missing route is not a refusal, the probe checked nothing`);
         continue;
       }
@@ -106,13 +107,19 @@ async function runProbes(env: CheckEnv, a: ProbeCandidate, b: ProbeCandidate, bl
   return evidence("public-api", "candidate A asks about candidate B on every service", checked, bad);
 }
 
-async function verifyFields(env: CheckEnv, world: World, blockers: string[]): Promise<Evidence> {
+async function verifyFields(env: CheckEnv, world: World, blockers: string[], notes: string[]): Promise<Evidence> {
   const tokens = [...new Set([...world.qrTokens, ...world.oldQrTokens, ...(world.probe?.b.qrTokens ?? [])])].slice(0, 50);
   const bad: unknown[] = [];
   let checked = 0;
   for (const t of tokens) {
     try {
       const res = await env.api.lookup.verify(t);
+      // A router 404 is not a verify response: its error body would be judged as extra fields.
+      if (isMissingRoute(res)) {
+        if (isPendingRoute(env.pendingRoutes, "lookup", "/public/verify")) notes.push(pendingNote("lookup", "GET", "/public/verify/:token"));
+        else blockers.push("lookup GET /public/verify/:token answered ROUTE_NOT_FOUND: QR verify fields not checked");
+        break;
+      }
       checked++;
       const extra = extraVerifyFields(res.body);
       if (extra.length > 0) bad.push({ token: t.slice(0, 8), extraFields: extra });
@@ -246,12 +253,12 @@ export async function checkInv10(env: CheckEnv): Promise<CheckOutput> {
   const notes: string[] = [];
   const token = await loginToken(env, pair.a, notes);
   const ev = [
-    await runProbes(env, pair.a, pair.b, blockers, token),
-    await verifyFields(env, env.world, blockers),
+    await runProbes(env, pair.a, pair.b, blockers, notes, token),
+    await verifyFields(env, env.world, blockers, notes),
     await anonymousObjects(env, pair.b, blockers),
     await forgedTokenProbes(env, pair.a, blockers),
     await limiterProbe(env, pair.a, blockers),
     await runProbeList(env, opsProbes(), token, "candidate token refused on /ops and /control of every service", blockers),
   ];
-  return { evidence: ev, blockers: [...new Set(blockers)], notes };
+  return { evidence: ev, blockers: [...new Set(blockers)], notes: [...new Set(notes)] };
 }
