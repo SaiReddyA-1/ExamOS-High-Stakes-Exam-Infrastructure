@@ -250,8 +250,8 @@ export function ObjectionsPage() {
               Each one costs {rupees(feeAmount)}, refunded if it is upheld.
             </EmptyState>
           ) : (
-            <TableWrap label="Your objections, scroll sideways if the table is wider than the screen">
-              <table className="table">
+            <TableWrap stack label="Your objections, scroll sideways if the table is wider than the screen">
+              <table className="table table-stack">
                 <caption>Your objections</caption>
                 <thead>
                   <tr>
@@ -269,9 +269,9 @@ export function ObjectionsPage() {
                     const target = payTargets.get(o.objectionId);
                     return (
                       <tr key={o.objectionId}>
-                        <td className="num">{o.questionNo}</td>
-                        <td style={{ maxWidth: 320 }}>{o.claim.length > 120 ? `${o.claim.slice(0, 120)}...` : o.claim}</td>
-                        <td>
+                        <td data-label="Question" className="num">{o.questionNo}</td>
+                        <td data-label="Claim" style={{ maxWidth: 320 }}>{o.claim.length > 120 ? `${o.claim.slice(0, 120)}...` : o.claim}</td>
+                        <td data-label="Fee">
                           {o.status === "awaiting_payment" ? (
                             target ? (
                               <Button dense loading={pay.isPending && pay.variables === target.orderId} onClick={() => pay.mutate(target.orderId)} aria-label={`Pay ${rupees(target.amountPaise)} for the objection on question ${o.questionNo}`}>
@@ -284,10 +284,10 @@ export function ObjectionsPage() {
                             <span className="mono">{rupees(feeAmount)} paid</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Outcome">
                           <StatusBadge look={OUTCOME[o.status]} />
                         </td>
-                        <td>{o.refundStatus === "completed" ? `${rupees(feeAmount)} refunded` : o.refundStatus === "requested" ? "Refund in progress" : o.status === "upheld" ? "Refund will start soon" : "None due"}</td>
+                        <td data-label="Refund">{o.refundStatus === "completed" ? `${rupees(feeAmount)} refunded` : o.refundStatus === "requested" ? "Refund in progress" : o.status === "upheld" ? "Refund will start soon" : "None due"}</td>
                       </tr>
                     );
                   })}

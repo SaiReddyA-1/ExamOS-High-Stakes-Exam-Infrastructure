@@ -60,8 +60,8 @@ export function NotificationsPage() {
       ) : null}
       {q.data && q.data.length > 0 ? (
         <div className="fade-in">
-          <TableWrap label="Messages, scroll sideways if the table is wider than the screen">
-            <table className="table">
+          <TableWrap stack label="Messages, scroll sideways if the table is wider than the screen">
+            <table className="table table-stack">
               <caption>Messages</caption>
               <thead>
                 <tr>
@@ -77,19 +77,19 @@ export function NotificationsPage() {
                   const list = n.deliveries.length ? n.deliveries : [null];
                   return list.map((d, i) => (
                     <tr key={`${n.notificationId}-${d?.channel ?? "none"}-${i}`}>
-                      <td>{i === 0 ? (ABOUT[n.kind] ?? n.kind) : ""}</td>
-                      <td>{d ? CHANNEL[d.channel] : "Not sent yet"}</td>
-                      <td>
+                      <td data-label="About">{ABOUT[n.kind] ?? n.kind}</td>
+                      <td data-label="Channel">{d ? CHANNEL[d.channel] : "Not sent yet"}</td>
+                      <td data-label="Status">
                         {d ? (
                           <StatusBadge
                             look={DELIVERY[d.status] ?? DELIVERY.queued!}
-                            {...(d.channel === "whatsapp" && smsFailed ? { label: d.status === "delivered" ? "Not delivered by SMS: resent on WhatsApp" : "Resent on WhatsApp" } : {})}
+                            {...(d.channel === "whatsapp" && smsFailed ? { label: d.status === "delivered" ? "Delivered on WhatsApp" : "Resent on WhatsApp" } : {})}
                           />
                         ) : (
                           <StatusBadge look={DELIVERY.queued!} />
                         )}
                       </td>
-                      <td className="mono-cell">{i === 0 ? n.notificationId : ""}</td>
+                      <td data-label="Message id" className="mono-cell">{n.notificationId}</td>
                     </tr>
                   ));
                 })}

@@ -17,7 +17,7 @@ import {
   TableWrap,
 } from "../../design";
 import { CandidatePage } from "./parts";
-import { cardRows, seatFact, useMyStatus, when, type CardRow } from "./data";
+import { cardRows, sentence, seatFact, useMyStatus, when, type CardRow } from "./data";
 import { saveBlob, sendBlob } from "./http";
 
 function CardSkeleton() {
@@ -95,7 +95,7 @@ export function AdmitCardPage() {
         <div className="fade-in stack">
           {replaced ? (
             <Banner tone="warning" title={`Version ${replaced.version} ${replaced.status === "withdrawn" ? "was withdrawn" : "was replaced"}.`} role="status">
-              {replaced.reason ? `Reason: ${replaced.reason}. ` : ""}It will be refused at the gate. Do not print or carry it.
+              {replaced.reason ? `Reason: ${sentence(replaced.reason).replace(/.$/, "")}. ` : ""}It will be refused at the gate. Do not print or carry it.
             </Banner>
           ) : null}
 
@@ -157,8 +157,8 @@ export function AdmitCardPage() {
           )}
 
           {rows.length ? (
-            <TableWrap label="Admit card versions, scroll sideways if the table is wider than the screen">
-              <table className="table">
+            <TableWrap stack label="Admit card versions, scroll sideways if the table is wider than the screen">
+              <table className="table table-stack">
                 <caption>Version history</caption>
                 <thead>
                   <tr>
@@ -174,13 +174,13 @@ export function AdmitCardPage() {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.version} className={r.status !== "ready" ? "row-flag" : undefined}>
-                      <td className="num">{r.version}</td>
-                      <td>
+                      <td data-label="Version" className="num">{r.version}</td>
+                      <td data-label="Status">
                         <StatusBadge look={rowLook(r.status)} />
                       </td>
-                      <td>{r.reason ?? (r.status === "ready" ? "Current card" : "Not recorded")}</td>
-                      <td className="mono-cell">{when(r.issuedAt)}</td>
-                      <td className="mono-cell">{r.invalidatedAt ? when(r.invalidatedAt) : "Still valid"}</td>
+                      <td data-label="Reason" className="col-reason">{r.reason ? sentence(r.reason) : r.status === "ready" ? "Current card" : "Not yet"}</td>
+                      <td data-label="Issued" className="mono-cell">{when(r.issuedAt)}</td>
+                      <td data-label="Invalidated" className="mono-cell">{r.invalidatedAt ? when(r.invalidatedAt) : "Still valid"}</td>
                     </tr>
                   ))}
                 </tbody>

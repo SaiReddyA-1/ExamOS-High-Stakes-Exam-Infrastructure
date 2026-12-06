@@ -138,7 +138,7 @@ export function PhotoPage() {
           </Button>
           {app.data ? (
             <span className="muted">
-              Current photo: version <span className="mono">{app.data.photoVersion ?? "none"}</span>
+              Current photo: version <span className="mono">{app.data.photoVersion ?? "Not yet"}</span>
             </span>
           ) : null}
         </div>

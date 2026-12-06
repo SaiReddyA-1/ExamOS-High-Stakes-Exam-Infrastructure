@@ -213,8 +213,8 @@ export function StatusPage() {
             />
           </Panel>
 
-          <TableWrap label="Activity log, scroll sideways if the table is wider than the screen">
-            <table className="table">
+          <TableWrap stack label="Activity log, scroll sideways if the table is wider than the screen">
+            <table className="table table-stack">
               <caption>Activity</caption>
               <thead>
                 <tr>
@@ -226,9 +226,9 @@ export function StatusPage() {
               <tbody>
                 {events.map((t) => (
                   <tr key={t.eventId}>
-                    <td className="mono-cell">{fmtDateTime(t.occurredAt)}</td>
-                    <td>{LABELS[t.type] ?? t.type}</td>
-                    <td>
+                    <td data-label="When" className="mono-cell">{fmtDateTime(t.occurredAt)}</td>
+                    <td data-label="What happened">{LABELS[t.type] ?? t.type}</td>
+                    <td data-label="Trace id">
                       <MonoId value={t.traceId} label={`Copy trace id for ${LABELS[t.type] ?? t.type}`} />
                     </td>
                   </tr>

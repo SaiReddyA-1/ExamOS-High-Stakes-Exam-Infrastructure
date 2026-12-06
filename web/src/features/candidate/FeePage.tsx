@@ -199,8 +199,8 @@ export function FeePage() {
           </Panel>
 
           {order.attempts.length ? (
-            <TableWrap label="Payment attempts, scroll sideways if the table is wider than the screen">
-              <table className="table">
+            <TableWrap stack label="Payment attempts, scroll sideways if the table is wider than the screen">
+              <table className="table table-stack">
                 <caption>Payment attempts</caption>
                 <thead>
                   <tr>
@@ -214,9 +214,9 @@ export function FeePage() {
                     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
                     .map((a) => (
                       <tr key={a.attemptId}>
-                        <td className="mono-cell">{when(a.createdAt)}</td>
-                        <td className="mono-cell">{a.attemptId}</td>
-                        <td>
+                        <td data-label="Started" className="mono-cell">{when(a.createdAt)}</td>
+                        <td data-label="Attempt" className="mono-cell">{a.attemptId}</td>
+                        <td data-label="Result">
                           <StatusBadge look={ATTEMPT_LOOK[a.status]!} />
                         </td>
                       </tr>

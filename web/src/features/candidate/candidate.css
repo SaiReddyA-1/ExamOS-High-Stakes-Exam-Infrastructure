@@ -344,7 +344,31 @@
   justify-content: flex-end;
 }
 .why {
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--info-edge);
+}
+.why .table-wrap {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.col-reason {
+  min-width: 14em;
+}
+.skel-kv2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+}
+.skel-kv2-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .skel-kv2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .why-sentence {
   font-size: 17px;

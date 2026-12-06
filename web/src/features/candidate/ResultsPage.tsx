@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "../../lib/api";
-import { fmtPublishAt } from "../../lib/format";
+import { fmtInt, fmtPublishAt } from "../../lib/format";
 import {
   Countdown,
   EmptyState,
@@ -58,7 +58,7 @@ function Delta({ value }: { value: string }) {
 }
 
 function dec(v: string | null): string {
-  return v ?? "none";
+  return v ?? "Not yet";
 }
 
 export function ResultsPage() {
@@ -129,8 +129,8 @@ export function ResultsPage() {
               columns={2}
               items={[
                 { label: "Raw marks", value: e.raw, mono: true },
-                { label: "Normalised marks", value: e.normalised ?? "Not calculated yet", mono: e.normalised !== null },
-                { label: "Rank", value: e.rank === null ? "Not ranked yet" : String(e.rank), mono: e.rank !== null },
+                { label: "Normalised marks", value: e.normalised ?? "Not yet", mono: e.normalised !== null },
+                { label: "Rank", value: e.rank === null ? "Not yet" : fmtInt(e.rank), mono: e.rank !== null },
                 { label: "Shift", value: e.shiftId, mono: true },
                 { label: "Correct", value: String(e.correct), mono: true },
                 { label: "Wrong", value: String(e.wrong), mono: true },
@@ -170,9 +170,9 @@ export function ResultsPage() {
               </p>
 
               {ex.questions.length ? (
-                <TableWrap label="Questions whose marks changed, scroll sideways if the table is wider than the screen">
-                  <table className="table">
-                    <caption>Questions that changed</caption>
+                <TableWrap stack label="Questions whose marks changed, scroll sideways if the table is wider than the screen">
+                  <table className="table table-stack">
+                    <caption className="sr-only">Questions that changed</caption>
                     <thead>
                       <tr>
                         <th scope="col" className="num">
@@ -193,11 +193,11 @@ export function ResultsPage() {
                     <tbody>
                       {ex.questions.map((qn) => (
                         <tr key={qn.questionNo}>
-                          <td className="num">{qn.questionNo}</td>
-                          <td className="mono-cell">{qn.yourAnswer || "Blank"}</td>
-                          <td className="num">{qn.before}</td>
-                          <td className="num">{qn.after}</td>
-                          <td className="num">
+                          <td data-label="Question" className="num">{qn.questionNo}</td>
+                          <td data-label="Your answer" className="mono-cell">{qn.yourAnswer || "Blank"}</td>
+                          <td data-label="Mark before" className="num">{qn.before}</td>
+                          <td data-label="Mark after" className="num">{qn.after}</td>
+                          <td data-label="Difference" className="num">
                             <Delta value={qn.delta} />
                           </td>
                         </tr>
@@ -227,8 +227,8 @@ export function ResultsPage() {
             </Panel>
           ) : null}
 
-          <TableWrap label="Revision history, scroll sideways if the table is wider than the screen">
-            <table className="table">
+          <TableWrap stack label="Revision history, scroll sideways if the table is wider than the screen">
+            <table className="table table-stack">
               <caption>Revision history</caption>
               <thead>
                 <tr>
@@ -252,13 +252,13 @@ export function ResultsPage() {
               <tbody>
                 {revisions.map((r) => (
                   <tr key={r.revisionNo}>
-                    <td className="num">{r.revisionNo}</td>
-                    <td>{KIND[r.kind]}</td>
-                    <td className="mono-cell">{when(r.publishAt)}</td>
-                    <td>{r.reason || "None given"}</td>
-                    <td className="num">{r.entry.raw}</td>
-                    <td className="num">{dec(r.entry.normalised)}</td>
-                    <td className="num">{r.entry.rank ?? "None"}</td>
+                    <td data-label="Revision" className="num">{r.revisionNo}</td>
+                    <td data-label="Kind">{KIND[r.kind]}</td>
+                    <td data-label="Published" className="mono-cell">{when(r.publishAt)}</td>
+                    <td data-label="Reason" className="col-reason">{r.reason || "None given"}</td>
+                    <td data-label="Raw" className="num">{r.entry.raw}</td>
+                    <td data-label="Normalised" className="num">{dec(r.entry.normalised)}</td>
+                    <td data-label="Rank" className="num">{r.entry.rank === null ? "Not yet" : fmtInt(r.entry.rank)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -273,7 +273,7 @@ export function ResultsPage() {
               </span>
               <span>
                 Normalisation version{" "}
-                {e.normalisationVersion === null ? <span className="mono">none</span> : <MonoId value={String(e.normalisationVersion)} label="Copy normalisation version" />}
+                {e.normalisationVersion === null ? <span className="mono">Not yet</span> : <MonoId value={String(e.normalisationVersion)} label="Copy normalisation version" />}
               </span>
               <span>
                 Shift <MonoId value={e.shiftId} label="Copy shift" />
