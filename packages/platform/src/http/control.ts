@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Router } from "express";
 import type pg from "pg";
 import { ClockRequestSchema, FaultPlanSchema } from "@ph/contracts";
@@ -25,6 +26,28 @@ async function tablesToTruncate(pool: pg.Pool, only?: string[]): Promise<string[
 }
 
 const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+
+// deadlock_detected and lock_not_available: TRUNCATE takes its table locks one by one, so a worker of the
+// same service that holds a lock on a later table while it waits for an earlier one makes PostgreSQL abort
+// one side. The reset is the side to try again: it changes nothing until it holds every lock.
+const LOCK_CONFLICT = new Set(["40P01", "55P03"]);
+
+/** Runs the reset TRUNCATE, again after a short wait when it lost a lock conflict, at most `attempts` times. */
+export async function truncateWithRetry(
+  pool: Pick<pg.Pool, "query">, sql: string, attempts = 5, wait: (ms: number) => Promise<unknown> = sleep,
+): Promise<number> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await pool.query(sql);
+      return attempt;
+    } catch (err) {
+      const code = (err as { code?: unknown }).code;
+      if (typeof code !== "string" || !LOCK_CONFLICT.has(code) || attempt >= attempts) throw err;
+      logger.warn({ attempt, code }, "reset truncate lost a lock conflict, trying again");
+      await wait(250 * attempt);
+    }
+  }
+}
 
 export function controlRouter(deps: ControlDeps): Router {
   const router = Router();
@@ -58,7 +81,7 @@ export function controlRouter(deps: ControlDeps): Router {
     }
     const tables = await tablesToTruncate(deps.pool, deps.resetTables);
     if (tables.length > 0) {
-      await deps.pool.query(`TRUNCATE ${tables.map(quoteIdent).join(", ")} RESTART IDENTITY CASCADE`);
+      await truncateWithRetry(deps.pool, `TRUNCATE ${tables.map(quoteIdent).join(", ")} RESTART IDENTITY CASCADE`);
     }
     await runResetHooks();
     await clock.setOffset(0);
