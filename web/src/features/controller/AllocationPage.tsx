@@ -4,7 +4,7 @@ import { Banner, Button, EmptyState, ErrorState, Field, KeyValue, Panel, Skeleto
 import { ApiError } from "../../lib/api";
 import { allocation, type AllocationRun, type OccupancyItem } from "./api";
 import { ConsoleHead } from "./ConsoleLayout";
-import { DataTable, LiveStamp, ProgressBar, ShortHash, Stat, StatusTag, TableSkeleton, fmtInt, useToast } from "./kit";
+import { DataTable, cap, LiveStamp, ProgressBar, ShortHash, Stat, StatusTag, TableSkeleton, fmtInt, useToast } from "./kit";
 
 const PAGE = 10;
 const SEATS = ["general", "ground", "scribe"] as const;
@@ -63,7 +63,7 @@ function RunPanel({ run, capacity, onVerify, verifying }: { run: AllocationRun; 
           max={capacity}
           label="Seats assigned of total capacity"
           unit="seats"
-          tone={run.status === "failed" ? "danger" : live ? "primary" : run.unplaced > 0 ? "warning" : "success"}
+          tone={run.status === "failed" ? "danger" : live ? "primary" : "success"}
         />
       ) : null}
       <KeyValue
@@ -396,7 +396,7 @@ export function AllocationPage() {
                 {unplaced.data.items.slice(0, 12).map((u) => (
                   <tr key={`${u.candidateId}-${u.runId}`}>
                     <td className="mono-cell">{u.candidateId}</td>
-                    <td>{u.reason}</td>
+                    <td>{cap(u.reason)}</td>
                   </tr>
                 ))}
               </tbody>

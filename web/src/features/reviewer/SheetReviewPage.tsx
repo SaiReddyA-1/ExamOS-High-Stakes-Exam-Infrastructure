@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner, Button, EmptyState, ErrorState, Icon, KeyValue, PageHeading, Skeleton, SkeletonRegion, buttonClass } from "../../design";
@@ -221,7 +221,7 @@ function SheetEditor({ sheet }: { sheet: ReviewSheet }) {
           <p id="rv-resolve-hint" className="ck-hint">
             {allConfirmed ? "Every flagged question is confirmed. Ctrl and Enter also resolve." : "Resolve is available once every flagged question is confirmed."}
           </p>
-          <Button variant="danger" onClick={() => setVoidOpen(true)} disabled={busy}>
+          <Button variant="danger" className="rv-void" onClick={() => setVoidOpen(true)} disabled={busy}>
             Void sheet
           </Button>
         </div>
@@ -247,19 +247,25 @@ function SheetEditor({ sheet }: { sheet: ReviewSheet }) {
               <h3 className="rv-block-head">
                 Questions <span className="mono">{b * 30 + 1} to {b * 30 + 30}</span>
               </h3>
-              <div className="rv-letters" aria-hidden="true">
-                <span />
-                <span className="rv-bubbles">
-                  <span>A</span>
-                  <span>B</span>
-                  <span>C</span>
-                  <span>D</span>
-                  <span>0</span>
-                </span>
+              <div className={`rv-rows${b === BLOCKS.length - 1 ? " rv-rows-split" : ""}`}>
+                {[0, 1].map((half) => (
+                  <Fragment key={half}>
+                    <div className={`rv-letters${half === 1 ? " rv-letters-2" : ""}`} aria-hidden="true">
+                      <span />
+                      <span className="rv-bubbles">
+                        <span>A</span>
+                        <span>B</span>
+                        <span>C</span>
+                        <span>D</span>
+                        <span>0</span>
+                      </span>
+                    </div>
+                    {Array.from({ length: 15 }, (_, i) => b * 30 + half * 15 + i + 1).map((q) => (
+                      <Row key={q} q={q} value={answers[q - 1] ?? ""} flagged={init.flagged.has(q)} confirmed={confirmed.has(q)} onPick={pick} />
+                    ))}
+                  </Fragment>
+                ))}
               </div>
-              {Array.from({ length: 30 }, (_, i) => b * 30 + i + 1).map((q) => (
-                <Row key={q} q={q} value={answers[q - 1] ?? ""} flagged={init.flagged.has(q)} confirmed={confirmed.has(q)} onPick={pick} />
-              ))}
             </section>
           ))}
         </div>
@@ -318,7 +324,6 @@ export function SheetReviewPage() {
       <div className="rv-page rv-fade">
         <div className="ck-head">
           <PageHeading
-            eyebrow="Reviewer"
             title="Review a sheet"
             lead="The machine reading is filled in. Confirm every flagged question against the paper, then resolve."
           />

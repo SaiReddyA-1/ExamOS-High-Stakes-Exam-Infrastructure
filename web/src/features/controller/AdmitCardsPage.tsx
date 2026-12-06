@@ -98,7 +98,6 @@ export function AdmitCardsPage() {
             <Stat label="Generated" value={fmtInt(latest.done)} {...(latest.status === "completed" ? { tone: "success" as const } : {})} />
             <Stat label="Pending" value={fmtInt(latest.pending)} />
             <Stat label="Rate" value={rate === null ? "Measuring" : `${fmtInt(rate)} / min`} hint={eta ? `about ${eta} min left` : undefined} />
-            <Stat label="Dead letters" value={fmtInt(dead)} tone={dead > 0 ? "danger" : "success"} hint={dead > 0 ? "needs a person" : "none"} />
           </dl>
           {latest.pending > 0 && latest.status === "completed" ? (
             <Banner tone="warning" title={`${fmtInt(latest.pending)} cards are still pending.`}>

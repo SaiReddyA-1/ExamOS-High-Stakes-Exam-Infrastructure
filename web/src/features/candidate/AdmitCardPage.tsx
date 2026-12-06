@@ -95,7 +95,7 @@ export function AdmitCardPage() {
         <div className="fade-in stack">
           {replaced ? (
             <Banner tone="warning" title={`Version ${replaced.version} ${replaced.status === "withdrawn" ? "was withdrawn" : "was replaced"}.`} role="status">
-              {replaced.reason ? `Reason: ${sentence(replaced.reason).replace(/.$/, "")}. ` : ""}It will be refused at the gate. Do not print or carry it.
+              {replaced.reason ? `Reason: ${sentence(replaced.reason).replace(/[.]$/, "")}. ` : ""}It will be refused at the gate. Do not print or carry it.
             </Banner>
           ) : null}
 

@@ -4,7 +4,7 @@ import { Button, EmptyState, ErrorState, Icon, MonoId } from "../../design";
 import { ApiError } from "../../lib/api";
 import { scoring, type PipelineRun, type PipelineStep } from "./api";
 import { ConsoleHead } from "./ConsoleLayout";
-import { DataTable, LiveStamp, ProgressBar, Stat, StatusTag, TableSkeleton, fmtInt, useToast } from "./kit";
+import { DataTable, cap, LiveStamp, ProgressBar, Stat, StatusTag, TableSkeleton, fmtInt, useToast } from "./kit";
 
 const STEP_LABEL: Record<string, string> = {
   normalise: "Normalise marks across shifts",
@@ -43,7 +43,7 @@ function StepRow({ s }: { s: PipelineStep }) {
             />
           </div>
         ) : null}
-        {s.error ? <p className="ck-check-detail" style={{ color: "var(--danger-text)", marginTop: 4 }}>{s.error}</p> : null}
+        {s.error ? <p className="ck-check-detail" style={{ color: "var(--danger-text)", marginTop: 4 }}>{cap(s.error)}</p> : null}
       </div>
     </li>
   );
@@ -58,7 +58,7 @@ function RunRow({ run, open, onToggle, onRetry, retrying }: { run: PipelineRun; 
         <td className="ck-wrap">
           <button type="button" className="ck-expand" aria-expanded={open} aria-controls={`run-${run.id}`} onClick={onToggle}>
             <Icon name="chevronRight" size={16} />
-            <span>{run.trigger}</span>
+            <span>{cap(run.trigger)}</span>
           </button>
         </td>
         <td>
