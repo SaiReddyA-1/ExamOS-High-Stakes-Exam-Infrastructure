@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: ParikshaHub registration
+  title: ExamOS registration
   version: 1.0.0
   description: Applications, login, candidate photo. Errors are { error: { code, message, traceId } }.
 servers:

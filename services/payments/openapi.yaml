@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: ParikshaHub payments
+  title: ExamOS payments
   version: 1.0.0
   description: Fee orders, payment attempts, gateway callbacks and reconciliation. Money is integer paise. Errors are { error: { code, message, traceId } }.
 servers:

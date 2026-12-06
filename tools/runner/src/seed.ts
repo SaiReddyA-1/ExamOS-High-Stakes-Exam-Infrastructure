@@ -111,7 +111,7 @@ function step(name: string, start: number): void {
 export async function seedDemo(env: RunnerEnv, seed: number): Promise<number> {
   const start = realNow();
   const ctx = buildCtx(env, await env.chaos(), seed, "small", 0);
-  out(`ParikshaHub demo seed   seed ${seed}   ${DEMO.candidates} candidates, ${DEMO.centres} centres, ${DEMO.districts.length} districts, 3 shifts`);
+  out(`ExamOS demo seed   seed ${seed}   ${DEMO.candidates} candidates, ${DEMO.centres} centres, ${DEMO.districts.length} districts, 3 shifts`);
   await env.quiesce();
   const reset = await resetAll(env.api, env.sims, seed);
   if (reset.failed.length > 0) throw new Error(`reset failed: ${reset.failed.map((f) => `${f.name} (${f.reason})`).join("; ")}`);
