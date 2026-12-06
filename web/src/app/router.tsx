@@ -2,6 +2,8 @@ import { createBrowserRouter } from "react-router-dom";
 import { Shell } from "./Shell";
 import { RequireRole } from "./RequireRole";
 import { RouteError } from "./RouteError";
+import { controllerRoutes } from "../features/controller/routes";
+import { reviewerRoutes } from "../features/reviewer/routes";
 
 export const router = createBrowserRouter([
   {
@@ -25,11 +27,13 @@ export const router = createBrowserRouter([
           };
         },
       },
-      ...(["admin", "review", "helpdesk", "department"] as const).map((area) => ({
+      controllerRoutes,
+      ...reviewerRoutes,
+      ...(["helpdesk", "department"] as const).map((area) => ({
         path: `${area}/*`,
         lazy: async () => {
           const { StaffHome } = await import("../features/public/StaffHome");
-          const role = area === "admin" ? "controller" : area === "review" ? "reviewer" : area;
+          const role = area;
           return {
             Component: () => (
               <RequireRole role={role}>
