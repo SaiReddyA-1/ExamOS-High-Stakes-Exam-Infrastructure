@@ -67,9 +67,36 @@
   text-decoration: none;
   transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
 }
-.proof-toc a:hover {
-  background: var(--primary-tint);
-  border-color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+  .proof-toc a:hover {
+    background: var(--primary-tint);
+    border-color: var(--primary);
+  }
+}
+.proof-toc a:active {
+  transform: scale(0.97);
+}
+@media (max-width: 639px) {
+  .proof-toc {
+    position: sticky;
+    top: var(--topbar-h, 0px);
+    z-index: 15;
+    margin: 0 -16px;
+    padding: 8px 16px;
+    background: var(--bg);
+    box-shadow: var(--shadow-sticky);
+  }
+  .proof-toc ol {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .proof-toc a {
+    white-space: nowrap;
+  }
+  .proof section[id] {
+    scroll-margin-top: calc(var(--topbar-h, 0px) + 64px);
+  }
 }
 
 /* requirements */
@@ -299,7 +326,7 @@
   height: 100%;
   background: var(--primary);
   transform-origin: left;
-  animation: bar-grow var(--dur-slow) var(--ease-out) both;
+  animation: bar-grow 300ms var(--ease-out) calc(var(--i, 0) * 40ms) both;
 }
 @keyframes bar-grow {
   from {
@@ -372,7 +399,7 @@
 .proof-seg {
   transform-box: fill-box;
   transform-origin: bottom;
-  animation: seg-grow var(--dur-slow) var(--ease-out) both;
+  animation: seg-grow 300ms var(--ease-out) calc(var(--i, 0) * 40ms) both;
 }
 @keyframes seg-grow {
   from {

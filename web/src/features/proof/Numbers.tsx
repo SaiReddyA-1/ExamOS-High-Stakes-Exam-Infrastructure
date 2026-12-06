@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ErrorState, Panel, Skeleton, SkeletonRegion, StatusBadge } from "../../design";
 import type { StatusLook } from "../../design";
 import { useRequirements } from "./data";
@@ -15,7 +16,7 @@ function judge(n: ProofNumber): StatusLook {
   return NONE;
 }
 
-function Row({ n }: { n: ProofNumber }) {
+function Row({ n, i }: { n: ProofNumber; i: number }) {
   const look = judge(n);
   const pct = typeof n.cap === "number" ? Math.min(100, Math.round((n.value / n.cap) * 100)) : null;
   return (
@@ -30,7 +31,7 @@ function Row({ n }: { n: ProofNumber }) {
       </p>
       {pct !== null ? (
         <div className="proof-bar" role="img" aria-label={`${pct} percent of the ${fmt(n.cap ?? 0)} ${n.unit} cap`}>
-          <span className="proof-bar-fill" style={{ width: `${pct}%` }} />
+          <span className="proof-bar-fill" style={{ width: `${pct}%`, "--i": i } as CSSProperties} />
         </div>
       ) : null}
       <p className="proof-num-target">
@@ -68,8 +69,8 @@ export function NumbersVsTargets() {
         Measured on one 16 GB laptop, not projected. Where a number came from host processes rather than containers, the source line says so.
       </p>
       <ul className="proof-num-grid fade-in">
-        {q.data.numbers.map((n) => (
-          <Row key={n.id} n={n} />
+        {q.data.numbers.map((n, i) => (
+          <Row key={n.id} n={n} i={i} />
         ))}
       </ul>
     </Panel>

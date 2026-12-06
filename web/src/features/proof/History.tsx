@@ -1,5 +1,5 @@
-import { useId, useMemo } from "react";
-import { ErrorState, Panel, Skeleton, SkeletonRegion, StatusBadge, TableWrap } from "../../design";
+import { useId, useMemo, useState, type CSSProperties } from "react";
+import { Button, ErrorState, Panel, Skeleton, SkeletonRegion, StatusBadge, TableWrap } from "../../design";
 import { fmtDateTime, fmtInt } from "../../lib/format";
 import { useLedger } from "./data";
 import { RUN_LOOK } from "./verdict";
@@ -83,7 +83,7 @@ function Chart({ buckets, stepMin }: { buckets: Bucket[]; stepMin: number }) {
             if (!n) return null;
             const h = (n / niceMax) * ih;
             top += n;
-            return <rect key={key} x={x} y={y(top)} width={bw} height={h} fill={fill} stroke="var(--bg)" strokeWidth="1" className="proof-seg" />;
+            return <rect key={key} x={x} y={y(top)} width={bw} height={h} fill={fill} stroke="var(--bg)" strokeWidth="1" className="proof-seg" style={{ "--i": i } as CSSProperties} />;
           };
           return (
             <g key={b.start}>
@@ -153,13 +153,18 @@ function actual(r: LedgerRun): string {
   return `${fmtInt(r.passed)} of ${fmtInt(r.total)} passed${r.failed ? `, ${fmtInt(r.failed)} failed` : ""}`;
 }
 
+const STORY_FOLD = 5;
+
 function Story({ runs }: { runs: LedgerRun[] }) {
+  const [all, setAll] = useState(false);
   const reds = runs.filter((r) => r.result !== "PASS");
-  const items = reds.map((r) => {
+  const folded = !all && reds.length > STORY_FOLD;
+  const items = (folded ? reds.slice(0, STORY_FOLD) : reds).map((r) => {
     const next = runs.find((x) => x.suite === r.suite && x.result === "PASS" && Date.parse(x.at) > Date.parse(r.at));
     return { r, next };
   });
   return (
+    <>
     <ol className="proof-story">
       {items.map(({ r, next }) => (
         <li key={r.at + r.suite} className="proof-story-item">
@@ -193,6 +198,12 @@ function Story({ runs }: { runs: LedgerRun[] }) {
         </li>
       ))}
     </ol>
+      {reds.length > STORY_FOLD ? (
+        <Button variant="secondary" dense aria-expanded={all} onClick={() => setAll((v) => !v)}>
+          {all ? `Show the first ${STORY_FOLD} only` : `Show all ${fmtInt(reds.length)} red runs`}
+        </Button>
+      ) : null}
+    </>
   );
 }
 
