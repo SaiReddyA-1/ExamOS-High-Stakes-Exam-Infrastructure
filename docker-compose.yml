@@ -346,9 +346,8 @@ services:
     <<: *node
     command: ["tsx", "services/notifications/src/api.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *notify-env]
       SERVICE_NAME: notifications
-      <<: *notify-env
       PORT: "4008"
       NOTIFY_TICK_MS: "500"
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
@@ -362,9 +361,8 @@ services:
     <<: *node
     command: ["tsx", "services/notifications/src/worker.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *notify-env]
       SERVICE_NAME: notify-sms-worker
-      <<: *notify-env
       CHANNEL: sms
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     depends_on: *infra-ready
@@ -374,9 +372,8 @@ services:
     <<: *node
     command: ["tsx", "services/notifications/src/worker.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *notify-env]
       SERVICE_NAME: notify-whatsapp-worker
-      <<: *notify-env
       CHANNEL: whatsapp
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     depends_on: *infra-ready
@@ -386,9 +383,8 @@ services:
     <<: *node
     command: ["tsx", "services/notifications/src/worker.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *notify-env]
       SERVICE_NAME: notify-webhook-worker
-      <<: *notify-env
       CHANNEL: webhook
       DATABASE_URL: postgres://notifications:dev-only-notifications@postgres:5432/notifications
     depends_on: *infra-ready
@@ -411,9 +407,8 @@ services:
     <<: *node
     command: ["tsx", "simulators/src/sms.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *notify-env]
       SERVICE_NAME: sim-sms
-      <<: *notify-env
       PORT: "4102"
     ports:
       - "4102:4102"
@@ -424,9 +419,8 @@ services:
     <<: *node
     command: ["tsx", "simulators/src/whatsapp.ts"]
     environment:
-      <<: *node-env
+      <<: [*node-env, *notify-env]
       SERVICE_NAME: sim-whatsapp
-      <<: *notify-env
       PORT: "4103"
     ports:
       - "4103:4103"
